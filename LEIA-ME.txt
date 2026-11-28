@@ -1,0 +1,80 @@
+GERENCIADOR — COMO INSTALAR NA HOSTGATOR
+=========================================
+
+Arquivos deste pacote:
+  index.html    -> o sistema
+  api.php       -> grava e lê os dados no banco
+  config.php    -> você coloca aqui os dados do banco (passo 2)
+  instalar.php  -> cria as tabelas e o administrador (apagar depois)
+  .htaccess     -> protege o config.php e força o cadeado (HTTPS)
+
+Tempo estimado: 15 minutos.
+
+
+PASSO 1 — Criar o banco de dados
+--------------------------------
+1. Entre no cPanel da HostGator.
+2. Abra "Bancos de dados MySQL" (MySQL Databases).
+3. Em "Criar novo banco de dados", digite: gerenciador  -> Criar.
+   Anote o nome completo que aparece (ex.: suaconta_gerenciador).
+4. Em "Adicionar novo usuário", digite um nome (ex.: gfuser) e gere uma
+   senha forte -> Criar usuário. Anote o nome completo (ex.: suaconta_gfuser)
+   e a senha.
+5. Em "Adicionar usuário ao banco de dados", escolha o usuário e o banco
+   -> Adicionar -> marque "TODOS OS PRIVILÉGIOS" -> Fazer alterações.
+
+
+PASSO 2 — Preencher o config.php
+--------------------------------
+Abra o config.php no Bloco de Notas e troque:
+  COLOQUE_AQUI_O_NOME_DO_BANCO    -> nome completo do banco (passo 1.3)
+  COLOQUE_AQUI_O_USUARIO_DO_BANCO -> nome completo do usuário (passo 1.4)
+  COLOQUE_AQUI_A_SENHA_DO_BANCO   -> senha do usuário (passo 1.4)
+Mantenha as aspas simples. Salve.
+
+
+PASSO 3 — Criar o endereço do sistema (recomendado)
+---------------------------------------------------
+No cPanel, abra "Subdomínios" (ou "Domínios") e crie:
+  sistema.SEUSITE.com.br
+O cPanel cria uma pasta para ele (ex.: public_html/sistema).
+Confira em "SSL/TLS Status" se o subdomínio tem o cadeado (AutoSSL).
+Se não tiver, clique em "Run AutoSSL" e aguarde alguns minutos.
+
+
+PASSO 4 — Enviar os arquivos
+----------------------------
+1. No cPanel, abra o "Gerenciador de Arquivos".
+2. Entre na pasta do subdomínio (ex.: public_html/sistema).
+3. Clique em "Carregar" e envie os 5 arquivos:
+   index.html, api.php, config.php, instalar.php, .htaccess
+   (o .htaccess começa com ponto; se não aparecer, ative
+   "Mostrar arquivos ocultos" nas Configurações do Gerenciador).
+
+
+PASSO 5 — Instalar
+------------------
+1. No navegador, abra: https://sistema.SEUSITE.com.br/instalar.php
+2. Deve aparecer "Banco conectado e tabelas criadas".
+   (Se aparecer erro de conexão, confira o config.php e o passo 1.5.)
+3. Crie o usuário administrador (você, o proprietário).
+4. IMPORTANTE: volte ao Gerenciador de Arquivos e APAGUE o instalar.php.
+
+
+PASSO 6 — Usar
+--------------
+1. Abra https://sistema.SEUSITE.com.br e entre com o seu usuário.
+2. Vá em "Empresa e backup":
+   - preencha os dados da empresa;
+   - importe o histórico: "Escolher arquivo .json" ->
+     historico-sinfone-2026-11-28.json (está na sua pasta Downloads);
+   - em "Usuários e permissões", crie um usuário para cada funcionário.
+3. Pronto. Cada funcionário entra com o próprio usuário e senha, de
+   qualquer computador ou celular.
+
+
+BACKUP
+------
+Uma vez por semana: Empresa e backup -> "Baixar backup".
+Guarde o arquivo no computador e/ou no e-mail.
+A HostGator também faz backups, mas não dependa só deles.
