@@ -541,15 +541,17 @@ function orcMsg(o){const c=byId('clientes',o.clienteId)||{},e=S.cfg,nome=(c.nome
   return 'Olá'+(nome?' '+nome:'')+'! Segue o orçamento nº '+o.num+' da '+(e.fantasia||e.razao||'nossa loja')+':\n\n'+(o.linhas||[]).map(l=>'• '+num(l.qtd)+'x '+l.desc+' — '+money(num(l.qtd)*num(l.preco))).join('\n')+(num(o.desconto)?'\nDesconto: '+money(o.desconto):'')+'\n\n*Total: '+money(total(o))+'*'+(o.validade?'\nVálido até '+fdate(o.validade)+'.':'')+(o.garantiaDias?'\nGarantia: '+o.garantiaDias+' dias.':'')+'\n\nPodemos confirmar?'}
 /* WhatsApp (API oficial da Meta) */
 let waOn=false;
-const WA_DEF={orcamento:'os_orcamento',pronto:'os_pronto',finalizado:'os_finalizado',atualizacao:'os_atualizacao',orcvenda:'orcamento_venda'};
+const WA_DEF={orcamento:'os_orcamento',aprovado:'os_aprovado',pronto:'os_pronto',finalizado:'os_finalizado',atualizacao:'os_atualizacao',orcvenda:'orcamento_venda'};
 const waTpl=k=>String(cfg('wa_tpl_'+k)||WA_DEF[k]).trim();
 const waEvOn=k=>cfg('wa_auto')==='1'&&cfg('wa_ev_'+k)!=='0';
-const waKeyFor=st=>st==='Orçamento'?'orcamento':st==='Aguardando Retirada'?'pronto':st==='Finalizado'?'finalizado':['Aprovado','Em Andamento','Aguardando Peças','Aguardando Cliente','Em Garantia','Retorno'].includes(st)?'atualizacao':'';
+const waKeyFor=st=>st==='Orçamento'?'orcamento':st==='Aprovado'?'aprovado':st==='Aguardando Retirada'?'pronto':st==='Finalizado'?'finalizado':['Em Andamento','Aguardando Peças','Aguardando Cliente','Em Garantia','Retorno'].includes(st)?'atualizacao':'';
 async function waCheck(){if(!api)return;try{const j=await apiCall('wa_status');waOn=!!j.configured}catch(e){waOn=false}}
 function waParams(key,o){const c=byId('clientes',o.clienteId)||{},nome=(c.nome||'cliente').split(' ')[0];
-  if(key==='orcamento')return [nome,String(o.num),equip(o)||'aparelho',money(total(o))];
-  if(key==='pronto')return [nome,equip(o)||'aparelho',String(o.num),money(osAberto(o)),cfg('wa_horario')||'em nosso horário de atendimento'];
-  if(key==='finalizado')return [nome,String(o.num),String(o.garantiaDias||cfg('garantiaDias')||90)];
+  const emp=cfg('fantasia')||cfg('razao')||'PS Celular';
+  if(key==='orcamento')return [nome,String(o.num),money(total(o))];
+  if(key==='aprovado')return [nome,String(o.num)];
+  if(key==='pronto')return [nome,emp,String(o.num)];
+  if(key==='finalizado')return [nome,String(o.num)];
   if(key==='atualizacao')return [nome,String(o.num),equip(o)||'aparelho',o.status];
   if(key==='orcvenda')return [nome,String(o.num),(o.linhas||[]).map(l=>num(l.qtd)+'x '+l.desc).join('; ').slice(0,600),money(total(o)),o.validade?fdate(o.validade):'consulte'];
   return []}
@@ -747,8 +749,8 @@ V.empresa={page(){const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'
   '<label class="full">Termo de garantia (sai na O.S. impressa)<textarea name="garantia" placeholder="Ex.: Garantia de 90 dias para o serviço executado e peças substituídas. A garantia não cobre quedas, umidade ou mau uso.">'+esc(e.garantia)+'</textarea></label></div>'+
   (api?'<h4>WhatsApp automático (API oficial da Meta)</h4><p class="small" style="margin-top:0">'+(waOn?'<span class="chip ok">Conectado</span> Os avisos saem pelo número da empresa.':'<span class="chip neu">Não configurado</span> Falta colocar a chave e o ID do número no config.php do servidor.')+'</p><div class="grid">'+
   '<label>Envio automático<select name="wa_auto">'+opt('0','Desligado',e.wa_auto||'0')+opt('1','Ligado',e.wa_auto||'0')+'</select></label>'+
-  [['orcamento','OS em Orçamento'],['pronto','OS Aguardando Retirada'],['finalizado','OS Finalizada'],['atualizacao','Outras mudanças de status'],['orcvenda','Novo orçamento de venda']].map(([k,t])=>'<label>'+t+'<select name="wa_ev_'+k+'">'+opt('1','Enviar',e['wa_ev_'+k]||'1')+opt('0','Não enviar',e['wa_ev_'+k]||'1')+'</select></label>').join('')+
-  fld('wa_horario','Horário de atendimento (vai na mensagem de “pronto”)','','seg a sex 9h–18h, sáb 9h–13h')+'</div>'+
+  [['orcamento','OS em Orçamento'],['aprovado','OS Aprovada'],['pronto','OS Aguardando Retirada'],['finalizado','OS Finalizada'],['atualizacao','Outras mudanças de status'],['orcvenda','Novo orçamento de venda']].map(([k,t])=>'<label>'+t+'<select name="wa_ev_'+k+'">'+opt('1','Enviar',e['wa_ev_'+k]||'1')+opt('0','Não enviar',e['wa_ev_'+k]||'1')+'</select></label>').join('')+
+  '</div>'+
   '<details style="margin-bottom:12px"><summary class="small">Nomes dos modelos aprovados na Meta (avançado)</summary><div class="grid" style="margin-top:8px">'+Object.keys(WA_DEF).map(k=>fld('wa_tpl_'+k,'Modelo: '+k,'',WA_DEF[k])).join('')+'</div></details>'+
   (waOn?'<div class="tools" style="margin-bottom:12px"><label style="width:220px">Testar envio para (com DDD)<input id="waTestTel" type="tel" placeholder="17 99999-9999"></label><button type="button" data-act="waTest">Enviar teste</button></div>':'')+
   ((S.walog||[]).length?'<details><summary class="small">Últimos envios</summary><table class="stack small"><thead><tr><th>Quando</th><th>Para</th><th>Modelo</th><th>Resultado</th></tr></thead><tbody>'+[...S.walog].sort((a,b)=>String(b.em).localeCompare(String(a.em))).slice(0,20).map(l=>'<tr><td>'+esc(fdt(l.em))+'</td><td>'+esc(l.to)+'</td><td>'+esc(l.tpl)+'</td><td>'+(l.ok?'<span class="chip ok">Enviado</span>':'<span class="chip late">Erro</span> '+esc(l.erro))+'</td></tr>').join('')+'</tbody></table></details>':''):'')+

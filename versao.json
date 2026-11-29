@@ -1,10 +1,8 @@
 {
-  "versao": "1.5.0",
+  "versao": "1.5.1",
   "data": "2026-11-28",
   "novidades": [
-    "Envio automático de avisos pelo WhatsApp da empresa (API oficial da Meta): orçamento, aparelho pronto, OS finalizada e orçamento de venda",
-    "Botão “Enviar automático” nas mensagens de OS e orçamento",
-    "Configuração e histórico de envios em Empresa e backup"
+    "Mensagens automáticas do WhatsApp com os mesmos textos usados no Sinfone (orçamento, aprovado, pronto para retirada, finalizado)"
   ],
   "arquivos": [
     "index.html",
