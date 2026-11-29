@@ -26,7 +26,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $a !== 'me') out(['erro' => 'Método inválido'], 405);
 
-const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config'];
+const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog'];
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
@@ -88,6 +88,39 @@ switch ($a) {
     $pdo->prepare("INSERT INTO gf_docs (col, id, data, rev, deleted) VALUES (?, ?, '{}', ?, 1)
       ON DUPLICATE KEY UPDATE data = '{}', rev = VALUES(rev), deleted = 1")->execute([$c, $id, nextRev($pdo)]);
     out(['ok' => true]);
+  }
+
+  case 'wa_status': {
+    $ok = defined('WA_TOKEN') && WA_TOKEN !== '' && defined('WA_PHONE_ID') && WA_PHONE_ID !== '';
+    out(['ok' => true, 'configured' => $ok, 'curl' => function_exists('curl_init')]);
+  }
+
+  case 'wa_send': {
+    if (!defined('WA_TOKEN') || WA_TOKEN === '' || !defined('WA_PHONE_ID') || WA_PHONE_ID === '') out(['erro' => 'WhatsApp não configurado no config.php'], 400);
+    $to = preg_replace('/\D/', '', (string)($in['to'] ?? ''));
+    if (strlen($to) >= 10 && strlen($to) <= 11) $to = '55' . $to;
+    $tpl = (string)($in['tpl'] ?? ''); $lang = (string)($in['lang'] ?? 'pt_BR');
+    $params = is_array($in['params'] ?? null) ? array_slice($in['params'], 0, 10) : [];
+    $ref = substr((string)($in['ref'] ?? ''), 0, 80);
+    if (strlen($to) < 12 || strlen($to) > 15) out(['erro' => 'Telefone do cliente inválido'], 400);
+    if (!preg_match('/^[a-z0-9_]{1,80}$/', $tpl) || !preg_match('/^[a-zA-Z_]{2,8}$/', $lang)) out(['erro' => 'Modelo de mensagem inválido'], 400);
+    $tp = ['name' => $tpl, 'language' => ['code' => $lang]];
+    if ($params) $tp['components'] = [['type' => 'body', 'parameters' => array_map(function ($p) {
+      $t = trim(preg_replace('/\s{4,}/', '   ', str_replace(["\r", "\n", "\t"], ' ', (string)$p)));
+      return ['type' => 'text', 'text' => $t === '' ? '-' : mb_substr($t, 0, 900)]; }, $params)]];
+    $body = json_encode(['messaging_product' => 'whatsapp', 'to' => $to, 'type' => 'template', 'template' => $tp], JSON_UNESCAPED_UNICODE);
+    $ver = defined('WA_API_VER') ? WA_API_VER : 'v23.0';
+    $c = curl_init((defined('WA_API_BASE') ? WA_API_BASE : 'https://graph.facebook.com') . '/' . $ver . '/' . rawurlencode((string)WA_PHONE_ID) . '/messages');
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25,
+      CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . WA_TOKEN, 'Content-Type: application/json']]);
+    $res = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
+    $j = json_decode((string)$res, true);
+    $okSend = $code >= 200 && $code < 300 && !empty($j['messages'][0]['id']);
+    $err = $okSend ? '' : (string)($j['error']['error_data']['details'] ?? $j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação (' . $code . ')'));
+    $log = ['em' => date('c'), 'por' => $me['id'], 'to' => $to, 'tpl' => $tpl, 'ref' => $ref, 'ok' => $okSend, 'erro' => $err, 'msgId' => $okSend ? $j['messages'][0]['id'] : ''];
+    try { $pdo->prepare('INSERT INTO gf_docs (col, id, data, rev, deleted) VALUES (?, ?, ?, ?, 0)')->execute(['walog', 'w' . str_replace('.', '', (string)microtime(true)) . mt_rand(10, 99), json_encode($log, JSON_UNESCAPED_UNICODE), nextRev($pdo)]); } catch (Throwable $e) {}
+    if (!$okSend) out(['erro' => $err], 502);
+    out(['ok' => true, 'id' => $log['msgId']]);
   }
 
   case 'users': {

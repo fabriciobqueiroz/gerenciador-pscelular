@@ -1,11 +1,14 @@
 {
-  "versao": "1.4.0",
+  "versao": "1.5.0",
   "data": "2026-11-28",
   "novidades": [
-    "Desenho do padrão de desbloqueio (9 bolinhas) na O.S., com mouse ou dedo",
-    "Impressão da O.S. em impressora térmica 80 mm (via do cliente e via da loja)",
-    "Ao salvar uma O.S. nova, o sistema já oferece a impressão do comprovante de entrada (ou imprime direto, se configurado)",
-    "No sistema instalado no seu site, a impressão abre direto, sem baixar arquivo"
+    "Envio automático de avisos pelo WhatsApp da empresa (API oficial da Meta): orçamento, aparelho pronto, OS finalizada e orçamento de venda",
+    "Botão “Enviar automático” nas mensagens de OS e orçamento",
+    "Configuração e histórico de envios em Empresa e backup"
   ],
-  "arquivos": ["index.html", "api.php", "atualizar.php"]
+  "arquivos": [
+    "index.html",
+    "api.php",
+    "atualizar.php"
+  ]
 }

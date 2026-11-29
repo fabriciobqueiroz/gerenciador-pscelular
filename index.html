@@ -145,7 +145,7 @@ const fmonth=m=>{const [y,mm]=m.split('-');return MES[+mm-1]+'/'+y.slice(2)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
 const dec=v=>v===''||v==null?'':String(+num(v).toFixed(2)).replace('.',',');
-const COLS=['clientes','fornecedores','itens','vendas','os','lancs'];
+const COLS=['clientes','fornecedores','itens','vendas','os','lancs','walog'];
 const S={clientes:[],fornecedores:[],itens:[],vendas:[],os:[],lancs:[],cfg:{}};
 const OS_ST=['Aberto','Orçamento','Aprovado','Não Aprovado','Em Andamento','Aguardando Cliente','Aguardando Peças','Aguardando Pagamento','Aguardando Retirada','Laudo Técnico','Finalizado','Em Garantia','Retorno','Condenado','Cancelado'];
 const OS_CLOSED=['Finalizado','Em Garantia','Não Aprovado','Condenado','Cancelado'];
@@ -198,7 +198,7 @@ function showLogin(){setStatus('Faça login');$('#login').classList.add('on');co
 async function loadUsers(){try{const j=await apiCall('users');ulist=j.users;umap={};ulist.forEach(u=>umap[String(u.id)]=u.nome)}catch(e){}}
 async function startApi(){$('#login').classList.remove('on');myId=String(me.id);
   $('#who').innerHTML=esc(me.nome)+' · <button class="ghost" data-act="logout" style="min-height:30px">Sair</button>';
-  for(const c of COLS)S[c]=[];S.cfg={};lastTs=0;await loadUsers();await sync(true);if(me.admin)checkUpd(false);
+  for(const c of COLS)S[c]=[];S.cfg={};lastTs=0;await loadUsers();await sync(true);if(me.admin)checkUpd(false);waCheck();
   if(!window.__gfSync){window.__gfSync=setInterval(()=>sync(),10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}}
 async function sync(first){if(syncing||!me)return;syncing=true;
   try{const j=await apiCall('list',{since:Math.max(0,lastTs-50)});let ch=false;
@@ -401,10 +401,10 @@ function osForm(o,orc){const isNew=!o;const t=today();
       tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,check,linhas,desconto:num(d.desconto),garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:readParc()};
     delete n.equipamento;delete n.pago;delete n.dataPag;delete n.venc;
     if(['Finalizado','Em Garantia'].includes(n.status)&&!n.conclusao)n.conclusao=today();
-    if(isNew){n.num=nextOS();n.criadoEm=nowISO();n.criadoPor=myId||'';hist(n,'O.S. criada como '+n.status)}
+    const waPrev=isNew?null:o;if(isNew){n.num=nextOS();n.criadoEm=nowISO();n.criadoPor=myId||'';hist(n,'O.S. criada como '+n.status)}
     else if(o.status!==n.status)hist(n,'Status: '+o.status+' → '+n.status);
     const pv=osPago(o),pn=n.parcelas.filter(p=>p.pago).reduce((a,p)=>a+p.valor,0);if(!isNew&&Math.abs(pv-pn)>0.004)hist(n,'Recebido atualizado: '+money(pn));
-    const nid=await save('os',n);await adjustStock(consumes(o)&&!isNew?o.linhas:[],consumes(n)?linhas:[]);closeModal();toast('O.S. '+n.num+' salva');if(isNew)afterNewOS({...n,id:nid})});recalc();padInit(o.padrao)}
+    const nid=await save('os',n);await adjustStock(consumes(o)&&!isNew?o.linhas:[],consumes(n)?linhas:[]);closeModal();toast('O.S. '+n.num+' salva');waAutoOS({...n,id:nid},waPrev);if(isNew)afterNewOS({...n,id:nid})});recalc();padInit(o.padrao)}
 /* padrão de desbloqueio (3x3) */
 let padSeq=[];
 const padPos=i=>[50+((i-1)%3)*100,50+Math.floor((i-1)/3)*100];
@@ -511,7 +511,7 @@ function vendaForm(v,orc,fromOrc){const isNew=!v||!v.id;const vend=pessoas();
   '<div class="foot"><button type="button" data-act="close">Cancelar</button>'+(!isNew?'<button type="button" data-act="'+(orc?'docOrc':'docVenda')+'" data-id="'+esc(v.id)+'">'+(orc?'PDF':'Recibo')+'</button>':'')+'<button class="pri">'+(orc?'Salvar orçamento':'Salvar venda')+'</button></div></form>',
   async f=>{const d=fd(f),linhas=readLines();if(!linhas.length){toast('Adicione pelo menos um item.');return}
     const o={...v,data:d.data,clienteId:d.clienteId,vendedor:d.vendedor,forma:d.forma,desconto:num(d.desconto),garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),obs:d.obs,linhas};
-    if(orc){o.tipo='orcamento';o.validade=d.validade;o.status=v.status||'Aberto';delete o.pago;if(isNew){o.num=nextOrc();o.criadoEm=nowISO()}await save('vendas',o);closeModal();toast('Orçamento salvo');return}
+    if(orc){o.tipo='orcamento';o.validade=d.validade;o.status=v.status||'Aberto';delete o.pago;if(isNew){o.num=nextOrc();o.criadoEm=nowISO()}const oid=await save('vendas',o);closeModal();toast('Orçamento salvo');if(isNew&&waEvOn('orcvenda'))waSend('orcvenda',{...o,id:oid},false);return}
     o.tipo='venda';o.venc=d.venc||d.data;o.pago=!!d.pago;o.dataPag=o.pago?(v.pago&&v.dataPag?v.dataPag:today()):'';
     if(isNew){o.num=nextVenda();o.criadoEm=nowISO();delete o.id}
     if(fromOrc){o.origemOrc=fromOrc.id;delete o.validade;delete o.status}
@@ -539,8 +539,28 @@ function cupomHTML(v){const e=S.cfg,L=v.linhas||[];
   '<tr class="t"><td>TOTAL</td><td class="n">'+money(total(v))+'</td></tr><tr><td>'+esc(v.forma||'')+'</td><td class="n">'+(v.recebido?money(v.recebido):'')+'</td></tr>'+(v.troco?'<tr><td>Troco</td><td class="n">'+money(v.troco)+'</td></tr>':'')+'</table><hr><div class="c">Cliente: '+esc(cliNome(v.clienteId))+(v.vendedor?'<br>Atendente: '+esc(v.vendedor):'')+'<br><br>Obrigado pela preferência!</div></body></html>'}
 function orcMsg(o){const c=byId('clientes',o.clienteId)||{},e=S.cfg,nome=(c.nome||'').split(' ')[0];
   return 'Olá'+(nome?' '+nome:'')+'! Segue o orçamento nº '+o.num+' da '+(e.fantasia||e.razao||'nossa loja')+':\n\n'+(o.linhas||[]).map(l=>'• '+num(l.qtd)+'x '+l.desc+' — '+money(num(l.qtd)*num(l.preco))).join('\n')+(num(o.desconto)?'\nDesconto: '+money(o.desconto):'')+'\n\n*Total: '+money(total(o))+'*'+(o.validade?'\nVálido até '+fdate(o.validade)+'.':'')+(o.garantiaDias?'\nGarantia: '+o.garantiaDias+' dias.':'')+'\n\nPodemos confirmar?'}
-function waModal(title,msg,clienteId){const c=byId('clientes',clienteId)||{},tel=String(c.telefone||'').replace(/\D/g,'');
-  openModal('<h3>'+esc(title)+'</h3><textarea class="mirror" id="mir" style="min-height:200px">'+esc(msg)+'</textarea><div class="foot"><button type="button" data-act="close">Fechar</button><button type="button" data-act="copy" data-src="mir">Copiar</button>'+(tel?'<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/'+(tel.length<=11?'55':'')+esc(tel)+'?text='+encodeURIComponent(msg)+'">Abrir no WhatsApp</a>':'')+'</div>'+(tel?'':'<p class="small muted">Cadastre o telefone do cliente para abrir direto no WhatsApp.</p>'))}
+/* WhatsApp (API oficial da Meta) */
+let waOn=false;
+const WA_DEF={orcamento:'os_orcamento',pronto:'os_pronto',finalizado:'os_finalizado',atualizacao:'os_atualizacao',orcvenda:'orcamento_venda'};
+const waTpl=k=>String(cfg('wa_tpl_'+k)||WA_DEF[k]).trim();
+const waEvOn=k=>cfg('wa_auto')==='1'&&cfg('wa_ev_'+k)!=='0';
+const waKeyFor=st=>st==='Orçamento'?'orcamento':st==='Aguardando Retirada'?'pronto':st==='Finalizado'?'finalizado':['Aprovado','Em Andamento','Aguardando Peças','Aguardando Cliente','Em Garantia','Retorno'].includes(st)?'atualizacao':'';
+async function waCheck(){if(!api)return;try{const j=await apiCall('wa_status');waOn=!!j.configured}catch(e){waOn=false}}
+function waParams(key,o){const c=byId('clientes',o.clienteId)||{},nome=(c.nome||'cliente').split(' ')[0];
+  if(key==='orcamento')return [nome,String(o.num),equip(o)||'aparelho',money(total(o))];
+  if(key==='pronto')return [nome,equip(o)||'aparelho',String(o.num),money(osAberto(o)),cfg('wa_horario')||'em nosso horário de atendimento'];
+  if(key==='finalizado')return [nome,String(o.num),String(o.garantiaDias||cfg('garantiaDias')||90)];
+  if(key==='atualizacao')return [nome,String(o.num),equip(o)||'aparelho',o.status];
+  if(key==='orcvenda')return [nome,String(o.num),(o.linhas||[]).map(l=>num(l.qtd)+'x '+l.desc).join('; ').slice(0,600),money(total(o)),o.validade?fdate(o.validade):'consulte'];
+  return []}
+async function waSend(key,o,manual){if(!waOn){if(manual)toast('WhatsApp da empresa ainda não está configurado.');return false}
+  const c=byId('clientes',o.clienteId)||{};const tel=String(c.telefone||'').replace(/\D/g,'');
+  if(tel.length<10){if(manual)toast('Cliente sem telefone cadastrado.');return false}
+  try{await apiCall('wa_send',{to:tel,tpl:waTpl(key),params:waParams(key,o),ref:(key==='orcvenda'?'vendas/':'os/')+o.id});toast('WhatsApp enviado para '+(c.nome||tel));return true}
+  catch(e){if(e.code!=='login')toast('WhatsApp não enviado: '+(e.message||'erro'));return false}}
+function waAutoOS(o,prev){const k=waKeyFor(o.status);if(!k||!waEvOn(k)||(prev&&prev.status===o.status))return;waSend(k,o,false)}
+function waModal(title,msg,clienteId,apiBtn){const c=byId('clientes',clienteId)||{},tel=String(c.telefone||'').replace(/\D/g,'');
+  openModal('<h3>'+esc(title)+'</h3><textarea class="mirror" id="mir" style="min-height:200px">'+esc(msg)+'</textarea><div class="foot"><button type="button" data-act="close">Fechar</button><button type="button" data-act="copy" data-src="mir">Copiar</button>'+(tel?'<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/'+(tel.length<=11?'55':'')+esc(tel)+'?text='+encodeURIComponent(msg)+'">Abrir no WhatsApp</a>':'')+(apiBtn&&waOn&&tel?apiBtn:'')+'</div>'+(tel?'':'<p class="small muted">Cadastre o telefone do cliente para abrir direto no WhatsApp.</p>'))}
 
 /* PDV */
 const P={cart:[],clienteId:'',desconto:0,res:[]};
@@ -725,6 +745,13 @@ V.empresa={page(){const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'
   '<label>Técnicos (um por linha)<textarea name="tecnicos" placeholder="Nome do técnico">'+esc(e.tecnicos)+'</textarea></label>'+
   '<label>Itens do checklist de entrada (um por linha)<textarea name="checklist" placeholder="'+esc(DEF_CK.join('\n'))+'">'+esc(e.checklist)+'</textarea></label>'+
   '<label class="full">Termo de garantia (sai na O.S. impressa)<textarea name="garantia" placeholder="Ex.: Garantia de 90 dias para o serviço executado e peças substituídas. A garantia não cobre quedas, umidade ou mau uso.">'+esc(e.garantia)+'</textarea></label></div>'+
+  (api?'<h4>WhatsApp automático (API oficial da Meta)</h4><p class="small" style="margin-top:0">'+(waOn?'<span class="chip ok">Conectado</span> Os avisos saem pelo número da empresa.':'<span class="chip neu">Não configurado</span> Falta colocar a chave e o ID do número no config.php do servidor.')+'</p><div class="grid">'+
+  '<label>Envio automático<select name="wa_auto">'+opt('0','Desligado',e.wa_auto||'0')+opt('1','Ligado',e.wa_auto||'0')+'</select></label>'+
+  [['orcamento','OS em Orçamento'],['pronto','OS Aguardando Retirada'],['finalizado','OS Finalizada'],['atualizacao','Outras mudanças de status'],['orcvenda','Novo orçamento de venda']].map(([k,t])=>'<label>'+t+'<select name="wa_ev_'+k+'">'+opt('1','Enviar',e['wa_ev_'+k]||'1')+opt('0','Não enviar',e['wa_ev_'+k]||'1')+'</select></label>').join('')+
+  fld('wa_horario','Horário de atendimento (vai na mensagem de “pronto”)','','seg a sex 9h–18h, sáb 9h–13h')+'</div>'+
+  '<details style="margin-bottom:12px"><summary class="small">Nomes dos modelos aprovados na Meta (avançado)</summary><div class="grid" style="margin-top:8px">'+Object.keys(WA_DEF).map(k=>fld('wa_tpl_'+k,'Modelo: '+k,'',WA_DEF[k])).join('')+'</div></details>'+
+  (waOn?'<div class="tools" style="margin-bottom:12px"><label style="width:220px">Testar envio para (com DDD)<input id="waTestTel" type="tel" placeholder="17 99999-9999"></label><button type="button" data-act="waTest">Enviar teste</button></div>':'')+
+  ((S.walog||[]).length?'<details><summary class="small">Últimos envios</summary><table class="stack small"><thead><tr><th>Quando</th><th>Para</th><th>Modelo</th><th>Resultado</th></tr></thead><tbody>'+[...S.walog].sort((a,b)=>String(b.em).localeCompare(String(a.em))).slice(0,20).map(l=>'<tr><td>'+esc(fdt(l.em))+'</td><td>'+esc(l.to)+'</td><td>'+esc(l.tpl)+'</td><td>'+(l.ok?'<span class="chip ok">Enviado</span>':'<span class="chip late">Erro</span> '+esc(l.erro))+'</td></tr>').join('')+'</tbody></table></details>':''):'')+
   '<h4>Fiscal</h4><div class="grid">'+fld('aliq','Alíquota efetiva do Simples / tributos (%) — peça ao contador','','ex.: 6')+fld('iss','Alíquota de ISS (%) para a NFS-e','','ex.: 2')+fld('codServ','Código de serviço padrão (NFS-e)','','ex.: 14.01')+fld('limiteME','Limite anual da ME (R$)','','360000')+fld('limite','Limite anual do MEI (R$)','','81000')+'</div>'+
   '<div class="foot" style="position:static"><button class="pri">Salvar dados</button></div></form>'+
   '<div class="card"><h3>Backup</h3><p class="small muted">Baixe todos os dados para guardar no computador ou no e-mail. Para restaurar, cole o conteúdo do backup no campo e clique em Restaurar (acrescenta e atualiza, sem apagar nada).</p>'+
@@ -782,7 +809,10 @@ document.addEventListener('click',async ev=>{
   case 'docOrc':{const o=byId('vendas',id);if(o){await printDoc('orcamento-'+o.num+'.html',docHTML('orc',o))}break}
   case 'docVenda':{const o=byId('vendas',id);if(o){await printDoc('recibo-venda-'+o.num+'.html',docHTML('venda',o))}break}
   case 'cupom':{const o=byId('vendas',id);if(o)await printDoc('cupom-'+o.num+'.html',cupomHTML(o));break}
-  case 'msgOrc':{const o=byId('vendas',id);if(o)waModal('Enviar orçamento nº '+o.num,orcMsg(o),o.clienteId);break}
+  case 'msgOrc':{const o=byId('vendas',id);if(o)waModal('Enviar orçamento nº '+o.num,orcMsg(o),o.clienteId,'<button type="button" class="pri" data-act="waOrc" data-id="'+esc(o.id)+'">Enviar automático (WhatsApp da empresa)</button>');break}
+  case 'waOrc':{const o=byId('vendas',id);if(o&&await waSend('orcvenda',o,true))closeModal();break}
+  case 'waOS':{const o=byId('os',id),k=waKeyFor(o.status)||'atualizacao';if(o&&await waSend(k,o,true))closeModal();break}
+  case 'waTest':{const n=String(($('#waTestTel')||{}).value||'').replace(/\D/g,'');if(n.length<10){toast('Digite um número com DDD.');break}try{await apiCall('wa_send',{to:n,tpl:'hello_world',lang:'en_US',params:[],ref:'teste'});toast('Mensagem de teste enviada!')}catch(e){toast('Falhou: '+(e.message||'erro'))}break}
   case 'pdvAdd':pdvAdd(byId('itens',id));break;
   case 'pdvQty':{const k=+b.dataset.k,l=P.cart[k];if(l){l.qtd=Math.max(1,l.qtd+(+b.dataset.d))}pdvUpdate();break}
   case 'pdvRm':P.cart.splice(+b.dataset.k,1);pdvUpdate();break;
@@ -814,7 +844,7 @@ document.addEventListener('click',async ev=>{
   case 'prtOS':await prtOS(byId('os',id),b.dataset.f);break;
   case 'padClear':padSeq=[];padInit([]);break;
   case 'msgOS':{const o=byId('os',id),c=byId('clientes',o.clienteId)||{},tel=String(c.telefone||'').replace(/\D/g,''),msg=osMsg(o);
-    openModal('<h3>Mensagem para o cliente — OS '+esc(o.num)+'</h3><textarea class="mirror" id="mir" style="min-height:160px">'+esc(msg)+'</textarea><div class="foot"><button type="button" data-act="close">Fechar</button><button type="button" data-act="copy" data-src="mir">Copiar</button>'+(tel?'<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/'+(tel.length<=11?'55':'')+esc(tel)+'?text='+encodeURIComponent(msg)+'">Abrir no WhatsApp</a>':'')+'</div>'+(tel?'':'<p class="small muted">Cadastre o telefone do cliente para abrir direto no WhatsApp.</p>'));break}
+    openModal('<h3>Mensagem para o cliente — OS '+esc(o.num)+'</h3><textarea class="mirror" id="mir" style="min-height:160px">'+esc(msg)+'</textarea><div class="foot"><button type="button" data-act="close">Fechar</button><button type="button" data-act="copy" data-src="mir">Copiar</button>'+(tel?'<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/'+(tel.length<=11?'55':'')+esc(tel)+'?text='+encodeURIComponent(msg)+'">Abrir no WhatsApp</a>':'')+(waOn&&tel?'<button type="button" class="pri" data-act="waOS" data-id="'+esc(o.id)+'">Enviar automático (WhatsApp da empresa)</button>':'')+'</div>'+(tel?'':'<p class="small muted">Cadastre o telefone do cliente para abrir direto no WhatsApp.</p>'));break}
   case 'exportOS':{const r=V.os.rows();const rows=[['OS','Status','Entrada','Previsão','Conclusão','Cliente','Telefone','Marca','Modelo','IMEI','Defeito','Técnicos','Total','Recebido','Pendente']].concat(r.map(o=>{const c=byId('clientes',o.clienteId)||{};return [o.num,o.status,fdate(o.abertura),fdate(o.previsao),fdate(o.conclusao),c.nome||'Consumidor final',c.telefone,o.marca,o.modelo||o.equipamento,o.imei,o.defeito,(o.tecnicos||[]).join(', '),dec(total(o)),dec(osPago(o)),dec(osAberto(o))]}));
     await download('ordens-de-servico-'+today()+'.csv','﻿'+csv(rows),'text/csv');break}
   case 'copy':{const t=$('#'+b.dataset.src);try{await navigator.clipboard.writeText(t.value);toast('Copiado')}catch(e){t.focus();t.select();toast('Selecionado: use Ctrl+C para copiar')}break}
@@ -841,7 +871,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;
   if(t.dataset.li==='item'){const it=byId('itens',t.value),tr=t.closest('tr');if(it){tr.querySelector('[data-li=desc]').value=it.nome;tr.querySelector('[data-li=tipo]').value=it.tipo;tr.querySelector('[data-li=preco]').value=dec(it.preco)}recalc();return}
   if(t.dataset.act==='osStatus'){const o=byId('os',t.dataset.id);if(!o)return;const n={...o,status:t.value};
     if(['Finalizado','Em Garantia'].includes(n.status)&&!n.conclusao)n.conclusao=today();hist(n,'Status: '+o.status+' → '+n.status);
-    try{await save('os',n);await adjustStock(consumes(o)?o.linhas:[],consumes(n)?n.linhas:[]);toast('OS '+o.num+': '+t.value)}catch(e){}}});
+    try{await save('os',n);await adjustStock(consumes(o)?o.linhas:[],consumes(n)?n.linhas:[]);toast('OS '+o.num+': '+t.value);waAutoOS(n,o)}catch(e){}}});
 document.addEventListener('keydown',ev=>{const mo=$('#ov').classList.contains('on');if(ev.key==='Escape'&&mo){closeModal();return}
   if(view!=='pdv'||$('#login').classList.contains('on'))return;
   if(ev.key==='Enter'&&ev.target.id==='pdvQ'){ev.preventDefault();pdvEnter(ev.target.value);return}
