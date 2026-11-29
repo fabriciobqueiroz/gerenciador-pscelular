@@ -89,6 +89,7 @@ label.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16
 .ck label{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 4px 4px 10px;color:var(--ink)}
 .ck select{width:120px;min-height:36px;margin:0;padding:4px 6px;font-size:14px}
 .techs{display:flex;flex-wrap:wrap;gap:6px 16px}
+.pad{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}.pad svg{width:220px;height:220px;touch-action:none;cursor:crosshair;background:var(--bg);border-radius:12px;flex:none}
 .hist{font-size:14px;max-height:220px;overflow:auto}.hist div{padding:5px 0;border-bottom:1px dashed var(--line)}
 .mrow{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0}
 .mrow .bs div{height:12px;border-radius:0 4px 4px 0;margin:3px 0;min-width:2px}
@@ -378,7 +379,8 @@ function osForm(o,orc){const isNew=!o;const t=today();
   '<label class="full">Cliente<select name="clienteId">'+cliOpts(o.clienteId)+'</select></label>'+
   (isNew?'<label>Ou cadastrar cliente novo — nome<input name="novoNome" placeholder="Nome completo"></label><label>Telefone / WhatsApp<input name="novoTel" type="tel"></label><label>CPF/CNPJ<input name="novoDoc"></label>':'')+
   '<label>Marca<input name="marca" value="'+esc(o.marca)+'" placeholder="Ex.: Samsung"></label><label>Modelo<input name="modelo" required value="'+esc(o.modelo||o.equipamento)+'" placeholder="Ex.: Galaxy A32"></label><label>Cor<input name="cor" value="'+esc(o.cor)+'"></label>'+
-  '<label>IMEI / nº de série<input name="imei" value="'+esc(o.imei)+'"></label><label>Senha / padrão de desbloqueio<input name="senha" value="'+esc(o.senha)+'" autocomplete="off"></label><label>Acessórios deixados<input name="acessorios" value="'+esc(o.acessorios)+'" placeholder="Capinha, chip, carregador…"></label></div>'+
+  '<label>IMEI / nº de série<input name="imei" value="'+esc(o.imei)+'"></label><label>Senha / PIN (texto)<input name="senha" value="'+esc(o.senha)+'" autocomplete="off" placeholder="Se for padrão, desenhe abaixo"></label><label>Acessórios deixados<input name="acessorios" value="'+esc(o.acessorios)+'" placeholder="Capinha, chip, carregador…"></label></div>'+
+  '<div class="pad"><svg id="padSvg" viewBox="0 0 300 300" role="img" aria-label="Desenhe o padrão de desbloqueio"></svg><div><b>Padrão de desbloqueio</b><p class="small muted" style="margin:4px 0 8px;max-width:300px">Se o aparelho usa desenho, arraste o mouse (ou o dedo) ligando as bolinhas na ordem que o cliente informar. A primeira bolinha fica marcada.</p><p class="small" id="padTxt"></p><button type="button" data-act="padClear">Limpar desenho</button></div></div>'+
   '<h4>Andamento</h4><div class="grid"><label>Status<select name="status">'+OS_ST.map(s=>opt(s,s,o.status)).join('')+'</select></label>'+
   '<label>Data inicial<input type="date" name="abertura" required value="'+esc(o.abertura)+'"></label><label>Previsão de entrega<input type="date" name="previsao" value="'+esc(o.previsao)+'"></label><label>Data de conclusão<input type="date" name="conclusao" value="'+esc(o.conclusao)+'"></label></div>'+
   '<div style="margin-bottom:6px"><span class="small muted">Técnico(s) responsável(is)</span><div class="techs">'+(techs.length?techs.map(n=>'<label class="chk"><input type="checkbox" name="tec" value="'+esc(n)+'"'+((o.tecnicos||[]).includes(n)?' checked':'')+'> '+esc(n)+'</label>').join(''):'<span class="small muted">Cadastre os técnicos em Empresa e backup.</span>')+'</div></div>'+
@@ -395,14 +397,54 @@ function osForm(o,orc){const isNew=!o;const t=today();
     const check={};f.querySelectorAll('[data-ck]').forEach(s=>{if(s.value)check[s.dataset.ck]=s.value});
     let clienteId=d.clienteId;
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim())clienteId=await save('clientes',{nome:d.novoNome.trim(),telefone:(d.novoTel||'').trim(),doc:(d.novoDoc||'').trim()});
-    const n={...o,clienteId,marca:d.marca.trim(),modelo:d.modelo.trim(),cor:d.cor.trim(),imei:d.imei.trim(),senha:d.senha,acessorios:d.acessorios,status:d.status,abertura:d.abertura,previsao:d.previsao,conclusao:d.conclusao,
+    const n={...o,padrao:padSeq.slice(),clienteId,marca:d.marca.trim(),modelo:d.modelo.trim(),cor:d.cor.trim(),imei:d.imei.trim(),senha:d.senha,acessorios:d.acessorios,status:d.status,abertura:d.abertura,previsao:d.previsao,conclusao:d.conclusao,
       tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,check,linhas,desconto:num(d.desconto),garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:readParc()};
     delete n.equipamento;delete n.pago;delete n.dataPag;delete n.venc;
     if(['Finalizado','Em Garantia'].includes(n.status)&&!n.conclusao)n.conclusao=today();
     if(isNew){n.num=nextOS();n.criadoEm=nowISO();n.criadoPor=myId||'';hist(n,'O.S. criada como '+n.status)}
     else if(o.status!==n.status)hist(n,'Status: '+o.status+' → '+n.status);
     const pv=osPago(o),pn=n.parcelas.filter(p=>p.pago).reduce((a,p)=>a+p.valor,0);if(!isNew&&Math.abs(pv-pn)>0.004)hist(n,'Recebido atualizado: '+money(pn));
-    await save('os',n);await adjustStock(consumes(o)&&!isNew?o.linhas:[],consumes(n)?linhas:[]);closeModal();toast('O.S. '+n.num+' salva')});recalc()}
+    const nid=await save('os',n);await adjustStock(consumes(o)&&!isNew?o.linhas:[],consumes(n)?linhas:[]);closeModal();toast('O.S. '+n.num+' salva');if(isNew)afterNewOS({...n,id:nid})});recalc();padInit(o.padrao)}
+/* padrão de desbloqueio (3x3) */
+let padSeq=[];
+const padPos=i=>[50+((i-1)%3)*100,50+Math.floor((i-1)/3)*100];
+function padSVG(seq,opts){opts=opts||{};const ink=opts.ink||'currentColor',acc=opts.acc||'#d6127e',sz=opts.size||300;seq=(seq||[]).map(Number).filter(n=>n>=1&&n<=9);
+  let g='';const pts=seq.map(padPos);if(pts.length>1)g+='<polyline points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+acc+'" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>';
+  if(opts.cur&&pts.length)g+='<line x1="'+pts.at(-1)[0]+'" y1="'+pts.at(-1)[1]+'" x2="'+opts.cur[0]+'" y2="'+opts.cur[1]+'" stroke="'+acc+'" stroke-width="8" stroke-linecap="round" opacity=".5"/>';
+  for(let i=1;i<=9;i++){const [x,y]=padPos(i),k=seq.indexOf(i);g+='<circle cx="'+x+'" cy="'+y+'" r="'+(k===0?22:16)+'" fill="'+(k>=0?acc:'none')+'" stroke="'+(k>=0?acc:ink)+'" stroke-width="5"/>';if(k>=0&&opts.nums!==false)g+='<text x="'+x+'" y="'+(y+8)+'" text-anchor="middle" font-size="22" font-family="Arial" font-weight="700" fill="#fff">'+(k+1)+'</text>'}
+  return opts.wrap?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="'+sz+'" height="'+sz+'">'+g+'</svg>':g}
+function padInit(seq){padSeq=(seq||[]).map(Number);const svg=$('#padSvg');if(!svg)return;let drawing=false,cur=null;
+  const draw=()=>{svg.innerHTML=padSVG(padSeq,{cur:drawing?cur:null,ink:'var(--mute)'});const t=$('#padTxt');if(t)t.textContent=padSeq.length?'Sequência: '+padSeq.join(' → ')+(padSeq.length<4?' (padrões têm pelo menos 4 pontos)':''):'Nenhum padrão desenhado.'};
+  const pt=e=>{const r=svg.getBoundingClientRect();return [(e.clientX-r.left)*300/r.width,(e.clientY-r.top)*300/r.height]};
+  const hit=p=>{for(let i=1;i<=9;i++){const [x,y]=padPos(i);if(Math.hypot(p[0]-x,p[1]-y)<38)return i}return 0};
+  const add=i=>{if(i&&!padSeq.includes(i)){const l=padSeq.at(-1);if(l){const mid=(l+i)/2;if(Number.isInteger(mid)&&((l%3===i%3)||(Math.ceil(l/3)===Math.ceil(i/3))||(l+i===10))&&!padSeq.includes(mid)&&padPos(mid)[0]===(padPos(l)[0]+padPos(i)[0])/2&&padPos(mid)[1]===(padPos(l)[1]+padPos(i)[1])/2)padSeq.push(mid)}padSeq.push(i)}};
+  if(!svg.dataset.on){svg.dataset.on=1;
+  svg.addEventListener('pointerdown',e=>{e.preventDefault();drawing=true;padSeq=[];try{svg.setPointerCapture(e.pointerId)}catch(_){}cur=pt(e);add(hit(cur));draw()});
+  svg.addEventListener('pointermove',e=>{if(!drawing)return;cur=pt(e);add(hit(cur));draw()});
+  const end=()=>{drawing=false;draw()};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end)}
+  draw()}
+/* impressão */
+async function printDoc(name,html){
+  if(mode==='api'){try{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';f.srcdoc=html;document.body.appendChild(f);setTimeout(()=>f.remove(),120000);return true}catch(e){}}
+  const ok=await download(name,html,'text/html');if(ok)toast('Abra o arquivo baixado: ele abre pronto para imprimir.');return ok}
+function osCupom(o){const e=S.cfg,c=byId('clientes',o.clienteId)||{},ck=o.check||{},L=o.linhas||[],vias=String(cfg('osVias')||'2');
+  const ln=(a,b)=>b?'<div><b>'+esc(a)+':</b> '+esc(b)+'</div>':'';
+  const via=(nome,loja)=>'<div class="via"><div class="c"><b style="font-size:15px">'+esc(e.fantasia||e.razao||'Assistência técnica')+'</b><br>'+esc([e.telefone,e.cnpj?'CNPJ '+e.cnpj:''].filter(Boolean).join(' · '))+'<br>'+esc([e.endereco,e.cidade].filter(Boolean).join(' - '))+'</div><hr>'+
+   '<div class="c"><b style="font-size:16px">ORDEM DE SERVIÇO Nº '+esc(o.num)+'</b><br>'+esc(nome)+'</div><hr>'+
+   ln('Entrada',fdate(o.abertura)+(o.criadoEm?' '+new Date(o.criadoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''))+ln('Previsão',fdate(o.previsao))+ln('Status',o.status)+'<hr>'+
+   ln('Cliente',c.nome||'Consumidor final')+ln('Telefone',c.telefone)+ln('CPF/CNPJ',c.doc)+'<hr>'+
+   ln('Aparelho',equip(o))+ln('IMEI/Série',o.imei)+ln('Acessórios',o.acessorios||'nenhum')+
+   (loja?(ln('Senha',o.senha)+((o.padrao||[]).length?'<div><b>Padrão:</b> '+esc(o.padrao.join('-'))+'</div><div class="c">'+padSVG(o.padrao,{wrap:1,size:130,ink:'#000',acc:'#000'})+'</div>':'')):((o.senha||(o.padrao||[]).length)?'<div><b>Senha:</b> informada (fica com a loja)</div>':''))+
+   '<hr><div><b>Defeito relatado:</b></div><div class="box">'+esc(o.defeito||'—')+'</div>'+(o.laudo?'<div><b>Laudo:</b></div><div class="box">'+esc(o.laudo)+'</div>':'')+
+   (Object.keys(ck).length?'<hr><div><b>Checklist de entrada:</b></div>'+Object.keys(ck).map(k=>'<div class="ck"><span>'+esc(k)+'</span><span>'+esc(ck[k])+'</span></div>').join(''):'')+
+   (L.length?'<hr>'+L.map(l=>'<div class="ck"><span>'+esc(num(l.qtd))+'x '+esc(l.desc)+'</span><span>'+money(num(l.qtd)*num(l.preco))+'</span></div>').join('')+(num(o.desconto)?'<div class="ck"><span>Desconto</span><span>-'+money(o.desconto)+'</span></div>':'')+'<div class="ck t"><span>TOTAL</span><span>'+money(total(o))+'</span></div>':'')+
+   '<hr><div class="small">'+esc(e.garantia||'Garantia válida para o serviço executado e peças substituídas, mediante apresentação desta O.S.')+(o.garantiaDias?' Garantia: '+esc(o.garantiaDias)+' dias.':'')+'</div>'+
+   '<div class="sig">Assinatura do cliente</div>'+(loja?'<div class="sig">Responsável pelo recebimento</div>':'')+'</div>';
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>OS '+esc(o.num)+'</title><style>@page{size:80mm auto;margin:2mm}body{font:12px/1.3 Arial,Helvetica,sans-serif;color:#000;width:74mm;margin:0 auto}.c{text-align:center}hr{border:0;border-top:1px dashed #000;margin:5px 0}.box{border:1px solid #000;padding:3px;white-space:pre-wrap;margin:2px 0}.ck{display:flex;justify-content:space-between;gap:6px}.ck span:last-child{white-space:nowrap}.t{font-weight:700;font-size:14px}.small{font-size:10.5px;margin-top:3px}.sig{margin-top:34px;border-top:1px solid #000;text-align:center;padding-top:2px}.cut{border-top:2px dashed #000;margin:16px 0 12px;text-align:center;font-size:10px}.via{page-break-inside:avoid}svg{display:inline-block}</style></head><body onload="setTimeout(function(){window.print()},300)">'+
+   via('Comprovante de entrada — VIA DO CLIENTE',false)+(vias==='2'?'<div class="cut">✂ - - - - - - - - recorte aqui - - - - - - - -</div>'+via('VIA DA LOJA',true):'')+'</body></html>'}
+function osPrintChoice(o,novo){openModal('<h3>'+(novo?'O.S. '+esc(o.num)+' aberta!':'Imprimir O.S. '+esc(o.num))+'</h3><p class="small muted">'+(novo?'Imprimir o comprovante de entrada agora?':'Escolha o formato de impressão.')+'</p><div class="tools" style="flex-direction:column;align-items:stretch"><button class="pri" data-act="prtOS" data-f="80" data-id="'+esc(o.id)+'" style="justify-content:center;min-height:52px">🧾 Impressora térmica 80 mm</button><button data-act="prtOS" data-f="a4" data-id="'+esc(o.id)+'" style="justify-content:center">Folha A4</button><button data-act="msgOS" data-id="'+esc(o.id)+'" style="justify-content:center">Enviar por WhatsApp</button><button type="button" data-act="close" style="justify-content:center">'+(novo?'Não imprimir agora':'Fechar')+'</button></div><p class="small muted" style="margin-top:10px">Para imprimir direto, sem esta pergunta, ajuste em Empresa e backup → Ordens de serviço.</p>')}
+async function prtOS(o,f){if(!o)return;closeModal();await printDoc('OS-'+o.num+(f==='80'?'-80mm':'')+'.html',f==='80'?osCupom(o):osPrint(o))}
+function afterNewOS(o){const m=cfg('osAutoPrint')||'perguntar';if(m==='cupom')return prtOS(o,'80');if(m==='a4')return prtOS(o,'a4');if(m==='nao')return;osPrintChoice(o,true)}
 function osMsg(o){const c=byId('clientes',o.clienteId)||{},e=S.cfg,nome=(c.nome||'').split(' ')[0];
   const st={'Orçamento':'o orçamento do seu aparelho está pronto: '+money(total(o))+'. Podemos aprovar o serviço?','Aguardando Retirada':'seu aparelho está pronto para retirada! Total: '+money(total(o))+'.','Finalizado':'seu atendimento foi finalizado. Obrigado pela confiança!','Aguardando Peças':'estamos aguardando a chegada da peça para o seu aparelho. Avisaremos assim que chegar.','Aguardando Cliente':'precisamos de um retorno seu sobre o seu aparelho.'}[o.status]||'o status do seu aparelho agora é: '+o.status+'.';
   return 'Olá'+(nome?' '+nome:'')+'! Aqui é da '+(e.fantasia||e.razao||'assistência')+'.\nO.S. nº '+o.num+' — '+equip(o)+'\n'+st.charAt(0).toUpperCase()+st.slice(1)+(o.previsao&&!OS_CLOSED.includes(o.status)?'\nPrevisão: '+fdate(o.previsao):'')}
@@ -413,7 +455,7 @@ function osPrint(o){const e=S.cfg,c=byId('clientes',o.clienteId)||{},ck=o.check|
   '<div class="hd"><div><h1>'+esc(e.fantasia||e.razao||'Assistência técnica')+'</h1>'+esc([e.razao&&e.fantasia?e.razao:'',e.cnpj?'CNPJ '+e.cnpj:''].filter(Boolean).join(' — '))+'<br>'+esc([e.endereco,e.cidade].filter(Boolean).join(' — '))+'<br>'+esc([e.telefone,e.email].filter(Boolean).join(' · '))+'</div>'+
   '<div style="text-align:right"><h1>ORDEM DE SERVIÇO Nº '+esc(o.num)+'</h1>Status: <b>'+esc(o.status)+'</b><br>Entrada: '+fdate(o.abertura)+' · Previsão: '+fdate(o.previsao)+(o.conclusao?'<br>Conclusão: '+fdate(o.conclusao):'')+'</div></div>'+
   '<div class="g"><div><h2>Cliente</h2><table>'+row('Nome',c.nome||'Consumidor final')+row('CPF/CNPJ',c.doc)+row('Telefone',c.telefone)+row('E-mail',c.email)+row('Endereço',[c.endereco,c.cidade].filter(Boolean).join(' — '))+'</table></div>'+
-  '<div><h2>Equipamento</h2><table>'+row('Marca',o.marca)+row('Modelo',o.modelo||o.equipamento)+row('Cor',o.cor)+row('IMEI / série',o.imei)+row('Acessórios',o.acessorios)+row('Técnico',(o.tecnicos||[]).join(', '))+'</table></div></div>'+
+  '<div><h2>Equipamento</h2><table>'+row('Marca',o.marca)+row('Modelo',o.modelo||o.equipamento)+row('Cor',o.cor)+row('IMEI / série',o.imei)+row('Acessórios',o.acessorios)+row('Técnico',(o.tecnicos||[]).join(', '))+row('Senha',o.senha)+'</table>'+((o.padrao||[]).length?'<div style="display:flex;align-items:center;gap:8px;padding:0 6px"><span style="color:#555">Padrão de desbloqueio:</span>'+padSVG(o.padrao,{wrap:1,size:90,ink:'#000',acc:'#000'})+'</div>':'')+'</div></div>'+
   '<h2>Defeito relatado</h2><div class="box">'+esc(o.defeito)+'</div>'+(o.laudo?'<h2>Laudo técnico</h2><div class="box">'+esc(o.laudo)+'</div>':'')+
   (ckRows?'<h2>Checklist de entrada</h2><div>'+ckRows+'</div>':'')+
   (L.length?'<h2>Produtos e serviços</h2><table class="it"><tr><th>Descrição</th><th>Tipo</th><th class="n">Qtd</th><th class="n">Valor un.</th><th class="n">Total</th></tr>'+L.map(l=>'<tr><td>'+esc(l.desc)+'</td><td>'+(l.tipo==='produto'?'Peça/produto':'Serviço')+'</td><td class="n">'+esc(num(l.qtd))+'</td><td class="n">'+money(l.preco)+'</td><td class="n">'+money(num(l.qtd)*num(l.preco))+'</td></tr>').join('')+
@@ -531,7 +573,7 @@ function pdvPay(){if(!P.cart.length){toast('Adicione itens à venda.');return}co
     if(d.forma==='Dinheiro'&&rec){v.recebido=rec;v.troco=troco}
     const id=await save('vendas',v);await adjustStock([],v.linhas);closeModal();
     P.cart=[];P.desconto=0;P.clienteId='';pdvUpdate();toast('Venda nº '+v.num+' finalizada'+(troco?' — troco '+money(troco):''));
-    if(d.cupom)await download('cupom-'+v.num+'.html',cupomHTML({...v,id}),'text/html');const q=$('#pdvQ');if(q)q.focus()});
+    if(d.cupom)await printDoc('cupom-'+v.num+'.html',cupomHTML({...v,id}));const q=$('#pdvQ');if(q)q.focus()});
   setTimeout(()=>{const r=$('#pyR');if(r)r.focus()},50)}
 function pdvCli(){openModal('<form id="f"><h3>Cliente da venda</h3><div class="grid"><label class="full">Cliente cadastrado<select name="cli">'+cliOpts(P.clienteId)+'</select></label><label>Ou cadastrar novo — nome<input name="nome"></label><label>Telefone<input name="tel" type="tel"></label><label>CPF/CNPJ<input name="doc"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Usar este cliente</button></div></form>',
   async f=>{const d=fd(f);if(d.nome&&d.nome.trim())P.clienteId=await save('clientes',{nome:d.nome.trim(),telefone:(d.tel||'').trim(),doc:(d.doc||'').trim()});else P.clienteId=d.cli;closeModal();pdvUpdate()})}
@@ -679,6 +721,7 @@ V.empresa={page(){const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'
   '<label>Regime tributário<select name="regime">'+['Simples Nacional','MEI','Lucro Presumido','Lucro Real'].map(x=>opt(x,x,e.regime||'Simples Nacional')).join('')+'</select></label>'+
   fld('endereco','Endereço','full')+fld('cidade','Cidade / UF')+fld('telefone','Telefone / WhatsApp')+fld('email','E-mail')+'</div>'+
   '<h4>Ordens de serviço</h4><div class="grid">'+fld('osInicial','Próximo nº de O.S. (para continuar a numeração do sistema antigo)','','ex.: 105225')+fld('prazoDias','Prazo padrão de entrega (dias)','','7')+fld('garantiaDias','Garantia padrão (dias)','','90')+
+  '<label>Ao salvar uma O.S. nova<select name="osAutoPrint">'+[['perguntar','Perguntar se quer imprimir'],['cupom','Imprimir direto em 80 mm'],['a4','Imprimir direto em A4'],['nao','Não imprimir']].map(([v,t])=>opt(v,t,e.osAutoPrint||'perguntar')).join('')+'</select></label><label>Vias do comprovante 80 mm<select name="osVias">'+opt('2','2 vias (cliente + loja)',e.osVias||'2')+opt('1','1 via (cliente)',e.osVias||'2')+'</select></label>'+
   '<label>Técnicos (um por linha)<textarea name="tecnicos" placeholder="Nome do técnico">'+esc(e.tecnicos)+'</textarea></label>'+
   '<label>Itens do checklist de entrada (um por linha)<textarea name="checklist" placeholder="'+esc(DEF_CK.join('\n'))+'">'+esc(e.checklist)+'</textarea></label>'+
   '<label class="full">Termo de garantia (sai na O.S. impressa)<textarea name="garantia" placeholder="Ex.: Garantia de 90 dias para o serviço executado e peças substituídas. A garantia não cobre quedas, umidade ou mau uso.">'+esc(e.garantia)+'</textarea></label></div>'+
@@ -736,9 +779,9 @@ document.addEventListener('click',async ev=>{
   case 'newVenda':vendaForm();break;case 'editVenda':vendaForm(byId('vendas',id));break;
   case 'newOrc2':vendaForm(null,true);break;case 'editOrc':vendaForm(byId('vendas',id),true);break;
   case 'convOrc':convOrc(byId('vendas',id));break;
-  case 'docOrc':{const o=byId('vendas',id);if(o){await download('orcamento-'+o.num+'.html',docHTML('orc',o),'text/html');toast('Abra o arquivo baixado e escolha “Salvar como PDF” ou imprimir.')}break}
-  case 'docVenda':{const o=byId('vendas',id);if(o){await download('recibo-venda-'+o.num+'.html',docHTML('venda',o),'text/html');toast('Abra o arquivo baixado para imprimir ou salvar em PDF.')}break}
-  case 'cupom':{const o=byId('vendas',id);if(o)await download('cupom-'+o.num+'.html',cupomHTML(o),'text/html');break}
+  case 'docOrc':{const o=byId('vendas',id);if(o){await printDoc('orcamento-'+o.num+'.html',docHTML('orc',o))}break}
+  case 'docVenda':{const o=byId('vendas',id);if(o){await printDoc('recibo-venda-'+o.num+'.html',docHTML('venda',o))}break}
+  case 'cupom':{const o=byId('vendas',id);if(o)await printDoc('cupom-'+o.num+'.html',cupomHTML(o));break}
   case 'msgOrc':{const o=byId('vendas',id);if(o)waModal('Enviar orçamento nº '+o.num,orcMsg(o),o.clienteId);break}
   case 'pdvAdd':pdvAdd(byId('itens',id));break;
   case 'pdvQty':{const k=+b.dataset.k,l=P.cart[k];if(l){l.qtd=Math.max(1,l.qtd+(+b.dataset.d))}pdvUpdate();break}
@@ -767,7 +810,9 @@ document.addEventListener('click',async ev=>{
     $('#parcs').innerHTML=Array.from({length:q},(_,i)=>parcRow({valor:i===q-1?+(t-base*(q-1)).toFixed(2):base,venc:addDays(today(),iv*i),forma:'Cartão de Crédito'})).join('');recalc();break}
   case 'delOS':{const o=byId('os',id);confirmBox('Excluir a O.S. '+o.num+'? Esta ação não pode ser desfeita.',async()=>{await removeDoc('os',id);if(consumes(o))await adjustStock(o.linhas,[]);toast('O.S. excluída')});break}
   case 'del':{const c=b.dataset.c,o=byId(c,id);confirmBox('Excluir este registro? Esta ação não pode ser desfeita.',async()=>{await removeDoc(c,id);if(c==='vendas'&&o)await adjustStock(o.linhas,[]);toast('Excluído')});break}
-  case 'printOS':{const o=byId('os',id);if(o)await download('OS-'+o.num+'.html',osPrint(o),'text/html');toast('Abra o arquivo baixado: ele abre pronto para imprimir ou salvar em PDF.');break}
+  case 'printOS':{const o=byId('os',id);if(o)osPrintChoice(o,false);break}
+  case 'prtOS':await prtOS(byId('os',id),b.dataset.f);break;
+  case 'padClear':padSeq=[];padInit([]);break;
   case 'msgOS':{const o=byId('os',id),c=byId('clientes',o.clienteId)||{},tel=String(c.telefone||'').replace(/\D/g,''),msg=osMsg(o);
     openModal('<h3>Mensagem para o cliente — OS '+esc(o.num)+'</h3><textarea class="mirror" id="mir" style="min-height:160px">'+esc(msg)+'</textarea><div class="foot"><button type="button" data-act="close">Fechar</button><button type="button" data-act="copy" data-src="mir">Copiar</button>'+(tel?'<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/'+(tel.length<=11?'55':'')+esc(tel)+'?text='+encodeURIComponent(msg)+'">Abrir no WhatsApp</a>':'')+'</div>'+(tel?'':'<p class="small muted">Cadastre o telefone do cliente para abrir direto no WhatsApp.</p>'));break}
   case 'exportOS':{const r=V.os.rows();const rows=[['OS','Status','Entrada','Previsão','Conclusão','Cliente','Telefone','Marca','Modelo','IMEI','Defeito','Técnicos','Total','Recebido','Pendente']].concat(r.map(o=>{const c=byId('clientes',o.clienteId)||{};return [o.num,o.status,fdate(o.abertura),fdate(o.previsao),fdate(o.conclusao),c.nome||'Consumidor final',c.telefone,o.marca,o.modelo||o.equipamento,o.imei,o.defeito,(o.tecnicos||[]).join(', '),dec(total(o)),dec(osPago(o)),dec(osAberto(o))]}));

@@ -1,9 +1,11 @@
 {
-  "versao": "1.3.0",
+  "versao": "1.4.0",
   "data": "2026-11-28",
   "novidades": [
-    "Vendas, Orçamentos (com PDF e WhatsApp) e PDV com atalhos de teclado",
-    "Atualização automática do sistema pelo botão “Atualizar agora”"
+    "Desenho do padrão de desbloqueio (9 bolinhas) na O.S., com mouse ou dedo",
+    "Impressão da O.S. em impressora térmica 80 mm (via do cliente e via da loja)",
+    "Ao salvar uma O.S. nova, o sistema já oferece a impressão do comprovante de entrada (ou imprime direto, se configurado)",
+    "No sistema instalado no seu site, a impressão abre direto, sem baixar arquivo"
   ],
   "arquivos": ["index.html", "api.php", "atualizar.php"]
 }
