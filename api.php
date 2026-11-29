@@ -109,7 +109,7 @@ switch ($a) {
       $t = trim(preg_replace('/\s{4,}/', '   ', str_replace(["\r", "\n", "\t"], ' ', (string)$p)));
       return ['type' => 'text', 'text' => $t === '' ? '-' : mb_substr($t, 0, 900)]; }, $params)]];
     $body = json_encode(['messaging_product' => 'whatsapp', 'to' => $to, 'type' => 'template', 'template' => $tp], JSON_UNESCAPED_UNICODE);
-    $ver = defined('WA_API_VER') ? WA_API_VER : 'v23.0';
+    $ver = defined('WA_API_VER') ? WA_API_VER : 'v25.0';
     $c = curl_init((defined('WA_API_BASE') ? WA_API_BASE : 'https://graph.facebook.com') . '/' . $ver . '/' . rawurlencode((string)WA_PHONE_ID) . '/messages');
     curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25,
       CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . WA_TOKEN, 'Content-Type: application/json']]);
