@@ -1,12 +1,14 @@
 {
-  "versao": "1.5.1",
-  "data": "2026-11-28",
-  "novidades": [
-    "Mensagens automáticas do WhatsApp com os mesmos textos usados no Sinfone (orçamento, aprovado, pronto para retirada, finalizado)"
-  ],
-  "arquivos": [
-    "index.html",
-    "api.php",
-    "atualizar.php"
-  ]
+ "versao": "1.5.2",
+ "data": "2026-11-28",
+ "novidades": [
+  "WhatsApp: modelo os_finalizada com prazo de garantia",
+  "Nomes dos modelos iguais aos criados na Meta",
+  "Mensagens automáticas do WhatsApp com os mesmos textos usados no Sinfone (orçamento, aprovado, pronto para retirada, finalizado)"
+ ],
+ "arquivos": [
+  "index.html",
+  "api.php",
+  "atualizar.php"
+ ]
 }

@@ -541,7 +541,7 @@ function orcMsg(o){const c=byId('clientes',o.clienteId)||{},e=S.cfg,nome=(c.nome
   return 'Olá'+(nome?' '+nome:'')+'! Segue o orçamento nº '+o.num+' da '+(e.fantasia||e.razao||'nossa loja')+':\n\n'+(o.linhas||[]).map(l=>'• '+num(l.qtd)+'x '+l.desc+' — '+money(num(l.qtd)*num(l.preco))).join('\n')+(num(o.desconto)?'\nDesconto: '+money(o.desconto):'')+'\n\n*Total: '+money(total(o))+'*'+(o.validade?'\nVálido até '+fdate(o.validade)+'.':'')+(o.garantiaDias?'\nGarantia: '+o.garantiaDias+' dias.':'')+'\n\nPodemos confirmar?'}
 /* WhatsApp (API oficial da Meta) */
 let waOn=false;
-const WA_DEF={orcamento:'os_orcamento',aprovado:'os_aprovado',pronto:'os_pronto',finalizado:'os_finalizado',atualizacao:'os_atualizacao',orcvenda:'orcamento_venda'};
+const WA_DEF={orcamento:'os_orcamento',aprovado:'os_aprovado',pronto:'os_pronto',finalizado:'os_finalizada',atualizacao:'os_atualizacao',orcvenda:'orcamento_venda'};
 const waTpl=k=>String(cfg('wa_tpl_'+k)||WA_DEF[k]).trim();
 const waEvOn=k=>cfg('wa_auto')==='1'&&cfg('wa_ev_'+k)!=='0';
 const waKeyFor=st=>st==='Orçamento'?'orcamento':st==='Aprovado'?'aprovado':st==='Aguardando Retirada'?'pronto':st==='Finalizado'?'finalizado':['Em Andamento','Aguardando Peças','Aguardando Cliente','Em Garantia','Retorno'].includes(st)?'atualizacao':'';
@@ -551,7 +551,7 @@ function waParams(key,o){const c=byId('clientes',o.clienteId)||{},nome=(c.nome||
   if(key==='orcamento')return [nome,String(o.num),money(total(o))];
   if(key==='aprovado')return [nome,String(o.num)];
   if(key==='pronto')return [nome,emp,String(o.num)];
-  if(key==='finalizado')return [nome,String(o.num)];
+  if(key==='finalizado')return [nome,String(o.num),String(o.garantiaDias||cfg('garantiaDias')||90)];
   if(key==='atualizacao')return [nome,String(o.num),equip(o)||'aparelho',o.status];
   if(key==='orcvenda')return [nome,String(o.num),(o.linhas||[]).map(l=>num(l.qtd)+'x '+l.desc).join('; ').slice(0,600),money(total(o)),o.validade?fdate(o.validade):'consulte'];
   return []}
