@@ -456,9 +456,9 @@ function cxAbrirModal(then){openModal('<form id="f"><h3>Abrir o meu caixa</h3><p
 function receber(op){
   if(!cxDoUser()){cxAbrirModal(()=>receber(op));return}
   const cx=cxDoUser(),due=r2(op.due),pct=op.noDesc?0:descPct(),k=1-pct/100;let L=[];
-  const btn=f=>'<button type="button" data-rcf="'+esc(f)+'" style="min-height:58px;justify-content:center;flex-direction:column;gap:2px;font-weight:700">'+esc(f)+(isVista(f)&&pct?'<span class="small" style="font-weight:400;color:var(--teal)">−'+esc(dec(pct))+'%</span>':'')+'</button>';
+  const btn=f=>'<button type="button" data-rcf="'+esc(f)+'" style="min-height:58px;justify-content:center;flex-direction:column;gap:2px;font-weight:700">'+esc(f)+'</button>';
   openModal('<form id="f"><h3 style="margin-bottom:4px">Receber · '+esc(op.titulo)+'</h3>'+
-   '<div class="kpis" style="margin:10px 0"><div class="kpi"><span>A receber</span><b>'+money(due)+'</b></div>'+(pct?'<div class="kpi r"><span>No dinheiro ou PIX</span><b>'+money(r2(due*k))+'</b><em>'+esc(dec(pct))+'% de desconto</em></div>':'')+'</div>'+
+   '<div class="kpis" style="margin:10px 0"><div class="kpi"><span>A receber</span><b>'+money(due)+'</b></div>'+(pct?'<div class="kpi r" id="rcVistaK" style="display:none"><span>Com desconto (dinheiro/PIX)</span><b>'+money(r2(due*k))+'</b><em>'+esc(dec(pct))+'% de desconto</em></div>':'')+'</div>'+
    (pct?'<label class="chk"><input type="checkbox" id="rcDesc"> Dar '+esc(dec(pct))+'% de desconto no dinheiro e no PIX</label>':'')+
    '<p class="small muted" style="margin:8px 0 6px">Toque na forma de pagamento. Se o cliente pagar com duas formas, toque na segunda depois de ajustar o valor da primeira.</p>'+
    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">'+FORMAS_CX.map(btn).join('')+'</div>'+
@@ -497,7 +497,7 @@ function receber(op){
     const x=e.target.closest('[data-rcx]');if(x){L.splice(+x.dataset.rcx,1);draw()}});
   m.addEventListener('input',e=>{const t=e.target;if(t.id==='rcEnt'){upd();return}if(t.id==='rcDesc'){L.forEach(l=>l.valor=pago(l.forma,l.base));draw();return}
     if(t.dataset.rci!=null&&t.dataset.k==='valor'){const l=L[+t.dataset.rci];l.valor=r2(num(t.value));l.base=isVista(l.forma)&&on()?r2(l.valor/k):l.valor;upd()}});
-  m.addEventListener('change',e=>{const t=e.target;if(t.id==='rcDesc'){L.forEach(l=>l.valor=pago(l.forma,l.base));draw();return}
+  m.addEventListener('change',e=>{const t=e.target;if(t.id==='rcDesc'){const kk=$('#rcVistaK');if(kk)kk.style.display=t.checked?'':'none';L.forEach(l=>l.valor=pago(l.forma,l.base));draw();return}
     if(t.dataset.rci!=null&&t.dataset.k==='forma'){const l=L[+t.dataset.rci];l.forma=t.value;l.valor=pago(l.forma,l.base);draw()}});
   draw()}
 
