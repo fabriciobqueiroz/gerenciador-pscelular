@@ -109,7 +109,10 @@ textarea.mirror{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:
 .scroll{overflow-x:auto}
 @media(max-width:860px){.wrap{grid-template-columns:1fr}nav{display:flex;align-items:center;overflow-x:auto;position:sticky;top:0;z-index:5;background:var(--bg);border-right:0;border-bottom:1px solid var(--line);padding:6px;min-height:0;max-height:none;overflow-y:visible}nav small{display:none}nav a{flex:none}#status{margin-left:0}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}.stack td.act{padding-inline-start:0;white-space:normal}.stack td.act::before{display:none}.search{max-width:none}.clip{max-width:none;white-space:normal}}
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+</style><script>/* socorro: se a página nova quebrar, oferece voltar para a versão anterior */
+window.addEventListener('error',function(){setTimeout(function(){if(window.__gfOk||document.getElementById('gfRescue'))return;var d=document.createElement('div');d.id='gfRescue';d.style.cssText='position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:99;background:#fff;color:#111;border:2px solid #d6127e;border-radius:12px;padding:16px 20px;max-width:520px;font:15px Arial,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)';
+d.innerHTML='<b>O sistema não carregou direito depois da atualização.</b><br>Clique abaixo para voltar para a versão anterior (seus dados não são afetados).<br><br><button id="gfRb" style="padding:10px 16px;background:#d6127e;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer">Voltar para a versão anterior</button> <span id="gfRm"></span>';document.body.appendChild(d);
+document.getElementById('gfRb').onclick=function(){var m=document.getElementById('gfRm');m.textContent='Voltando…';fetch('atualizar.php?acao=reverter',{method:'POST',credentials:'same-origin',headers:{'X-GF':'1'}}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok){m.textContent='Pronto! Recarregando…';setTimeout(function(){location.reload()},800)}else m.textContent=(j&&j.erro)==='login'?'Entre como administrador e tente de novo.':((j&&j.erro)||'Não foi possível voltar.')}).catch(function(){m.textContent='Sem conexão com o servidor.'})}},1500)});</script><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <header class="top">
 <svg viewBox="0 0 800 80" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#0f6680" stroke-width="1"><path d="M0 60 C120 40 220 75 340 52 S560 30 800 48"/><path d="M0 70 C140 52 240 85 360 62 S580 42 800 60"/><path d="M0 48 C110 28 210 62 330 40 S540 18 800 36"/></g></svg>
 <h1>Gerenciador financeiro</h1><span class="co" id="coName"></span><span id="status">Conectando…</span><span id="who" class="co"></span><span id="upd"></span>
@@ -1137,5 +1140,7 @@ document.addEventListener('keydown',ev=>{const mo=$('#ov').classList.contains('o
   if(k){ev.preventDefault();k()}});
 init();
 }
+
+window.__gfOk=true;
 </script>
 </body></html>
