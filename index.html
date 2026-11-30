@@ -459,7 +459,7 @@ function receber(op){
   const btn=f=>'<button type="button" data-rcf="'+esc(f)+'" style="min-height:58px;justify-content:center;flex-direction:column;gap:2px;font-weight:700">'+esc(f)+(isVista(f)&&pct?'<span class="small" style="font-weight:400;color:var(--teal)">−'+esc(dec(pct))+'%</span>':'')+'</button>';
   openModal('<form id="f"><h3 style="margin-bottom:4px">Receber · '+esc(op.titulo)+'</h3>'+
    '<div class="kpis" style="margin:10px 0"><div class="kpi"><span>A receber</span><b>'+money(due)+'</b></div>'+(pct?'<div class="kpi r"><span>No dinheiro ou PIX</span><b>'+money(r2(due*k))+'</b><em>'+esc(dec(pct))+'% de desconto</em></div>':'')+'</div>'+
-   (pct?'<label class="chk"><input type="checkbox" id="rcDesc" checked> Dar '+esc(dec(pct))+'% de desconto no dinheiro e no PIX</label>':'')+
+   (pct?'<label class="chk"><input type="checkbox" id="rcDesc"> Dar '+esc(dec(pct))+'% de desconto no dinheiro e no PIX</label>':'')+
    '<p class="small muted" style="margin:8px 0 6px">Toque na forma de pagamento. Se o cliente pagar com duas formas, toque na segunda depois de ajustar o valor da primeira.</p>'+
    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">'+FORMAS_CX.map(btn).join('')+'</div>'+
    '<div class="scroll" style="margin-top:10px"><table class="lines"><thead><tr><th>Forma</th><th>Valor pago</th><th>Desconto</th><th></th></tr></thead><tbody id="rcL"></tbody></table></div>'+
