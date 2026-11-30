@@ -119,7 +119,7 @@ textarea.mirror{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:
 <small>Principal</small><a href="#painel"><i></i>Painel</a>
 <small>Serviços</small><a href="#os"><i></i>Ordens de serviço</a>
 <small>Vendas</small><a href="#vendas"><i></i>Vendas</a><a href="#orcamentos"><i></i>Orçamentos</a><a href="#pdv"><i></i>PDV</a>
-<small>Financeiro</small><a href="#financeiro"><i></i>Financeiro</a><a href="#notas"><i></i>Notas fiscais</a>
+<small>Financeiro</small><a href="#caixa"><i></i>Meu caixa</a><a href="#financeiro"><i></i>Financeiro</a><a href="#notas"><i></i>Notas fiscais</a>
 <small>Cadastros</small><a href="#clientes"><i></i>Clientes</a><a href="#fornecedores"><i></i>Fornecedores</a><a href="#itens"><i></i>Produtos e serviços</a>
 <small>Configurações</small><a href="#empresa"><i></i>Empresa e backup</a>
 </nav>
@@ -145,13 +145,14 @@ const fmonth=m=>{const [y,mm]=m.split('-');return MES[+mm-1]+'/'+y.slice(2)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
 const dec=v=>v===''||v==null?'':String(+num(v).toFixed(2)).replace('.',',');
-const COLS=['clientes','fornecedores','itens','vendas','os','lancs','walog'];
-const S={clientes:[],fornecedores:[],itens:[],vendas:[],os:[],lancs:[],cfg:{}};
+const COLS=['clientes','fornecedores','itens','vendas','os','lancs','walog','caixas'];
+const S={clientes:[],fornecedores:[],itens:[],vendas:[],os:[],lancs:[],caixas:[],cfg:{}};
 const OS_ST=['Aberto','Orçamento','Aprovado','Não Aprovado','Em Andamento','Aguardando Cliente','Aguardando Peças','Aguardando Pagamento','Aguardando Retirada','Laudo Técnico','Finalizado','Em Garantia','Retorno','Condenado','Cancelado'];
+let osAfter=null;const OS_ENTREGUE=['Finalizado','Em Garantia'];
 const OS_CLOSED=['Finalizado','Em Garantia','Não Aprovado','Condenado','Cancelado'];
 const OS_NOFAT=['Orçamento','Não Aprovado','Condenado','Cancelado'];
 const stCls=s=>['Finalizado','Em Garantia'].includes(s)?'ok':['Cancelado','Não Aprovado','Condenado'].includes(s)?'neu':s.startsWith('Aguardando')||s==='Retorno'?'wait':'open';
-const FORMAS=['PIX','Dinheiro','Cartão de Débito','Cartão de Crédito','Boleto','Transferência','A prazo'];
+const FORMAS=['PIX','Dinheiro','Cartão de Débito','Crédito à vista','Crédito 2x','Crédito 3x','Cartão de Crédito','Boleto','Transferência','A prazo'];
 const CAT_D=['DAS (Simples Nacional)','Aluguel','Fornecedores / peças','Salários','Energia/Água','Internet/Telefone','Combustível','Manutenção','Marketing','Outros'];
 const CAT_R=['Serviços avulsos','Outras receitas'];
 const DEF_CK=['Liga','Tela / display','Touch','Câmera traseira','Câmera frontal','Áudio / alto-falante','Microfone','Carregamento','Wi-Fi / Bluetooth','Biometria / Face ID','Botões','Sinal / chip','Carcaça / tampa'];
@@ -259,6 +260,8 @@ const late=m=>!m.pago&&m.venc&&m.venc<today();
 const stChip=m=>m.pago?'<span class="chip ok">Pago '+esc(fdate(m.dataPag))+'</span>':late(m)?'<span class="chip late">Vencido</span>':'<span class="chip open">Em aberto</span>';
 async function togglePay(src,id,pi){
   const o=byId(src,id);if(!o)return;
+  if(src==='os'){pi=+pi;const ps=parc(o);if(pi<0||(ps[pi]&&!ps[pi].pago)){recOS(id);return}if(ps[pi]&&ps[pi].caixaId){await undoParcOS(o,pi);return}}
+  if(src==='vendas'){if(!o.pago||vAberto(o)>0.004){recVenda(id);return}if((o.pagamentos||[]).length){await undoVenda(o);return}}
   if(src==='os'){const n={...o,parcelas:parc(o).map(p=>({...p}))};pi=+pi;
     if(pi<0){n.parcelas.push({valor:+(total(o)-n.parcelas.reduce((a,p)=>a+num(p.valor),0)).toFixed(2),venc:today(),forma:o.forma||'PIX',pago:true,dataPag:today()});hist(n,'Recebido '+money(n.parcelas.at(-1).valor))}
     else{const p=n.parcelas[pi];p.pago=!p.pago;p.dataPag=p.pago?today():'';hist(n,(p.pago?'Recebido ':'Pagamento desfeito ')+money(p.valor))}
@@ -307,7 +310,7 @@ function readLines(){return [...document.querySelectorAll('#lines tr')].map(tr=>
   return {itemId:g('item'),desc:g('desc').trim(),tipo:g('tipo'),qtd:num(g('qtd')),preco:num(g('preco'))}}).filter(l=>l.desc||l.itemId)}
 function recalc(){if(!$('#lines'))return;const l=readLines(),d=num(($('#modal [name=desconto]')||{}).value);
   $('#tSv').textContent=money(subT(l,'servico'));$('#tPr').textContent=money(subT(l,'produto'));$('#tTot').textContent=money(Math.max(0,sub(l)-d));
-  if($('#pSum')){const ps=readParc().reduce((a,p)=>a+p.valor,0),t=Math.max(0,sub(l)-d);$('#pSum').textContent='Soma das parcelas: '+money(ps)+' de '+money(t)+(Math.abs(ps-t)>0.004&&ps>0?' — não confere com o total':'');$('#pSum').style.color=Math.abs(ps-t)>0.004&&ps>0?'var(--warn)':''}}
+  if($('#pSum')){const ps=readParc().reduce((a,p)=>a+p.valor,0)+num(($('#cxPaid')||{dataset:{}}).dataset.v),t=Math.max(0,sub(l)-d);$('#pSum').textContent='Soma das parcelas: '+money(ps)+' de '+money(t)+(Math.abs(ps-t)>0.004&&ps>0?' — não confere com o total':'');$('#pSum').style.color=Math.abs(ps-t)>0.004&&ps>0?'var(--warn)':''}}
 /* parcelas */
 function parcRow(p){p=p||{venc:today(),forma:'PIX'};return '<tr><td style="width:130px"><input data-pa="valor" inputmode="decimal" value="'+esc(dec(p.valor))+'" aria-label="Valor"></td><td style="width:160px"><input type="date" data-pa="venc" value="'+esc(p.venc)+'" aria-label="Vencimento"></td><td><select data-pa="forma" aria-label="Forma">'+FORMAS.map(f=>opt(f,f,p.forma)).join('')+'</select></td><td style="width:110px"><label class="chk" style="min-height:40px"><input type="checkbox" data-pa="pago"'+(p.pago?' checked':'')+'> Pago</label><input type="hidden" data-pa="dataPag" value="'+esc(p.dataPag||'')+'"></td><td style="width:40px"><button type="button" class="ghost del" data-act="rmparc" aria-label="Remover parcela">✕</button></td></tr>'}
 function readParc(){return [...document.querySelectorAll('#parcs tr')].map(tr=>{const g=k=>tr.querySelector('[data-pa='+k+']');const pago=g('pago').checked;
@@ -315,6 +318,156 @@ function readParc(){return [...document.querySelectorAll('#parcs tr')].map(tr=>{
 
 /* ---------- telas ---------- */
 const V={};
+/* ---------- caixa: cada usuário abre, recebe e fecha o seu ---------- */
+const FORMAS_CX=['Dinheiro','PIX','Cartão de Débito','Crédito à vista','Crédito 2x','Crédito 3x'];
+const isVista=f=>f==='Dinheiro'||f==='PIX';
+const descPct=()=>{const v=cfg('descVista');return (v===''||v==null)?5:Math.max(0,Math.min(50,num(v)))};
+const r2=x=>Math.round((+x+Number.EPSILON)*100)/100;
+const cxUid=()=>api&&me?String(me.id):String(myId||'local');
+const cxNome=()=>api&&me?me.nome:(myName()||'Caixa');
+const cxAdm=()=>!api||!!(me&&me.admin);
+const cxDoUser=u=>(S.caixas||[]).find(c=>c.status==='aberto'&&c.usuarioId===(u||cxUid()));
+const hhmm=s=>{try{return new Date(s).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+const dthm=s=>s?fdate(String(s).slice(0,10))+' '+hhmm(s):'';
+function cxFundoSug(){const l=(S.caixas||[]).filter(c=>c.status==='fechado'&&c.usuarioId===cxUid()).sort((a,b)=>String(b.fechadoEm).localeCompare(String(a.fechadoEm)))[0];return l?num(l.deixar):0}
+function cxRecs(cx){const r=[];
+  S.os.forEach(o=>(o.parcelas||[]).forEach(p=>{if(p.caixaId===cx.id)r.push({em:p.em||p.dataPag,ref:'OS '+o.num,cli:cliNome(o.clienteId),forma:p.forma,valor:num(p.valor),desc:num(p.descVista)})}));
+  S.vendas.forEach(v=>(v.pagamentos||[]).forEach(p=>{if(p.caixaId===cx.id)r.push({em:p.em,ref:'Venda '+v.num+(v.canal==='PDV'?' PDV':''),cli:cliNome(v.clienteId),forma:p.forma,valor:num(p.valor),desc:num(p.descVista)})}));
+  return r.sort((a,b)=>String(a.em).localeCompare(String(b.em)))}
+function cxResumo(cx){const recs=cxRecs(cx),por={};FORMAS_CX.forEach(f=>por[f]={n:0,v:0});
+  recs.forEach(x=>{(por[x.forma]=por[x.forma]||{n:0,v:0});por[x.forma].n++;por[x.forma].v=r2(por[x.forma].v+x.valor)});
+  const mv=t=>r2((cx.movs||[]).filter(m=>m.tipo===t).reduce((a,m)=>a+num(m.valor),0)),sup=mv('suprimento'),san=mv('sangria');
+  const esperado={};Object.keys(por).forEach(f=>esperado[f]=por[f].v);esperado['Dinheiro']=r2(num(cx.fundo)+por['Dinheiro'].v+sup-san);
+  return {recs,por,sup,san,total:r2(recs.reduce((a,x)=>a+x.valor,0)),desc:r2(recs.reduce((a,x)=>a+x.desc,0)),esperado}}
+async function cxAbrir(fundo){const ja=cxDoUser();if(ja)return ja;
+  const c={usuarioId:cxUid(),usuarioNome:cxNome(),abertoEm:nowISO(),data:today(),fundo:r2(num(fundo)),status:'aberto',movs:[]};const id=await save('caixas',c);return byId('caixas',id)||{...c,id}}
+function cxAbrirModal(then){openModal('<form id="f"><h3>Abrir o meu caixa</h3><p class="small muted">Caixa de <b>'+esc(cxNome())+'</b>. Conte o dinheiro que está na gaveta agora (fundo de troco) e informe abaixo.</p><div class="grid"><label>Dinheiro na gaveta (R$)<input name="fundo" inputmode="decimal" value="'+esc(dec(cxFundoSug()))+'"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">'+(then?'Abrir caixa e continuar':'Abrir caixa')+'</button></div></form>',
+  async f=>{await cxAbrir(fd(f).fundo);closeModal();toast('Caixa aberto');if(then)then()})}
+
+/* tela de recebimento: dinheiro, PIX, débito, crédito à vista/2x/3x, com desconto à vista e pagamento dividido */
+function receber(op){
+  if(!cxDoUser()){cxAbrirModal(()=>receber(op));return}
+  const cx=cxDoUser(),due=r2(op.due),pct=descPct(),k=1-pct/100;let L=[];
+  const btn=f=>'<button type="button" data-rcf="'+esc(f)+'" style="min-height:58px;justify-content:center;flex-direction:column;gap:2px;font-weight:700">'+esc(f)+(isVista(f)&&pct?'<span class="small" style="font-weight:400;color:var(--teal)">−'+esc(dec(pct))+'%</span>':'')+'</button>';
+  openModal('<form id="f"><h3 style="margin-bottom:4px">Receber · '+esc(op.titulo)+'</h3>'+
+   '<div class="kpis" style="margin:10px 0"><div class="kpi"><span>A receber</span><b>'+money(due)+'</b></div>'+(pct?'<div class="kpi r"><span>No dinheiro ou PIX</span><b>'+money(r2(due*k))+'</b><em>'+esc(dec(pct))+'% de desconto</em></div>':'')+'</div>'+
+   (pct?'<label class="chk"><input type="checkbox" id="rcDesc" checked> Dar '+esc(dec(pct))+'% de desconto no dinheiro e no PIX</label>':'')+
+   '<p class="small muted" style="margin:8px 0 6px">Toque na forma de pagamento. Se o cliente pagar com duas formas, toque na segunda depois de ajustar o valor da primeira.</p>'+
+   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">'+FORMAS_CX.map(btn).join('')+'</div>'+
+   '<div class="scroll" style="margin-top:10px"><table class="lines"><thead><tr><th>Forma</th><th>Valor pago</th><th>Desconto</th><th></th></tr></thead><tbody id="rcL"></tbody></table></div>'+
+   '<div id="rcCash" class="grid" style="display:none;margin-top:8px"><label>Valor entregue pelo cliente (dinheiro)<input id="rcEnt" inputmode="decimal"></label><div><span class="small muted">Troco</span><div id="rcTroco" style="font-size:24px;font-weight:800">'+money(0)+'</div></div></div>'+
+   '<div id="rcRest" style="margin-top:10px;font-size:17px;font-weight:700"></div>'+
+   (op.cupomOpt?'<label class="chk"><input type="checkbox" id="rcCupom" checked> Imprimir comprovante (cupom 80 mm)</label>':'')+
+   '<p class="small muted">Caixa de '+esc(cx.usuarioNome)+' · aberto em '+esc(dthm(cx.abertoEm))+'</p>'+
+   '<div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Confirmar recebimento</button></div></form>',
+  async f=>{const c=calc();if(!L.length){toast('Escolha a forma de pagamento.');return}
+    if(L.some(l=>!(l.valor>0))){toast('Informe o valor de cada forma.');return}
+    if(c.rest<-0.01){toast('Os valores passam do total em '+money(-c.rest)+'. Para troco, use “Valor entregue”.');return}
+    if(c.rest>0.01&&!op.parcial){toast('Ainda falta receber '+money(c.rest)+'.');return}
+    const ent=num(($('#rcEnt')||{}).value),din=r2(L.filter(l=>l.forma==='Dinheiro').reduce((a,l)=>a+l.valor,0));
+    if(ent&&ent<din-0.004){toast('O valor entregue é menor que o valor em dinheiro.');return}
+    let descs=L.map(l=>isVista(l.forma)&&c.on?r2(l.base-l.valor):0);
+    if(Math.abs(c.rest)<=0.01){const fix=r2(due-L.reduce((a,l)=>a+l.valor,0)-descs.reduce((a,x)=>a+x,0));const j=L.map((l,i)=>isVista(l.forma)&&c.on?i:-1).filter(i=>i>=0).pop();if(fix&&j!=null)descs[j]=r2(descs[j]+fix)}
+    const em=nowISO(),cur=cxDoUser()||cx;
+    const pags=L.map((l,i)=>({forma:l.forma,valor:r2(l.valor),descVista:descs[i]>0?descs[i]:0,caixaId:cur.id,usuarioId:cur.usuarioId,usuario:cur.usuarioNome,em}));
+    const res={pags,desc:r2(pags.reduce((a,p)=>a+p.descVista,0)),entregue:ent&&din?ent:0,troco:ent&&din?r2(ent-din):0,cx:cur,cupom:!!($('#rcCupom')||{}).checked};
+    closeModal();try{await op.onOk(res)}catch(e){apiErr(e)}});
+  const on=()=>!!($('#rcDesc')||{}).checked&&pct>0;
+  const pago=(f,b)=>isVista(f)&&on()?r2(b*k):r2(b);
+  const calc=()=>{const o=on();const rest=r2(due-L.reduce((a,l)=>a+l.base,0));return {on:o,rest}};
+  const draw=()=>{$('#rcL').innerHTML=L.map((l,i)=>'<tr><td><select data-rci="'+i+'" data-k="forma">'+FORMAS_CX.map(f=>opt(f,f,l.forma)).join('')+'</select></td><td style="width:150px"><input data-rci="'+i+'" data-k="valor" inputmode="decimal" value="'+esc(dec(l.valor))+'"></td><td class="small muted" style="width:110px">'+(isVista(l.forma)&&on()&&l.base>l.valor?'−'+money(r2(l.base-l.valor)):'—')+'</td><td style="width:40px"><button type="button" class="ghost del" data-rcx="'+i+'" aria-label="Remover">✕</button></td></tr>').join('');upd()};
+  const upd=()=>{const c=calc(),din=r2(L.filter(l=>l.forma==='Dinheiro').reduce((a,l)=>a+l.valor,0));
+    $('#rcCash').style.display=din>0?'':'none';const ent=num($('#rcEnt').value);$('#rcTroco').textContent=money(ent>din?r2(ent-din):0);
+    const tp=r2(L.reduce((a,l)=>a+l.valor,0));const e=$('#rcRest');
+    e.innerHTML=!L.length?'<span class="muted">Nenhuma forma escolhida.</span>':Math.abs(c.rest)<=0.01?'<span style="color:var(--teal)">✓ Total recebido: '+money(tp)+'</span>':c.rest>0?'<span style="color:var(--warn)">Falta '+money(c.rest)+(op.parcial?' (pode receber parcial; o restante fica em aberto)':'')+'</span>':'<span style="color:var(--warn)">Passou '+money(-c.rest)+' do total</span>';
+    document.querySelectorAll('#rcL tr').forEach((tr,i)=>{const l=L[i];if(!l)return;tr.cells[2].textContent=isVista(l.forma)&&c.on&&l.base>l.valor?'−'+money(r2(l.base-l.valor)):'—'})};
+  const m=$('#modal');
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-rcf]');if(b){const f=b.dataset.rcf,c=calc(),rest=Math.max(0,c.rest);const ex=L.find(l=>l.forma===f);
+      if(ex&&rest<=0.01){toast(f+' já está na lista.');return}
+      if(ex){ex.base=r2(ex.base+rest);ex.valor=pago(f,ex.base)}else L.push({forma:f,base:rest,valor:pago(f,rest)});draw();
+      const ins=m.querySelectorAll('[data-k=valor]');const last=ins[L.indexOf(ex||L[L.length-1])];if(last){last.focus();last.select()}if(f==='Dinheiro')setTimeout(()=>$('#rcEnt').focus(),0);return}
+    const x=e.target.closest('[data-rcx]');if(x){L.splice(+x.dataset.rcx,1);draw()}});
+  m.addEventListener('input',e=>{const t=e.target;if(t.id==='rcEnt'){upd();return}if(t.id==='rcDesc'){L.forEach(l=>l.valor=pago(l.forma,l.base));draw();return}
+    if(t.dataset.rci!=null&&t.dataset.k==='valor'){const l=L[+t.dataset.rci];l.valor=r2(num(t.value));l.base=isVista(l.forma)&&on()?r2(l.valor/k):l.valor;upd()}});
+  m.addEventListener('change',e=>{const t=e.target;if(t.id==='rcDesc'){L.forEach(l=>l.valor=pago(l.forma,l.base));draw();return}
+    if(t.dataset.rci!=null&&t.dataset.k==='forma'){const l=L[+t.dataset.rci];l.forma=t.value;l.valor=pago(l.forma,l.base);draw()}});
+  draw()}
+
+/* recebimentos de O.S. e vendas */
+function recOS(id){const o=byId('os',id);if(!o)return;const due=osAberto(o);if(due<=0.004){toast('Esta O.S. já está paga.');return}
+  receber({titulo:'O.S. '+o.num+' · '+cliNome(o.clienteId),due,parcial:true,onOk:async r=>{const cur=byId('os',id)||o;
+    const n={...cur,parcelas:[...parc(cur).filter(p=>p.pago).map(p=>({...p})),...r.pags.map(p=>({...p,venc:today(),pago:true,dataPag:today()}))],desconto:r2(num(cur.desconto)+r.desc)};
+    delete n.pago;delete n.dataPag;delete n.forma;
+    hist(n,'Recebido '+money(r.pags.reduce((a,p)=>a+p.valor,0))+' ('+r.pags.map(p=>p.forma).join(' + ')+')'+(r.desc?' · desconto à vista '+money(r.desc):'')+' · caixa de '+r.cx.usuarioNome);
+    await save('os',n);toast('Recebimento da O.S. '+n.num+' registrado'+(r.troco?' — troco '+money(r.troco):''))}})}
+const vPago=v=>(v.pagamentos||[]).reduce((a,p)=>a+num(p.valor),0);
+const vAberto=v=>v.pago&&!(v.pagamentos||[]).length?0:Math.max(0,r2(total(v)-vPago(v)));
+function recVenda(id){const v=byId('vendas',id);if(!v)return;const due=vAberto(v);if(due<=0.004){toast('Esta venda já está paga.');return}
+  receber({titulo:'Venda nº '+v.num+' · '+cliNome(v.clienteId),due,parcial:false,onOk:async r=>{const cur=byId('vendas',id)||v;const pg=[...(cur.pagamentos||[]),...r.pags];
+    const n={...cur,pagamentos:pg,desconto:r2(num(cur.desconto)+r.desc),descVista:r2(num(cur.descVista)+r.desc),forma:[...new Set(pg.map(p=>p.forma))].join(' + ')};
+    n.pago=vAberto(n)<=0.004;n.dataPag=n.pago?today():'';if(r.entregue){n.recebido=r.entregue;n.troco=r.troco}
+    await save('vendas',n);toast('Venda nº '+n.num+' recebida'+(r.troco?' — troco '+money(r.troco):''))}})}
+function cxPodeDesfazer(pags){const ids=[...new Set((pags||[]).map(p=>p.caixaId).filter(Boolean))];
+  const fech=ids.map(i=>byId('caixas',i)).filter(c=>c&&c.status==='fechado');
+  if(fech.length&&!cxAdm()){toast('Este recebimento é de um caixa já fechado. Peça ao administrador para desfazer.');return false}return true}
+async function undoVenda(v){if(!cxPodeDesfazer(v.pagamentos))return;
+  await save('vendas',{...v,pagamentos:[],desconto:r2(Math.max(0,num(v.desconto)-num(v.descVista))),descVista:0,pago:false,dataPag:''});toast('Recebimento desfeito')}
+async function undoParcOS(o,pi){const p=parc(o)[pi];if(!p||!cxPodeDesfazer([p]))return;
+  const n={...o,parcelas:parc(o).filter((x,i)=>i!==pi),desconto:r2(Math.max(0,num(o.desconto)-num(p.descVista)))};hist(n,'Recebimento desfeito: '+money(p.valor)+' ('+p.forma+')');await save('os',n);toast('Recebimento desfeito')}
+
+/* movimentos e fechamento */
+function cxMovModal(tipo){const cx=cxDoUser();if(!cx){cxAbrirModal();return}const sup=tipo==='suprimento';
+  openModal('<form id="f"><h3>'+(sup?'Colocar dinheiro no caixa':'Retirar dinheiro do caixa')+'</h3><p class="small muted">'+(sup?'Use quando colocar mais troco na gaveta.':'Use para depósito no banco, pagamento em dinheiro ou quando tirar dinheiro da gaveta.')+'</p><div class="grid"><label>Valor (R$)<input name="valor" inputmode="decimal" required></label><label>Motivo<input name="obs" list="cxMot" placeholder="'+(sup?'Troco':'Depósito no banco')+'"><datalist id="cxMot">'+(sup?['Troco']:['Depósito no banco','Pagamento de fornecedor','Retirada do dono','Vale']).map(x=>'<option value="'+x+'">').join('')+'</datalist></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Confirmar</button></div></form>',
+  async f=>{const d=fd(f),v=r2(num(d.valor));if(!(v>0)){toast('Informe o valor.');return}const cur=cxDoUser();
+    await save('caixas',{...cur,movs:[...(cur.movs||[]),{tipo,valor:v,obs:d.obs||(sup?'Troco':'Retirada'),em:nowISO(),usuario:cxNome()}]});closeModal();toast(sup?'Dinheiro colocado no caixa':'Retirada registrada')})}
+function cxFecharModal(){const cx=cxDoUser();if(!cx){toast('Você não tem caixa aberto.');return}const R=cxResumo(cx);
+  const fs=Object.keys(R.esperado).filter(f=>f==='Dinheiro'||R.esperado[f]>0||FORMAS_CX.includes(f));
+  openModal('<form id="f"><h3>Fechar o caixa de '+esc(cx.usuarioNome)+'</h3><p class="small muted">Conte o dinheiro da gaveta e confira o PIX (extrato) e os cartões (relatório da maquininha). O sistema mostra a diferença na hora.</p>'+
+   '<div class="scroll"><table class="lines"><thead><tr><th>Forma</th><th class="n">No sistema</th><th>Conferido</th><th class="n">Diferença</th></tr></thead><tbody>'+
+   fs.map(f=>'<tr><td>'+esc(f)+(f==='Dinheiro'?'<div class="small muted">fundo '+money(cx.fundo)+' + recebido '+money(R.por['Dinheiro'].v)+(R.sup?' + colocado '+money(R.sup):'')+(R.san?' − retirado '+money(R.san):'')+'</div>':'')+'</td><td class="n">'+money(R.esperado[f])+'</td><td style="width:150px"><input data-fc="'+esc(f)+'" inputmode="decimal" '+(f==='Dinheiro'?'required placeholder="contar"':'value="'+esc(dec(R.esperado[f]))+'"')+'></td><td class="n" data-fd="'+esc(f)+'">—</td></tr>').join('')+
+   '<tr class="t"><td>Total</td><td class="n">'+money(fs.reduce((a,f)=>a+R.esperado[f],0))+'</td><td id="fcTot"></td><td class="n" id="fdTot"></td></tr></tbody></table></div>'+
+   '<div class="grid" style="margin-top:12px"><label>Deixar na gaveta para o próximo caixa (R$)<input name="deixar" id="fcDx" inputmode="decimal" value="'+esc(dec(cx.fundo))+'"></label><div><span class="small muted">Dinheiro para depósito</span><div id="fcDep" style="font-size:24px;font-weight:800">—</div></div>'+
+   '<label class="full">Observações do fechamento<textarea name="obs" style="min-height:50px"></textarea></label></div>'+
+   '<label class="chk"><input type="checkbox" name="imp" checked> Imprimir o fechamento (80 mm)</label>'+
+   '<div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Fechar caixa</button></div></form>',
+  async f=>{const d=fd(f),cur=cxDoUser();if(!cur)return;const R2=cxResumo(cur),cont={},dif={};
+    f.querySelectorAll('[data-fc]').forEach(i=>{const k=i.dataset.fc;cont[k]=r2(num(i.value));dif[k]=r2(cont[k]-num(R2.esperado[k]))});
+    const deixar=r2(num(d.deixar));if(deixar>cont['Dinheiro']+0.004){toast('Não dá para deixar mais do que o dinheiro contado.');return}
+    const n={...cur,status:'fechado',fechadoEm:nowISO(),fechadoPor:cxNome(),esperado:R2.esperado,contado:cont,dif,difTotal:r2(Object.values(dif).reduce((a,x)=>a+x,0)),totalRecebido:R2.total,descontos:R2.desc,deixar,deposito:r2(cont['Dinheiro']-deixar),obsFech:d.obs||''};
+    await save('caixas',n);closeModal();toast('Caixa fechado'+(Math.abs(n.difTotal)>0.004?' — diferença de '+money(n.difTotal):' — tudo certo!'));if(d.imp)await printDoc('caixa-'+n.data+'.html',cxCupom(n))});
+  const up=()=>{let tc=0,td=0;document.querySelectorAll('[data-fc]').forEach(i=>{const k=i.dataset.fc,has=i.value.trim()!=='',v=num(i.value),df=r2(v-R.esperado[k]);tc+=v;if(has)td+=df;const c=document.querySelector('[data-fd="'+k+'"]');
+      c.textContent=has?(Math.abs(df)<=0.004?'✓ ok':(df>0?'+':'')+money(df)):'—';c.style.color=has&&Math.abs(df)>0.004?'var(--warn)':has?'var(--teal)':''});
+    $('#fcTot').textContent=money(tc);$('#fdTot').textContent=(Math.abs(td)<=0.004?'✓ ':'')+money(td);$('#fdTot').style.color=Math.abs(td)>0.004?'var(--warn)':'var(--teal)';
+    const din=num((document.querySelector('[data-fc="Dinheiro"]')||{}).value);$('#fcDep').textContent=money(Math.max(0,r2(din-num($('#fcDx').value))))};
+  $('#modal').addEventListener('input',up);up()}
+function cxCupom(cx){const e=S.cfg,R=cxResumo(cx),fech=cx.status==='fechado',esp=fech&&cx.esperado?cx.esperado:R.esperado;
+  const ln=(a,b,s)=>'<div class="ck'+(s?' t':'')+'"><span>'+esc(a)+'</span><span>'+b+'</span></div>';
+  const fs=Object.keys(esp).filter(f=>f==='Dinheiro'||esp[f]||(cx.contado&&cx.contado[f]));
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Caixa '+esc(cx.usuarioNome)+'</title><style>@page{size:80mm auto;margin:2mm}body{font:12px/1.35 Arial,Helvetica,sans-serif;color:#000;width:74mm;margin:0 auto}.c{text-align:center}hr{border:0;border-top:1px dashed #000;margin:5px 0}.ck{display:flex;justify-content:space-between;gap:6px}.ck span:last-child{white-space:nowrap}.t{font-weight:700}.small{font-size:10.5px}.sig{margin-top:30px;border-top:1px solid #000;text-align:center;padding-top:2px}</style></head><body onload="setTimeout(function(){window.print()},300)">'+
+   '<div class="c"><b style="font-size:14px">'+esc(e.fantasia||e.razao||'')+'</b><br><b style="font-size:15px">'+(fech?'FECHAMENTO DE CAIXA':'CAIXA — PARCIAL')+'</b></div><hr>'+
+   ln('Usuário',esc(cx.usuarioNome))+ln('Abertura',esc(dthm(cx.abertoEm)))+(fech?ln('Fechamento',esc(dthm(cx.fechadoEm))):ln('Emitido em',esc(dthm(nowISO()))))+'<hr>'+
+   '<div class="t">Recebimentos por forma</div>'+fs.map(f=>ln(f+' ('+((R.por[f]||{}).n||0)+')',money((R.por[f]||{}).v||0))).join('')+ln('Total recebido',money(R.total),1)+(R.desc?ln('Descontos à vista concedidos',money(R.desc)):'')+'<hr>'+
+   '<div class="t">Dinheiro na gaveta</div>'+ln('Fundo inicial',money(cx.fundo))+ln('+ Recebido em dinheiro',money((R.por['Dinheiro']||{}).v||0))+(R.sup?ln('+ Colocado',money(R.sup)):'')+(R.san?ln('− Retirado',money(R.san)):'')+ln('= Esperado',money(esp['Dinheiro']),1)+
+   ((cx.movs||[]).length?'<div class="small">'+(cx.movs||[]).map(m=>esc(hhmm(m.em))+' '+(m.tipo==='suprimento'?'+':'−')+money(m.valor)+' '+esc(m.obs||'')).join('<br>')+'</div>':'')+
+   (fech?'<hr><div class="t">Conferência</div>'+fs.map(f=>ln(f,'sist. '+money(esp[f]||0)+' · conf. '+money((cx.contado||{})[f]||0))+(Math.abs(num((cx.dif||{})[f]))>0.004?ln('  diferença',((cx.dif[f]>0?'+':'')+money(cx.dif[f]))):'')).join('')+ln('Diferença total',(Math.abs(num(cx.difTotal))<=0.004?'OK ':'')+money(cx.difTotal||0),1)+'<hr>'+ln('Dinheiro para depósito',money(cx.deposito||0),1)+ln('Deixado na gaveta',money(cx.deixar||0))+(cx.obsFech?'<div class="small">Obs.: '+esc(cx.obsFech)+'</div>':''):'')+
+   '<hr><div class="t">Lançamentos</div><div class="small">'+(R.recs.length?R.recs.map(x=>esc(hhmm(x.em))+' '+esc(x.ref)+' · '+esc(x.forma)+' · '+money(x.valor)).join('<br>'):'Nenhum recebimento.')+'</div>'+
+   (fech?'<div class="sig">'+esc(cx.usuarioNome)+'</div><div class="sig">Conferido por</div>':'')+'</body></html>'}
+V.caixa={page(){const cx=cxDoUser(),adm=cxAdm();
+  let h='<div class="bar"><div><h2>Meu caixa</h2><p class="sub">'+esc(cxNome())+' · cada usuário abre, recebe e fecha o próprio caixa.</p></div><div class="tools">'+
+   (cx?'<button data-act="cxMov" data-t="suprimento">+ Colocar dinheiro</button><button data-act="cxMov" data-t="sangria">− Retirar / depósito</button><button data-act="cxPrint" data-id="'+esc(cx.id)+'">Imprimir parcial</button><button class="pri" data-act="cxFechar">Fechar caixa</button>':'<button class="pri" data-act="cxAbrir">Abrir meu caixa</button>')+'</div></div>';
+  if(!cx)h+='<div class="card"><p style="margin:0">Seu caixa está <b>fechado</b>. Abra o caixa no começo do expediente informando o dinheiro da gaveta. Quando você receber uma O.S. ou uma venda, o sistema pede para abrir, se ainda não estiver aberto.</p></div>';
+  else{const R=cxResumo(cx);
+   h+='<div class="kpis"><div class="kpi"><span>Aberto em</span><b>'+esc(hhmm(cx.abertoEm))+'</b><em>'+esc(fdate(cx.data))+'</em></div><div class="kpi"><span>Fundo inicial</span><b>'+money(cx.fundo)+'</b></div><div class="kpi r"><span>Total recebido</span><b>'+money(R.total)+'</b><em>'+R.recs.length+' recebimentos</em></div><div class="kpi w"><span>Dinheiro na gaveta (esperado)</span><b>'+money(R.esperado['Dinheiro'])+'</b></div></div>'+
+    '<div class="card"><h3>Por forma de pagamento</h3><table><thead><tr><th>Forma</th><th class="n">Qtde.</th><th class="n">Valor</th></tr></thead><tbody>'+Object.keys(R.por).map(f=>'<tr><td>'+esc(f)+'</td><td class="n">'+R.por[f].n+'</td><td class="n">'+money(R.por[f].v)+'</td></tr>').join('')+'<tr class="t"><td><b>Total</b></td><td class="n">'+R.recs.length+'</td><td class="n"><b>'+money(R.total)+'</b></td></tr></tbody></table>'+
+    (R.desc?'<p class="small muted">Descontos à vista concedidos: '+money(R.desc)+'</p>':'')+
+    ((cx.movs||[]).length?'<h4>Dinheiro colocado e retirado</h4>'+(cx.movs||[]).map(m=>'<div class="small">'+esc(hhmm(m.em))+' · '+(m.tipo==='suprimento'?'<b style="color:var(--teal)">+ '+money(m.valor)+'</b>':'<b style="color:var(--warn)">− '+money(m.valor)+'</b>')+' · '+esc(m.obs)+'</div>').join(''):'')+'</div>'+
+    '<div class="card" style="margin-top:16px"><h3>Recebimentos deste caixa</h3>'+(R.recs.length?'<table class="stack"><thead><tr><th>Hora</th><th>Referência</th><th>Cliente</th><th>Forma</th><th class="n">Valor</th></tr></thead><tbody>'+[...R.recs].reverse().map(x=>'<tr><td>'+esc(hhmm(x.em))+'</td><td>'+esc(x.ref)+'</td><td>'+esc(x.cli)+'</td><td>'+esc(x.forma)+(x.desc?'<div class="small muted">desc. '+money(x.desc)+'</div>':'')+'</td><td class="n">'+money(x.valor)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted small">Nenhum recebimento ainda.</p>')+'</div>'}
+  const outros=adm?(S.caixas||[]).filter(c=>c.status==='aberto'&&c.usuarioId!==cxUid()):[];
+  if(outros.length)h+='<div class="card" style="margin-top:16px"><h3>Outros caixas abertos</h3><table class="stack"><thead><tr><th>Usuário</th><th>Aberto em</th><th class="n">Recebido</th><th class="n">Dinheiro esperado</th><th></th></tr></thead><tbody>'+outros.map(c=>{const R=cxResumo(c);return '<tr><td>'+esc(c.usuarioNome)+'</td><td>'+esc(dthm(c.abertoEm))+'</td><td class="n">'+money(R.total)+'</td><td class="n">'+money(R.esperado['Dinheiro'])+'</td><td class="act"><button class="ghost" data-act="cxPrint" data-id="'+esc(c.id)+'">Imprimir</button></td></tr>'}).join('')+'</tbody></table></div>';
+  const hs=(S.caixas||[]).filter(c=>c.status==='fechado'&&(adm||c.usuarioId===cxUid())).sort((a,b)=>String(b.fechadoEm).localeCompare(String(a.fechadoEm))).slice(0,60);
+  h+='<div class="card" style="margin-top:16px"><h3>Caixas fechados'+(adm?' (todos os usuários)':'')+'</h3>'+(hs.length?'<table class="stack"><thead><tr><th>Data</th><th>Usuário</th><th>Horário</th><th class="n">Recebido</th><th class="n">Diferença</th><th class="n">Depósito</th><th></th></tr></thead><tbody>'+hs.map(c=>'<tr><td>'+esc(fdate(c.data))+'</td><td>'+esc(c.usuarioNome)+'</td><td class="small">'+esc(hhmm(c.abertoEm))+' – '+esc(hhmm(c.fechadoEm))+'</td><td class="n">'+money(c.totalRecebido||0)+'</td><td class="n"'+(Math.abs(num(c.difTotal))>0.004?' style="color:var(--warn);font-weight:700"':'')+'>'+(Math.abs(num(c.difTotal))>0.004?money(c.difTotal):'✓ ok')+'</td><td class="n">'+money(c.deposito||0)+'</td><td class="act"><button class="ghost" data-act="cxPrint" data-id="'+esc(c.id)+'">Imprimir</button></td></tr>').join('')+'</tbody></table>':'<p class="muted small">Nenhum caixa fechado ainda.</p>')+'</div>';
+  return h}};
+
 V.painel={page(){
   const m=ym(today()),mv=movs(),t=today();
   const fat=VS().filter(v=>ym(v.data)===m).reduce((a,v)=>a+total(v),0)+S.os.filter(o=>osFat(o)&&ym(o.abertura)===m).reduce((a,o)=>a+total(o),0);
@@ -369,11 +522,11 @@ list(){const all=this.rows(),r=all.slice(0,Q.osLim),t=today();
   '<td>'+esc(cliNome(o.clienteId))+'</td><td>'+esc(o.modelo||o.equipamento)+'<div class="small muted">'+esc(o.marca)+'</div></td><td><div class="clip small" title="'+esc(o.defeito)+'">'+esc(o.defeito)+'</div></td>'+
   '<td class="small" style="white-space:nowrap">'+fdate(o.abertura)+'<br><span style="color:'+(o.previsao&&o.previsao<t&&!OS_CLOSED.includes(o.status)?'var(--warn)':'var(--mute)')+'">Prev. '+fdate(o.previsao)+'</span>'+(o.conclusao?'<br><span style="color:var(--teal)">Concl. '+fdate(o.conclusao)+'</span>':'')+'</td>'+
   '<td class="n">'+money(total(o))+'</td><td>'+fin+'</td>'+
-  '<td class="act"><button class="ghost" data-act="editOS" data-id="'+esc(o.id)+'">Editar</button><button class="ghost" data-act="printOS" data-id="'+esc(o.id)+'">Imprimir</button><button class="ghost" data-act="msgOS" data-id="'+esc(o.id)+'">WhatsApp</button><button class="ghost del" data-act="delOS" data-id="'+esc(o.id)+'">Excluir</button></td></tr>'}).join('')+'</tbody></table>'+
+  '<td class="act">'+(osAberto(o)>0.004&&!OS_NOFAT.includes(o.status)?'<button class="ghost" data-act="recOS" data-id="'+esc(o.id)+'">Receber</button>':'')+'<button class="ghost" data-act="editOS" data-id="'+esc(o.id)+'">Editar</button><button class="ghost" data-act="printOS" data-id="'+esc(o.id)+'">Imprimir</button><button class="ghost" data-act="msgOS" data-id="'+esc(o.id)+'">WhatsApp</button><button class="ghost del" data-act="delOS" data-id="'+esc(o.id)+'">Excluir</button></td></tr>'}).join('')+'</tbody></table>'+
   (all.length>r.length?'<div style="text-align:center;margin-top:12px"><button data-act="moreOS">Mostrar mais ('+(all.length-r.length)+' restantes)</button></div>':'')}};
 function osForm(o,orc){const isNew=!o;const t=today();
   o=o||{abertura:t,previsao:addDays(t,num(cfg('prazoDias'))||7),status:orc?'Orçamento':'Aberto',tecnicos:tecList().slice(0,1),linhas:[],parcelas:[],garantiaDias:num(cfg('garantiaDias'))||90,check:{}};
-  const P=parc(o),ck=o.check||{},techs=[...new Set([...tecList(),...(o.tecnicos||[])])];
+  osAfter=null;const PC=parc(o).filter(p=>p.caixaId),P=parc(o).filter(p=>!p.caixaId),ck=o.check||{},techs=[...new Set([...tecList(),...(o.tecnicos||[])])];
   openModal('<form id="f"><div class="bar" style="margin-bottom:6px"><div><h3 style="margin:0">'+(isNew?(orc?'Orçamento rápido':'Nova ordem de serviço'):'O.S. #'+esc(o.num))+'</h3>'+(isNew?'<p class="sub">Nº '+nextOS()+' será gerado ao salvar.</p>':'<p class="sub">'+esc(cliNome(o.clienteId))+' · '+esc(equip(o))+'</p>')+'</div></div>'+
   '<h4 style="border:0;padding:0;margin-top:6px">Cliente e equipamento</h4><div class="grid">'+
   '<label class="full">Cliente<select name="clienteId">'+cliOpts(o.clienteId)+'</select></label>'+
@@ -389,7 +542,7 @@ function osForm(o,orc){const isNew=!o;const t=today();
   '<h4>Checklist de entrada</h4><div class="ck">'+ckList().map((c,i)=>'<label>'+esc(c)+'<select data-ck="'+esc(c)+'" aria-label="'+esc(c)+'">'+['','OK','Com defeito','Não testado'].map(v=>opt(v,v||'—',ck[c])).join('')+'</select></label>').join('')+'</div>'+
   linesBlock(o.linhas,'Produtos e serviços')+
   '<div class="grid" style="margin-top:12px"><label>Desconto (R$)<input name="desconto" inputmode="decimal" value="'+esc(dec(o.desconto))+'"></label><label>Garantia (dias)<input name="garantiaDias" inputmode="numeric" value="'+esc(o.garantiaDias??'')+'"></label></div>'+
-  '<h4>Financeiro — parcelas de pagamento</h4><div class="tools" style="margin-bottom:8px"><button type="button" data-act="parcTotal">Receber total à vista</button><label style="width:90px">Parcelas<input id="gQ" inputmode="numeric" value="2"></label><label style="width:110px">Intervalo (dias)<input id="gI" inputmode="numeric" value="30"></label><button type="button" data-act="parcGen">Gerar</button></div>'+
+  '<h4>Financeiro — recebimentos</h4>'+(PC.length?'<div class="hist" id="cxPaid" data-v="'+esc(PC.reduce((a,p)=>a+num(p.valor),0))+'" style="margin-bottom:8px">'+PC.map(p=>'<div>✓ '+esc(fdate(p.dataPag))+' · <b>'+money(p.valor)+'</b> · '+esc(p.forma)+(num(p.descVista)?' · desc. à vista '+money(p.descVista):'')+' · <span class="muted">caixa de '+esc(p.usuario||'')+'</span></div>').join('')+'</div>':'')+(isNew?'':(osAberto(o)>0.004?'<p style="margin:4px 0 10px"><button type="button" class="pri" data-act="recOSf" data-id="'+esc(o.id)+'">Receber pagamento ('+money(osAberto(o))+')</button> <span class="small muted">salva a O.S. e abre o caixa</span></p>':''))+'<p class="small muted" style="margin:6px 0">Parcelas a prazo (opcional):</p><div class="tools" style="margin-bottom:8px"><button type="button" data-act="parcTotal">Receber total à vista</button><label style="width:90px">Parcelas<input id="gQ" inputmode="numeric" value="2"></label><label style="width:110px">Intervalo (dias)<input id="gI" inputmode="numeric" value="30"></label><button type="button" data-act="parcGen">Gerar</button></div>'+
   '<div class="scroll"><table class="lines"><thead><tr><th>Valor</th><th>Vencimento</th><th>Forma</th><th>Situação</th><th></th></tr></thead><tbody id="parcs">'+P.map(parcRow).join('')+'</tbody></table></div><button type="button" data-act="addparc">+ Adicionar parcela</button> <span id="pSum" class="small"></span>'+
   (o.historico&&o.historico.length?'<h4>Histórico</h4><div class="hist">'+[...o.historico].reverse().map(h=>'<div><span class="muted">'+esc(fdt(h.em))+'</span> · '+esc(h.txt)+(h.por?' · <span class="muted" data-uid="'+esc(h.por)+'"></span>':'')+'</div>').join('')+'</div>':'')+
   '<div class="foot"><button type="button" data-act="close">Cancelar</button>'+(isNew?'':'<button type="button" data-act="printOS" data-id="'+esc(o.id)+'">Imprimir</button>')+'<button class="pri">Salvar O.S.</button></div></form>',
@@ -398,13 +551,14 @@ function osForm(o,orc){const isNew=!o;const t=today();
     let clienteId=d.clienteId;
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim())clienteId=await save('clientes',{nome:d.novoNome.trim(),telefone:(d.novoTel||'').trim(),doc:(d.novoDoc||'').trim(),telefone2:(d.novoTel2||'').trim(),autorizado:(d.novoAut||'').trim()});
     const n={...o,padrao:padSeq.slice(),clienteId,marca:d.marca.trim(),modelo:d.modelo.trim(),cor:d.cor.trim(),imei:d.imei.trim(),senha:d.senha,acessorios:d.acessorios,status:d.status,abertura:d.abertura,previsao:d.previsao,conclusao:d.conclusao,
-      tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,check,linhas,desconto:num(d.desconto),garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:readParc()};
+      tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,check,linhas,desconto:num(d.desconto),garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:[...PC.map(p=>({...p})),...readParc()]};
     delete n.equipamento;delete n.pago;delete n.dataPag;delete n.venc;
     if(['Finalizado','Em Garantia'].includes(n.status)&&!n.conclusao)n.conclusao=today();
     const waPrev=isNew?null:o;if(isNew){n.num=nextOS();n.criadoEm=nowISO();n.criadoPor=myId||'';hist(n,'O.S. criada como '+n.status)}
     else if(o.status!==n.status)hist(n,'Status: '+o.status+' → '+n.status);
     const pv=osPago(o),pn=n.parcelas.filter(p=>p.pago).reduce((a,p)=>a+p.valor,0);if(!isNew&&Math.abs(pv-pn)>0.004)hist(n,'Recebido atualizado: '+money(pn));
-    const nid=await save('os',n);await adjustStock(consumes(o)&&!isNew?o.linhas:[],consumes(n)?linhas:[]);closeModal();toast('O.S. '+n.num+' salva');waAutoOS({...n,id:nid},waPrev);if(isNew)afterNewOS({...n,id:nid})});recalc();padInit(o.padrao)}
+    const nid=await save('os',n);await adjustStock(consumes(o)&&!isNew?o.linhas:[],consumes(n)?linhas:[]);closeModal();toast('O.S. '+n.num+' salva');waAutoOS({...n,id:nid},waPrev);if(isNew)afterNewOS({...n,id:nid});
+    if(osAfter){const fn=osAfter;osAfter=null;setTimeout(fn,60)}else if(!isNew&&OS_ENTREGUE.includes(n.status)&&o.status!==n.status&&osAberto(n)>0.004)setTimeout(()=>recOS(nid),60)});recalc();padInit(o.padrao)}
 /* padrão de desbloqueio (3x3) */
 let padSeq=[];
 const padPos=i=>[50+((i-1)%3)*100,50+Math.floor((i-1)/3)*100];
@@ -485,7 +639,7 @@ V.vendas={page(){const t=today(),m=ym(t),vs=VS(),hj=vs.filter(v=>v.data===t),mes
 list(){const r=VS().filter(v=>match(Q.vendas,v.num,cliNome(v.clienteId),v.vendedor,(v.linhas||[]).map(l=>l.desc).join(' '))).sort((a,b)=>(b.num||0)-(a.num||0));
   if(!r.length)return empty(VS().length?'Nada encontrado.':'Nenhuma venda ainda. Use o PDV para vendas rápidas de balcão ou “+ Nova venda”.');
   return '<table class="stack"><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Vendedor</th><th>Pagamento</th><th>Nota</th><th class="n">Total</th><th></th></tr></thead><tbody>'+
-  r.slice(0,300).map(v=>{const m={pago:v.pago,venc:v.venc||v.data,dataPag:v.dataPag};return '<tr><td class="osn">'+esc(v.num)+(v.canal==='PDV'?'<div class="small muted">PDV</div>':'')+'</td><td>'+fdate(v.data)+'</td><td>'+esc(cliNome(v.clienteId))+'</td><td class="small">'+esc(v.vendedor||'—')+'</td><td>'+stChip(m)+' <span class="small muted">'+esc(v.forma)+'</span></td><td>'+(v.nf&&v.nf.num?'<span class="chip ok">'+esc(v.nf.tipo)+' '+esc(v.nf.num)+'</span>':'<span class="chip neu">Sem nota</span>')+'</td><td class="n">'+money(total(v))+'</td><td class="act"><button class="ghost" data-act="pay" data-c="vendas" data-id="'+esc(v.id)+'">'+(v.pago?'Desfazer':'Recebido')+'</button><button class="ghost" data-act="docVenda" data-id="'+esc(v.id)+'">Recibo</button><button class="ghost" data-act="editVenda" data-id="'+esc(v.id)+'">Editar</button><button class="ghost del" data-act="del" data-c="vendas" data-id="'+esc(v.id)+'">Excluir</button></td></tr>'}).join('')+'</tbody></table>'}};
+  r.slice(0,300).map(v=>{const m={pago:v.pago,venc:v.venc||v.data,dataPag:v.dataPag};return '<tr><td class="osn">'+esc(v.num)+(v.canal==='PDV'?'<div class="small muted">PDV</div>':'')+'</td><td>'+fdate(v.data)+'</td><td>'+esc(cliNome(v.clienteId))+'</td><td class="small">'+esc(v.vendedor||'—')+'</td><td>'+stChip(m)+' <span class="small muted">'+esc(v.forma)+'</span></td><td>'+(v.nf&&v.nf.num?'<span class="chip ok">'+esc(v.nf.tipo)+' '+esc(v.nf.num)+'</span>':'<span class="chip neu">Sem nota</span>')+'</td><td class="n">'+money(total(v))+'</td><td class="act"><button class="ghost" data-act="pay" data-c="vendas" data-id="'+esc(v.id)+'">'+(v.pago&&vAberto(v)<=0.004?'Desfazer':'Receber')+'</button><button class="ghost" data-act="docVenda" data-id="'+esc(v.id)+'">Recibo</button><button class="ghost" data-act="editVenda" data-id="'+esc(v.id)+'">Editar</button><button class="ghost del" data-act="del" data-c="vendas" data-id="'+esc(v.id)+'">Excluir</button></td></tr>'}).join('')+'</tbody></table>'}};
 V.orcamentos={page(){const o=ORC(),ab=o.filter(x=>orcSt(x)==='Aberto'),mes=o.filter(x=>ym(x.data)===ym(today())),conv=mes.filter(x=>x.status==='Convertido');
   return '<div class="bar"><div><h2>Orçamentos</h2><p class="sub">Monte o orçamento, envie em PDF ou WhatsApp e converta em venda quando o cliente aprovar.</p></div><div class="tools"><a class="btn" href="#vendas">Vendas</a><button class="pri" data-act="newOrc2">+ Novo orçamento</button></div></div>'+
   '<div class="kpis"><div class="kpi"><span>Em aberto</span><b>'+ab.length+'</b><em>'+money(ab.reduce((a,x)=>a+total(x),0))+'</em></div><div class="kpi"><span>Feitos no mês</span><b>'+mes.length+'</b></div><div class="kpi r"><span>Convertidos no mês</span><b>'+conv.length+'</b><em>'+(mes.length?Math.round(conv.length/mes.length*100):0)+'% de conversão</em></div></div>'+
@@ -506,18 +660,19 @@ function vendaForm(v,orc,fromOrc){const isNew=!v||!v.id;const vend=pessoas();
       :'<label>Forma de pagamento<select name="forma">'+FORMAS.map(x=>opt(x,x,v.forma)).join('')+'</select></label><label>Vencimento<input type="date" name="venc" value="'+esc(v.venc||v.data)+'"></label>')+
   '<label>Desconto (R$)<input name="desconto" inputmode="decimal" value="'+esc(dec(v.desconto))+'"></label>'+
   '<label>Garantia (dias)<input name="garantiaDias" inputmode="numeric" value="'+esc(v.garantiaDias??'')+'"></label>'+
-  (orc?'':'<label class="chk"><input type="checkbox" name="pago"'+(v.pago?' checked':'')+'> Já recebido</label>')+'</div>'+
+  (orc?'':(isNew?'<label class="chk"><input type="checkbox" name="pago"'+(v.pago?' checked':'')+'> Receber agora (abre o caixa)</label>':((v.pagamentos||[]).length?'<p class="small muted">'+(v.pago?'✓ Recebido':'Recebido em parte')+': '+esc(v.forma||'')+'</p>':'<label class="chk"><input type="checkbox" name="pago"'+(v.pago?' checked':'')+'> Já recebido</label>')))+'</div>'+
   linesBlock(v.linhas)+'<label style="margin-top:12px">Observações'+(orc?' (saem no orçamento)':'')+'<textarea name="obs">'+esc(v.obs)+'</textarea></label>'+
   '<div class="foot"><button type="button" data-act="close">Cancelar</button>'+(!isNew?'<button type="button" data-act="'+(orc?'docOrc':'docVenda')+'" data-id="'+esc(v.id)+'">'+(orc?'PDF':'Recibo')+'</button>':'')+'<button class="pri">'+(orc?'Salvar orçamento':'Salvar venda')+'</button></div></form>',
   async f=>{const d=fd(f),linhas=readLines();if(!linhas.length){toast('Adicione pelo menos um item.');return}
     const o={...v,data:d.data,clienteId:d.clienteId,vendedor:d.vendedor,forma:d.forma,desconto:num(d.desconto),garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),obs:d.obs,linhas};
     if(orc){o.tipo='orcamento';o.validade=d.validade;o.status=v.status||'Aberto';delete o.pago;if(isNew){o.num=nextOrc();o.criadoEm=nowISO()}const oid=await save('vendas',o);closeModal();toast('Orçamento salvo');if(isNew&&waEvOn('orcvenda'))waSend('orcvenda',{...o,id:oid},false);return}
-    o.tipo='venda';o.venc=d.venc||d.data;o.pago=!!d.pago;o.dataPag=o.pago?(v.pago&&v.dataPag?v.dataPag:today()):'';
+    o.tipo='venda';o.venc=d.venc||d.data;const recAgora=isNew&&!!d.pago;
+    if(isNew){o.pago=false;o.dataPag=''}else if(!(v.pagamentos||[]).length){o.pago=!!d.pago;o.dataPag=o.pago?(v.pago&&v.dataPag?v.dataPag:today()):''}else{o.forma=v.forma}
     if(isNew){o.num=nextVenda();o.criadoEm=nowISO();delete o.id}
     if(fromOrc){o.origemOrc=fromOrc.id;delete o.validade;delete o.status}
-    await save('vendas',o);await adjustStock(isNew?[]:v.linhas,linhas);
+    const vid=await save('vendas',o);await adjustStock(isNew?[]:v.linhas,linhas);
     if(fromOrc)await save('vendas',{...fromOrc,status:'Convertido',vendaNum:o.num,convertidoEm:today()});
-    closeModal();toast(fromOrc?'Orçamento convertido na venda nº '+o.num:'Venda salva')});
+    closeModal();toast(fromOrc?'Orçamento convertido na venda nº '+o.num:'Venda salva');if(recAgora)setTimeout(()=>recVenda(vid),60)});
   if(isNew&&!fromOrc)document.querySelectorAll('#lines [data-li=tipo]').forEach(s=>{if(!v.linhas.length)s.value='produto'});recalc()}
 function convOrc(o){const c={data:today(),clienteId:o.clienteId,vendedor:o.vendedor||myName(),forma:o.forma||'PIX',pago:true,linhas:(o.linhas||[]).map(l=>({...l})),desconto:o.desconto,garantiaDias:o.garantiaDias,obs:o.obs};vendaForm(c,false,o)}
 function docHTML(kind,v){const e=S.cfg,c=byId('clientes',v.clienteId)||{},L=v.linhas||[],orc=kind==='orc';
@@ -587,16 +742,12 @@ function pdvAdd(it){if(!it)return;const k=P.cart.findIndex(l=>l.itemId===it.id);
 function pdvSearch(q){q=q.trim().toLowerCase();P.res=q?S.itens.filter(i=>String(i.codigo||'').toLowerCase()===q||String(i.nome||'').toLowerCase().includes(q)||String(i.codigo||'').toLowerCase().includes(q)).slice(0,8):[];pdvUpdate()}
 function pdvEnter(q){q=q.trim().toLowerCase();if(!q)return;const ex=S.itens.find(i=>String(i.codigo||'').toLowerCase()===q);if(ex)return pdvAdd(ex);if(P.res.length===1)return pdvAdd(P.res[0]);if(P.res.length)return pdvAdd(P.res[0]);toast('Produto não encontrado. Cadastre em Produtos e serviços.')}
 function pdvPay(){if(!P.cart.length){toast('Adicione itens à venda.');return}const t=pdvTot();
-  openModal('<form id="f"><h3>Finalizar venda</h3><p style="font-size:30px;font-weight:800;margin:4px 0 12px;color:var(--teal)">'+money(t)+'</p><div class="grid"><label>Forma de pagamento<select name="forma" id="pyF">'+FORMAS.filter(x=>x!=='A prazo').map(x=>opt(x,x,'PIX')).join('')+'</select></label><label>Valor recebido (dinheiro)<input name="rec" id="pyR" inputmode="decimal" placeholder="'+esc(dec(t))+'"></label><div><span class="small muted">Troco</span><div id="pyT" style="font-size:22px;font-weight:800">'+money(0)+'</div></div></div>'+
-  '<label class="chk"><input type="checkbox" name="cupom" checked> Imprimir comprovante (cupom 80 mm)</label><div class="foot"><button type="button" data-act="close">Voltar</button><button class="pri">Confirmar pagamento</button></div></form>',
-  async f=>{const d=fd(f),rec=num(d.rec),troco=d.forma==='Dinheiro'&&rec>t?+(rec-t).toFixed(2):0;
-    if(d.forma==='Dinheiro'&&d.rec&&rec<t-0.004){toast('Valor recebido menor que o total.');return}
-    const n=new Date(),v={tipo:'venda',canal:'PDV',num:nextVenda(),data:today(),hora:n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),clienteId:P.clienteId,vendedor:myName(),forma:d.forma,pago:true,dataPag:today(),venc:today(),desconto:P.desconto,linhas:P.cart.map(l=>({...l})),garantiaDias:num(cfg('garantiaDias'))||'',criadoEm:nowISO()};
-    if(d.forma==='Dinheiro'&&rec){v.recebido=rec;v.troco=troco}
-    const id=await save('vendas',v);await adjustStock([],v.linhas);closeModal();
-    P.cart=[];P.desconto=0;P.clienteId='';pdvUpdate();toast('Venda nº '+v.num+' finalizada'+(troco?' — troco '+money(troco):''));
-    if(d.cupom)await printDoc('cupom-'+v.num+'.html',cupomHTML({...v,id}));const q=$('#pdvQ');if(q)q.focus()});
-  setTimeout(()=>{const r=$('#pyR');if(r)r.focus()},50)}
+  receber({titulo:'Venda no PDV',due:t,parcial:false,cupomOpt:true,onOk:async r=>{
+    const n=new Date(),v={tipo:'venda',canal:'PDV',num:nextVenda(),data:today(),hora:n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),clienteId:P.clienteId,vendedor:myName(),forma:[...new Set(r.pags.map(p=>p.forma))].join(' + '),pagamentos:r.pags,descVista:r.desc,pago:true,dataPag:today(),venc:today(),desconto:r2(num(P.desconto)+r.desc),linhas:P.cart.map(l=>({...l})),garantiaDias:num(cfg('garantiaDias'))||'',criadoEm:nowISO()};
+    if(r.entregue){v.recebido=r.entregue;v.troco=r.troco}
+    const id=await save('vendas',v);await adjustStock([],v.linhas);
+    P.cart=[];P.desconto=0;P.clienteId='';pdvUpdate();toast('Venda nº '+v.num+' finalizada'+(r.troco?' — troco '+money(r.troco):''));
+    if(r.cupom)await printDoc('cupom-'+v.num+'.html',cupomHTML({...v,id}));const q=$('#pdvQ');if(q)q.focus()}})}
 function pdvCli(){openModal('<form id="f"><h3>Cliente da venda</h3><div class="grid"><label class="full">Cliente cadastrado<select name="cli">'+cliOpts(P.clienteId)+'</select></label><label>Ou cadastrar novo — nome<input name="nome"></label><label>Telefone<input name="tel" type="tel"></label><label>CPF/CNPJ<input name="doc"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Usar este cliente</button></div></form>',
   async f=>{const d=fd(f);if(d.nome&&d.nome.trim())P.clienteId=await save('clientes',{nome:d.nome.trim(),telefone:(d.tel||'').trim(),doc:(d.doc||'').trim()});else P.clienteId=d.cli;closeModal();pdvUpdate()})}
 function pdvDesc(){openModal('<form id="f"><h3>Desconto</h3><p class="small muted">Subtotal: '+money(pdvSub())+'</p><div class="grid"><label>Desconto em R$<input name="rs" inputmode="decimal" value="'+esc(dec(P.desconto)||'')+'"></label><label>ou em %<input name="pc" inputmode="decimal"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Aplicar</button></div></form>',
@@ -742,7 +893,7 @@ V.empresa={page(){const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'
   fld('razao','Razão social','full')+fld('fantasia','Nome fantasia')+fld('cnpj','CNPJ')+fld('ie','Inscrição estadual')+fld('im','Inscrição municipal')+
   '<label>Regime tributário<select name="regime">'+['Simples Nacional','MEI','Lucro Presumido','Lucro Real'].map(x=>opt(x,x,e.regime||'Simples Nacional')).join('')+'</select></label>'+
   fld('endereco','Endereço','full')+fld('cidade','Cidade / UF')+fld('telefone','Telefone / WhatsApp')+fld('email','E-mail')+'</div>'+
-  '<h4>Ordens de serviço</h4><div class="grid">'+fld('osInicial','Próximo nº de O.S. (para continuar a numeração do sistema antigo)','','ex.: 105225')+fld('prazoDias','Prazo padrão de entrega (dias)','','7')+fld('garantiaDias','Garantia padrão (dias)','','90')+
+  '<h4>Ordens de serviço</h4><div class="grid">'+fld('osInicial','Próximo nº de O.S. (para continuar a numeração do sistema antigo)','','ex.: 105225')+fld('prazoDias','Prazo padrão de entrega (dias)','','7')+fld('garantiaDias','Garantia padrão (dias)','','90')+fld('descVista','Desconto no dinheiro e PIX (%)','','5')+
   '<label>Ao salvar uma O.S. nova<select name="osAutoPrint">'+[['perguntar','Perguntar se quer imprimir'],['cupom','Imprimir direto em 80 mm'],['a4','Imprimir direto em A4'],['nao','Não imprimir']].map(([v,t])=>opt(v,t,e.osAutoPrint||'perguntar')).join('')+'</select></label><label>Vias do comprovante 80 mm<select name="osVias">'+opt('2','2 vias (cliente + loja)',e.osVias||'2')+opt('1','1 via (cliente)',e.osVias||'2')+'</select></label>'+
   '<label>Técnicos (um por linha)<textarea name="tecnicos" placeholder="Nome do técnico">'+esc(e.tecnicos)+'</textarea></label>'+
   '<label>Itens do checklist de entrada (um por linha)<textarea name="checklist" placeholder="'+esc(DEF_CK.join('\n'))+'">'+esc(e.checklist)+'</textarea></label>'+
@@ -825,6 +976,8 @@ document.addEventListener('click',async ev=>{
   case 'newForn':fornForm();break;case 'editForn':fornForm(byId('fornecedores',id));break;
   case 'newItem':itemForm();break;case 'editItem':itemForm(byId('itens',id));break;
   case 'newLanc':lancForm(null,b.dataset.t);break;case 'editLanc':lancForm(byId('lancs',id));break;
+  case 'cxAbrir':cxAbrirModal();break;case 'cxMov':cxMovModal(b.dataset.t);break;case 'cxFechar':cxFecharModal();break;case 'cxPrint':{const c=byId('caixas',id);if(c)await printDoc('caixa-'+(c.data||'')+'.html',cxCupom(c));break}
+  case 'recOS':recOS(id);break;case 'recOSf':{const f=$('#f');if(f){osAfter=()=>recOS(id);f.requestSubmit()}break}
   case 'pay':await togglePay(b.dataset.c,id,b.dataset.pi===''?-1:b.dataset.pi);break;
   case 'nf':nfForm(b.dataset.c,id);break;
   case 'osSt':Q.osSt=b.dataset.k;Q.osLim=50;render();break;

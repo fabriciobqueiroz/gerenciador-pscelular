@@ -1,13 +1,14 @@
 {
- "versao": "1.5.4",
+ "versao": "1.6.0",
  "data": "2026-11-28",
  "novidades": [
+  "Meu caixa: cada usuário abre e fecha o próprio caixa, com conferência por forma de pagamento",
+  "Receber O.S. e vendas: dinheiro, PIX, débito, crédito à vista/2x/3x, pagamento dividido e troco",
+  "Desconto automático de 5% no dinheiro e no PIX (ajustável em Empresa)",
+  "Colocar e retirar dinheiro (depósito), fechamento impresso em 80 mm",
   "Produtos: categoria, marca, CFOP, CSOSN e CEST no cadastro",
   "Produtos importados do Sinfone (294 itens com estoque e dados fiscais)",
-  "Clientes: telefone de contato (recado) e pessoa autorizada a retirar o aparelho",
-  "Esses dados saem na OS impressa (80 mm e A4) e entram na busca",
-  "WhatsApp: modelo os_finalizada com prazo de garantia",
-  "Nomes dos modelos iguais aos criados na Meta"
+  "Clientes: telefone de contato (recado) e pessoa autorizada a retirar o aparelho"
  ],
  "arquivos": [
   "index.html",
