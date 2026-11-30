@@ -330,7 +330,7 @@ function lnPick(id){const it=byId('itens',id);if(!it)return;const tipo=it.tipo||
   const ex=[...document.querySelectorAll('#lines tr')].find(tr=>tr.querySelector('[data-li=item]').value===id);
   if(ex){const q=ex.querySelector('[data-li=qtd]');q.value=dec(num(q.value)+1)}else $('#lines').insertAdjacentHTML('beforeend',lineRow({itemId:id,desc:it.nome,tipo,qtd:1,preco:num(it.preco)}));
   if(tipo==='produto'&&lnAvail(id)<=0)toast(it.nome+' está sem estoque no cadastro.');else toast(it.nome+' adicionado');
-  recalc();const q=$('#lnQ');if(q){q.value='';lnSearch();q.focus()}}
+  recalc();const x=$('#lnS');if(x)x.style.display='none';const tr=[...document.querySelectorAll('#lines tr')].find(r=>r.querySelector('[data-li=item]').value===id);const qi=tr&&tr.querySelector('[data-li=qtd]');if(qi)qi.focus({preventScroll:true})}
 function lnAvulso(k){$('#lines').insertAdjacentHTML('beforeend',lineRow({tipo:k,qtd:1}));const rows=document.querySelectorAll('#lines tr');const d=rows[rows.length-1].querySelector('[data-li=desc]');if(d)d.focus();recalc()}
 const docVista=o=>r2((o.parcelas||[]).reduce((a,p)=>a+num(p.descVista),0)+(o.pagamentos||[]).reduce((a,p)=>a+num(p.descVista),0));
 function descField(o){const vista=docVista(o),man=r2(Math.max(0,num(o.desconto)-vista)),pct=o.descTipo==='%';
@@ -1065,6 +1065,8 @@ document.addEventListener('change',async ev=>{const t=ev.target;
   if(t.dataset.act==='osStatus'){const o=byId('os',t.dataset.id);if(!o)return;const n={...o,status:t.value};
     if(['Finalizado','Em Garantia'].includes(n.status)&&!n.conclusao)n.conclusao=today();hist(n,'Status: '+o.status+' → '+n.status);
     try{await save('os',n);await adjustStock(consumes(o)?o.linhas:[],consumes(n)?n.linhas:[]);toast('OS '+o.num+': '+t.value);waAutoOS(n,o)}catch(e){}}});
+function navFit(){const n=$('#nav');if(!n)return;if(innerWidth<=860){n.style.maxHeight='';return}const t=Math.max(0,n.getBoundingClientRect().top);n.style.maxHeight=(innerHeight-t)+'px'}
+addEventListener('scroll',navFit,{passive:true});addEventListener('resize',navFit);setTimeout(navFit,0);
 document.addEventListener('keydown',ev=>{const mo=$('#ov').classList.contains('on');
   if(ev.target&&ev.target.id==='lnQ'){if(ev.key==='Enter'){ev.preventDefault();if(LN.res[0])lnPick(LN.res[0].id);return}if(ev.key==='Escape'){$('#lnS').style.display='none';return}}
   if(ev.key==='Escape'&&mo){closeModal();return}
