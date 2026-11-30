@@ -1,13 +1,13 @@
 {
- "versao": "1.7.4",
+ "versao": "1.7.5",
  "data": "2026-11-28",
  "novidades": [
+  "Impressão na térmica 80 mm: abre em nova aba (como o Sinfone), sem margens e com letra mais forte",
   "Cliente na O.S., venda e PDV: busca enquanto digita (nome, telefone ou CPF)",
   "Aviso de cliente já cadastrado (telefone ou CPF/CNPJ), com opção de usar ou editar o cadastro",
   "Menu lateral chega até o último item",
   "A busca de itens fecha ao escolher a peça ou serviço",
-  "Menu lateral rola separado da página",
-  "Itens da O.S. e da venda: busca de peças e serviços cadastrados por categoria e nome"
+  "Menu lateral rola separado da página"
  ],
  "arquivos": [
   "index.html",
