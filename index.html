@@ -65,7 +65,7 @@ button:hover,.btn:hover{border-color:var(--mute)}
 .ghost.del{color:var(--warn)}
 input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
 textarea{min-height:80px;resize:vertical}
-input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--mag);flex:none}
+input[type=checkbox],input[type=radio]{width:22px;min-height:22px;height:22px;padding:0;accent-color:var(--mag);flex:none}
 :focus-visible{outline:3px solid var(--mag);outline-offset:2px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
 label{display:block;font-size:14px;color:var(--mute)}
@@ -535,13 +535,16 @@ function encOS(id){const o=byId('os',id);if(!o)return;const c=byId('clientes',o.
   const temItens=(o.linhas||[]).length>0,gd=o.garantiaDias??(num(cfg('garantiaDias'))||90);
   openModal('<form id="f"><h3>Encerrar O.S. nº '+esc(o.num)+'</h3>'+
    '<div class="card" style="padding:10px 12px;margin-bottom:10px"><b>'+esc(c.nome||'Consumidor final')+'</b> <span class="muted small">'+esc([c.telefone,c.telefone2].filter(Boolean).join(' · '))+'</span>'+(c.autorizado?'<div class="small">Autorizado a retirar: <b>'+esc(c.autorizado)+'</b>'+(c.autorizadoDoc?' · '+esc(c.autorizadoDoc):'')+'</div>':'')+'<div class="small">'+esc(equip(o))+(o.imei?' · '+esc(o.imei):'')+' · situação atual: <b>'+esc(o.status)+'</b></div></div>'+
-   '<div class="grid"><label>Encerrar como<select name="como" id="ecComo">'+[['Reparado Entregue','Equipamento entregue reparado'],['Entregue sem Reparo','Equipamento devolvido sem reparo'],['Arquivo Morto','Arquivo morto (não foi retirado)']].map(([v,t])=>opt(v,t,temItens?'Reparado Entregue':'Entregue sem Reparo')).join('')+'</select></label>'+
+   '<div class="grid"><label>Encerrar como<select name="como" id="ecComo">'+[['Reparado Entregue','Entregue reparado'],['Entregue sem Reparo','Devolvido sem reparo'],['Arquivo Morto','Arquivo morto (não retirado)']].map(([v,t])=>opt(v,t,temItens?'Reparado Entregue':'Entregue sem Reparo')).join('')+'</select></label>'+
    '<label>Data da entrega<input type="date" name="data" value="'+esc(today())+'"></label>'+
    '<label id="ecGarL">Garantia (dias)<input name="gar" id="ecGar" inputmode="numeric" value="'+esc(gd)+'"><span class="small muted" id="ecGarAte"></span></label>'+
    '<label>Desconto<span style="display:flex;gap:6px"><input name="descVal" id="ecDV" inputmode="decimal" value="'+esc(pct?dec(o.descPct):dec(r2(Math.max(0,num(o.desconto)-vista))))+'" style="flex:1"><select name="descTipo" id="ecDT" style="width:76px">'+opt('R$','R$',pct?'%':'R$')+opt('%','%',pct?'%':'R$')+'</select></span></label></div>'+
    '<div id="ecWarn" class="small" style="color:var(--warn);margin:6px 0"></div>'+
    '<div class="kpis" style="margin:10px 0"><div class="kpi"><span>Total dos itens</span><b>'+money(sub0)+'</b></div><div class="kpi"><span>Total com desconto</span><b id="ecTot">—</b></div><div class="kpi"><span>Já recebido / adiantamentos</span><b>'+money(osPago(o))+'</b></div><div class="kpi w"><span>Saldo a receber</span><b id="ecSaldo">—</b></div></div>'+
-   '<div id="ecPag"><h4>Pagamento do saldo</h4><label class="chk"><input type="radio" name="pag" value="agora" checked> Será recebido agora (abre o caixa)</label><label class="chk"><input type="radio" name="pag" value="futuro"> Fica a receber (fiado/agendado) — vencimento <input type="date" name="venc" value="'+esc(addDays(today(),30))+'" style="width:170px;margin-left:6px"></label><label class="chk"><input type="radio" name="pag" value="parc"> Parcelado — <input name="pq" inputmode="numeric" value="2" style="width:60px;margin:0 6px"> parcelas a cada <input name="pi" inputmode="numeric" value="30" style="width:60px;margin:0 6px"> dias</label></div>'+
+   '<div id="ecPag"><h4>Pagamento do saldo</h4><div style="display:grid;gap:8px">'+
+   '<label class="chk" style="justify-content:flex-start;flex-wrap:wrap"><input type="radio" name="pag" value="agora" checked><span>Será recebido <b>agora</b> (abre o caixa)</span></label>'+
+   '<label class="chk" style="justify-content:flex-start;flex-wrap:wrap"><input type="radio" name="pag" value="futuro"><span>Fica <b>a receber</b> (fiado/agendado) — vencimento</span><input type="date" name="venc" value="'+esc(addDays(today(),30))+'" style="width:180px;flex:none"></label>'+
+   '<label class="chk" style="justify-content:flex-start;flex-wrap:wrap"><input type="radio" name="pag" value="parc"><span><b>Parcelado</b> em</span><input name="pq" inputmode="numeric" value="2" style="width:64px;flex:none"><span>parcelas, a cada</span><input name="pi" inputmode="numeric" value="30" style="width:64px;flex:none"><span>dias</span></label></div></div>'+
    '<div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Encerrar O.S.</button></div></form>',
   async f=>{const d=fd(f),k=calc();const como=d.como;
     const n={...o,status:como,conclusao:d.data||today(),entregaEm:d.data||today(),desconto:k.desc,descTipo:d.descTipo,descPct:d.descTipo==='%'?num(d.descVal):''};
