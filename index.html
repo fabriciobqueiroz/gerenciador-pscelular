@@ -344,13 +344,38 @@ function recalc(){if(!$('#lines'))return;const l=readLines(),s=sub(l),h=$('#moda
   document.querySelectorAll('#lines tr').forEach(tr=>{const id=tr.querySelector('[data-li=item]').value,it=id&&byId('itens',id),e=tr.querySelector('[data-stk]');if(!e)return;
     if(!it||it.tipo!=='produto'){e.textContent='';return}const av=lnAvail(id),over=qt[id]>av+0.0001;e.textContent=over?'só tem '+dec(av):'estoque '+dec(av);e.style.color=over?'var(--warn)':'var(--muted)'});
   if($('#pSum')){const ps=readParc().reduce((a,p)=>a+p.valor,0)+num(($('#cxPaid')||{dataset:{}}).dataset.v),t=Math.max(0,s-d);$('#pSum').textContent='Soma das parcelas: '+money(ps)+' de '+money(t)+(Math.abs(ps-t)>0.004&&ps>0?' — não confere com o total':'');$('#pSum').style.color=Math.abs(ps-t)>0.004&&ps>0?'var(--warn)':''}}
+/* busca de cliente: digita nome, telefone ou CPF e escolhe na lista */
+const cliTxt=c=>c?c.nome+(c.telefone?' · '+c.telefone:''):'';
+function cliPick(name,id,label,cls){const c=id?byId('clientes',id):null;
+  return '<label class="'+(cls||'full')+'">'+label+'<span style="position:relative;display:block"><input type="hidden" name="'+name+'" value="'+esc(c?id:'')+'"><input class="cpQ" data-cp="'+name+'" autocomplete="off" placeholder="Digite nome, telefone ou CPF… (em branco = Consumidor final)" value="'+esc(cliTxt(c))+'" aria-label="'+esc(label)+'"><span class="cpR" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:25;background:var(--panel);border:1px solid var(--line);border-radius:10px;max-height:340px;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:4px"></span></span></label>'}
+function cpSearch(inp){const box=inp.parentNode.querySelector('.cpR'),hid=inp.parentNode.querySelector('input[type=hidden]');hid.value='';
+  const q=nrm(inp.value).trim(),qd=dg(inp.value);if(!q){box.style.display='none';inp.dataset.first='';return}
+  const ws=q.split(/\s+/).filter(Boolean);
+  let r=S.clientes.filter(c=>{const n=nrm(c.nome);if(ws.every(w=>n.includes(w)))return true;if(qd.length>=3&&(dg(c.telefone).includes(qd)||dg(c.telefone2).includes(qd)||dg(c.doc).includes(qd)))return true;return false});
+  const sc=c=>{const n=nrm(c.nome);return n.startsWith(q)?0:(' '+n).includes(' '+ws[0])?1:2};
+  r.sort((a,b)=>sc(a)-sc(b)||String(a.nome).localeCompare(b.nome));const top=r.slice(0,12);inp.dataset.first=top[0]?top[0].id:'';
+  const novo=$('#modal [name=novoNome]')||$('#modal [name=nome]');
+  box.innerHTML=top.map(c=>'<button type="button" data-act="cpPick" data-cp="'+esc(inp.dataset.cp)+'" data-id="'+esc(c.id)+'" style="display:flex;width:100%;justify-content:space-between;gap:10px;text-align:left;min-height:42px;border:0;background:transparent"><span><b>'+esc(c.nome)+'</b></span><span class="small muted" style="white-space:nowrap">'+esc([c.telefone,c.doc].filter(Boolean).join(' · '))+'</span></button>').join('')+
+    (r.length>12?'<div class="small muted" style="padding:4px 8px">Mostrando 12 de '+r.length+'. Digite mais para refinar.</div>':'')+
+    (!top.length?'<div class="small muted" style="padding:8px">Nenhum cliente encontrado.</div>':'')+
+    (novo&&!qd.length?'<button type="button" data-act="cpNew" data-cp="'+esc(inp.dataset.cp)+'" style="width:100%;justify-content:flex-start;min-height:40px;border:0;background:transparent;color:var(--teal)">+ Cadastrar “'+esc(inp.value.trim())+'” como cliente novo</button>':'');
+  box.style.display=''}
+function cpSet(name,id){const hid=$('#modal input[type=hidden][name='+name+']');if(!hid)return;const inp=hid.parentNode.querySelector('.cpQ'),c=byId('clientes',id);
+  hid.value=c?id:'';inp.value=cliTxt(c);inp.dataset.first='';inp.parentNode.querySelector('.cpR').style.display='none';hid.dispatchEvent(new Event('change',{bubbles:true}))}
+function cpNew(name){const hid=$('#modal input[type=hidden][name='+name+']');if(!hid)return;const inp=hid.parentNode.querySelector('.cpQ'),t=inp.value.trim();
+  const novo=$('#modal [name=novoNome]')||$('#modal [name=nome]');hid.value='';inp.value='';inp.parentNode.querySelector('.cpR').style.display='none';
+  if(novo){novo.value=t;const tel=$('#modal [name=novoTel]')||$('#modal [name=tel]');(tel||novo).focus()}}
+const cpPending=()=>[...document.querySelectorAll('#modal .cpQ')].some(i=>i.value.trim()&&!i.parentNode.querySelector('input[type=hidden]').value);
+document.addEventListener('input',ev=>{const t=ev.target;if(t&&t.classList&&t.classList.contains('cpQ'))cpSearch(t)});
+document.addEventListener('focusout',ev=>{const t=ev.target;if(t&&t.classList&&t.classList.contains('cpQ'))setTimeout(()=>{const b=t.parentNode&&t.parentNode.querySelector('.cpR');if(b&&!b.contains(document.activeElement))b.style.display='none'},180)});
+document.addEventListener('focusin',ev=>{const t=ev.target;if(t&&t.classList&&t.classList.contains('cpQ')&&t.value.trim()&&!t.parentNode.querySelector('input[type=hidden]').value)cpSearch(t)});
 /* cliente repetido: avisa quando o telefone ou o CPF/CNPJ já tem cadastro */
 const dg=v=>String(v||'').replace(/\D/g,'');
 const telKey=v=>{let d=dg(v);if(d.length>=12&&d.startsWith('55'))d=d.slice(2);return d};
 const telEq=(a,b)=>{a=telKey(a);b=telKey(b);if(a.length<8||b.length<8)return false;const n=a.length>=10&&b.length>=10?10:8;return a.slice(-n)===b.slice(-n)};
 function cliDup(kind,v,excl){if(kind==='doc'){const d=dg(v);if(d.length<11)return [];return S.clientes.filter(c=>c.id!==excl&&dg(c.doc)===d)}
   return S.clientes.filter(c=>c.id!==excl&&(telEq(c.telefone,v)||telEq(c.telefone2,v)))}
-function dupCtx(){return $('#modal select[name=clienteId]')?'os':$('#modal select[name=cli]')?'pdv':$('#modal [name=telefone2]')?'cli':''}
+function dupCtx(){return $('#modal [name=clienteId]')?'os':$('#modal [name=cli]')?'pdv':$('#modal [name=telefone2]')?'cli':''}
 function dupShow(inp){const kind=inp.dataset.dup,ex=$('#modal [name=__cid]'),excl=ex?ex.value:'',L=cliDup(kind,inp.value,excl);
   let box=inp.parentNode.querySelector('.dupw');if(!L.length){if(box)box.remove();return}
   if(!box){box=document.createElement('div');box.className='dupw';box.style.cssText='margin-top:6px;padding:8px 10px;border:1px solid var(--warn);border-radius:10px;font-size:13px;line-height:1.35';inp.parentNode.appendChild(box)}
@@ -358,9 +383,9 @@ function dupShow(inp){const kind=inp.dataset.dup,ex=$('#modal [name=__cid]'),exc
   box.innerHTML='<b style="color:var(--warn)">'+(kind==='doc'?'Este CPF/CNPJ já tem cadastro':'Este telefone já está em outro cadastro')+'</b>'+L.slice(0,3).map(c=>'<div style="margin-top:6px"><b>'+esc(c.nome)+'</b> <span class="muted">'+esc([c.telefone,c.doc].filter(Boolean).join(' · '))+'</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+
     (ctx==='cli'?'<button type="button" class="ghost" data-act="dupOpen" data-id="'+esc(c.id)+'">Abrir este cadastro</button>':'<button type="button" class="pri" data-act="dupUse" data-id="'+esc(c.id)+'" style="min-height:34px">Usar este cliente</button><button type="button" class="ghost" data-act="dupEdit" data-id="'+esc(c.id)+'" style="min-height:34px">Editar cadastro</button>')+'</div></div>').join('')+
     (kind==='doc'?'':'<div class="small muted" style="margin-top:4px">Se for outra pessoa com o mesmo telefone (ex.: da mesma família), pode continuar o cadastro.</div>')}
-function dupUse(id){const c=byId('clientes',id);if(!c)return;const ctx=dupCtx(),sel=$(ctx==='os'?'#modal select[name=clienteId]':'#modal select[name=cli]');if(!sel)return;
-  sel.innerHTML=cliOpts(id);sel.value=id;['novoNome','novoTel','novoTel2','novoDoc','novoAut','nome','tel','doc'].forEach(n=>{const i=$('#modal [name='+n+']');if(i&&i!==sel)i.value=''});
-  document.querySelectorAll('#modal .dupw').forEach(b=>b.remove());sel.dispatchEvent(new Event('change',{bubbles:true}));toast('Cliente selecionado: '+c.nome)}
+function dupUse(id){const c=byId('clientes',id);if(!c)return;const ctx=dupCtx(),nm=ctx==='os'?'clienteId':'cli';if(!$('#modal [name='+nm+']'))return;
+  ['novoNome','novoTel','novoTel2','novoDoc','novoAut','nome','tel','doc'].forEach(n=>{const i=$('#modal [name='+n+']');if(i)i.value=''});cpSet(nm,id);
+  document.querySelectorAll('#modal .dupw').forEach(b=>b.remove());toast('Cliente selecionado: '+c.nome)}
 function dupEdit(id){const c=byId('clientes',id);if(!c)return;let o=$('#ov2');if(!o){o=document.createElement('div');o.id='ov2';o.className='ov';o.style.zIndex='40';o.innerHTML='<div class="modal" role="dialog" aria-modal="true" style="max-width:720px"></div>';document.body.appendChild(o)}
   const F=(n,l,cls,t)=>'<label'+(cls?' class="'+cls+'"':'')+'>'+l+'<input name="'+n+'"'+(t?' type="'+t+'"':'')+' value="'+esc(c[n])+'"></label>';
   o.firstChild.innerHTML='<form id="f2"><h3>Editar cadastro de '+esc(c.nome)+'</h3><div class="grid">'+F('nome','Nome / razão social','full')+F('doc','CPF ou CNPJ')+F('telefone','Telefone / WhatsApp','','tel')+F('telefone2','Telefone de contato (recado)','','tel')+F('email','E-mail','','email')+F('endereco','Endereço','full')+F('cidade','Cidade / UF')+F('autorizado','Pessoa autorizada a retirar')+F('autorizadoDoc','Documento da pessoa autorizada')+'</div><div class="foot"><button type="button" data-x="1">Cancelar</button><button class="pri">Salvar e usar este cliente</button></div></form>';
@@ -588,7 +613,7 @@ function osForm(o,orc){const isNew=!o;const t=today();
   osAfter=null;const PC=parc(o).filter(p=>p.caixaId),P=parc(o).filter(p=>!p.caixaId),ck=o.check||{},techs=[...new Set([...tecList(),...(o.tecnicos||[])])];
   openModal('<form id="f"><div class="bar" style="margin-bottom:6px"><div><h3 style="margin:0">'+(isNew?(orc?'Orçamento rápido':'Nova ordem de serviço'):'O.S. #'+esc(o.num))+'</h3>'+(isNew?'<p class="sub">Nº '+nextOS()+' será gerado ao salvar.</p>':'<p class="sub">'+esc(cliNome(o.clienteId))+' · '+esc(equip(o))+'</p>')+'</div></div>'+
   '<h4 style="border:0;padding:0;margin-top:6px">Cliente e equipamento</h4><div class="grid">'+
-  '<label class="full">Cliente<select name="clienteId">'+cliOpts(o.clienteId)+'</select></label>'+
+  cliPick('clienteId',o.clienteId,'Cliente')+
   (isNew?'<label>Ou cadastrar cliente novo — nome<input name="novoNome" placeholder="Nome completo"></label><label>Telefone / WhatsApp<input name="novoTel" type="tel" data-dup="tel"></label><label>CPF/CNPJ<input name="novoDoc" data-dup="doc"></label><label>Telefone de contato (recado)<input name="novoTel2" type="tel" data-dup="tel"></label><label>Pessoa autorizada a retirar<input name="novoAut"></label>':'')+
   '<label>Marca<input name="marca" value="'+esc(o.marca)+'" placeholder="Ex.: Samsung"></label><label>Modelo<input name="modelo" required value="'+esc(o.modelo||o.equipamento)+'" placeholder="Ex.: Galaxy A32"></label><label>Cor<input name="cor" value="'+esc(o.cor)+'"></label>'+
   '<label>IMEI / nº de série<input name="imei" value="'+esc(o.imei)+'"></label><label>Senha / PIN (texto)<input name="senha" value="'+esc(o.senha)+'" autocomplete="off" placeholder="Se for padrão, desenhe abaixo"></label><label>Acessórios deixados<input name="acessorios" value="'+esc(o.acessorios)+'" placeholder="Capinha, chip, carregador…"></label></div>'+
@@ -608,6 +633,7 @@ function osForm(o,orc){const isNew=!o;const t=today();
   async f=>{const d=fd(f),linhas=readLines();const tecnicos=[...f.querySelectorAll('[name=tec]:checked')].map(x=>x.value);
     const check={};f.querySelectorAll('[data-ck]').forEach(s=>{if(s.value)check[s.dataset.ck]=s.value});
     let clienteId=d.clienteId;
+    if(cpPending()&&!(isNew&&d.novoNome&&d.novoNome.trim())){toast('Escolha o cliente na lista (ou apague o texto para Consumidor final).');return}
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim()){const dd=cliDup('doc',d.novoDoc);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'. Use “Usar este cliente”.');return}}
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim())clienteId=await save('clientes',{nome:d.novoNome.trim(),telefone:(d.novoTel||'').trim(),doc:(d.novoDoc||'').trim(),telefone2:(d.novoTel2||'').trim(),autorizado:(d.novoAut||'').trim()});
     const n={...o,padrao:padSeq.slice(),clienteId,marca:d.marca.trim(),modelo:d.modelo.trim(),cor:d.cor.trim(),imei:d.imei.trim(),senha:d.senha,acessorios:d.acessorios,status:d.status,abertura:d.abertura,previsao:d.previsao,conclusao:d.conclusao,
@@ -715,7 +741,7 @@ function vendaForm(v,orc,fromOrc){const isNew=!v||!v.id;const vend=pessoas();
   if(!v.vendedor)v.vendedor=myName();
   openModal('<form id="f"><h3>'+(orc?(isNew?'Novo orçamento':'Orçamento nº '+esc(v.num)):(isNew?(fromOrc?'Converter orçamento em venda':'Nova venda'):'Venda nº '+esc(v.num)))+'</h3><div class="grid">'+
   '<label>Data<input type="date" name="data" required value="'+esc(v.data)+'"></label>'+
-  '<label>Cliente<select name="clienteId">'+cliOpts(v.clienteId)+'</select></label>'+
+  cliPick('clienteId',v.clienteId,'Cliente','')+
   '<label>Vendedor<select name="vendedor">'+opt('','—',v.vendedor)+[...new Set([...vend,v.vendedor].filter(Boolean))].map(n=>opt(n,n,v.vendedor)).join('')+'</select></label>'+
   (orc?'<label>Válido até<input type="date" name="validade" value="'+esc(v.validade)+'"></label><label>Forma de pagamento prevista<select name="forma">'+FORMAS.map(x=>opt(x,x,v.forma)).join('')+'</select></label>'
       :'<label>Forma de pagamento<select name="forma">'+FORMAS.map(x=>opt(x,x,v.forma)).join('')+'</select></label><label>Vencimento<input type="date" name="venc" value="'+esc(v.venc||v.data)+'"></label>')+
@@ -724,7 +750,7 @@ function vendaForm(v,orc,fromOrc){const isNew=!v||!v.id;const vend=pessoas();
   (orc?'':(isNew?'<label class="chk"><input type="checkbox" name="pago"'+(v.pago?' checked':'')+'> Receber agora (abre o caixa)</label>':((v.pagamentos||[]).length?'<p class="small muted">'+(v.pago?'✓ Recebido':'Recebido em parte')+': '+esc(v.forma||'')+'</p>':'<label class="chk"><input type="checkbox" name="pago"'+(v.pago?' checked':'')+'> Já recebido</label>')))+'</div>'+
   linesBlock(v.linhas,'Itens',orc||isNew?[]:v.linhas)+'<label style="margin-top:12px">Observações'+(orc?' (saem no orçamento)':'')+'<textarea name="obs">'+esc(v.obs)+'</textarea></label>'+
   '<div class="foot"><button type="button" data-act="close">Cancelar</button>'+(!isNew?'<button type="button" data-act="'+(orc?'docOrc':'docVenda')+'" data-id="'+esc(v.id)+'">'+(orc?'PDF':'Recibo')+'</button>':'')+'<button class="pri">'+(orc?'Salvar orçamento':'Salvar venda')+'</button></div></form>',
-  async f=>{const d=fd(f),linhas=readLines();if(!linhas.length){toast('Adicione pelo menos um item.');return}
+  async f=>{const d=fd(f),linhas=readLines();if(cpPending()){toast('Escolha o cliente na lista (ou apague o texto para Consumidor final).');return}if(!linhas.length){toast('Adicione pelo menos um item.');return}
     const o={...v,data:d.data,clienteId:d.clienteId,vendedor:d.vendedor,forma:d.forma,desconto:num(d.desconto),descTipo:d.descTipo||'R$',descPct:d.descTipo==='%'?num(d.descVal):'',garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),obs:d.obs,linhas};
     if(orc){o.tipo='orcamento';o.validade=d.validade;o.status=v.status||'Aberto';delete o.pago;if(isNew){o.num=nextOrc();o.criadoEm=nowISO()}const oid=await save('vendas',o);closeModal();toast('Orçamento salvo');if(isNew&&waEvOn('orcvenda'))waSend('orcvenda',{...o,id:oid},false);return}
     {const se=stockErr(linhas,isNew?[]:v.linhas);if(se){toast(se);return}}
@@ -810,8 +836,8 @@ function pdvPay(){if(!P.cart.length){toast('Adicione itens à venda.');return}{c
     const id=await save('vendas',v);await adjustStock([],v.linhas);
     P.cart=[];P.desconto=0;P.clienteId='';pdvUpdate();toast('Venda nº '+v.num+' finalizada'+(r.troco?' — troco '+money(r.troco):''));
     if(r.cupom)await printDoc('cupom-'+v.num+'.html',cupomHTML({...v,id}));const q=$('#pdvQ');if(q)q.focus()}})}
-function pdvCli(){openModal('<form id="f"><h3>Cliente da venda</h3><div class="grid"><label class="full">Cliente cadastrado<select name="cli">'+cliOpts(P.clienteId)+'</select></label><label>Ou cadastrar novo — nome<input name="nome"></label><label>Telefone<input name="tel" type="tel" data-dup="tel"></label><label>CPF/CNPJ<input name="doc" data-dup="doc"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Usar este cliente</button></div></form>',
-  async f=>{const d=fd(f);if(d.nome&&d.nome.trim()){const dd=cliDup('doc',d.doc);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'.');return}}if(d.nome&&d.nome.trim())P.clienteId=await save('clientes',{nome:d.nome.trim(),telefone:(d.tel||'').trim(),doc:(d.doc||'').trim()});else P.clienteId=d.cli;closeModal();pdvUpdate()})}
+function pdvCli(){openModal('<form id="f"><h3>Cliente da venda</h3><div class="grid">'+cliPick('cli',P.clienteId,'Cliente cadastrado')+'<label>Ou cadastrar novo — nome<input name="nome"></label><label>Telefone<input name="tel" type="tel" data-dup="tel"></label><label>CPF/CNPJ<input name="doc" data-dup="doc"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Usar este cliente</button></div></form>',
+  async f=>{const d=fd(f);if(cpPending()&&!(d.nome&&d.nome.trim())){toast('Escolha o cliente na lista.');return}if(d.nome&&d.nome.trim()){const dd=cliDup('doc',d.doc);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'.');return}}if(d.nome&&d.nome.trim())P.clienteId=await save('clientes',{nome:d.nome.trim(),telefone:(d.tel||'').trim(),doc:(d.doc||'').trim()});else P.clienteId=d.cli;closeModal();pdvUpdate()})}
 function pdvDesc(){openModal('<form id="f"><h3>Desconto</h3><p class="small muted">Subtotal: '+money(pdvSub())+'</p><div class="grid"><label>Desconto em R$<input name="rs" inputmode="decimal" value="'+esc(dec(P.desconto)||'')+'"></label><label>ou em %<input name="pc" inputmode="decimal"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Aplicar</button></div></form>',
   async f=>{const d=fd(f),s=pdvSub();let v=d.pc?s*num(d.pc)/100:num(d.rs);P.desconto=Math.min(s,Math.max(0,+v.toFixed(2)));closeModal();pdvUpdate()})}
 function pdvHist(){const hj=VS().filter(v=>v.data===today()).sort((a,b)=>(b.num||0)-(a.num||0));
@@ -1051,6 +1077,7 @@ document.addEventListener('click',async ev=>{
   case 'finS':Q.finS=b.dataset.v;$('#list').innerHTML=V.financeiro.list();break;
   case 'confToday':Q.confD=today();$('#list').innerHTML=V.financeiro.list();break;
   case 'rmline':{b.closest('tr').remove();recalc();break}
+  case 'cpPick':cpSet(b.dataset.cp,id);break;case 'cpNew':cpNew(b.dataset.cp);break;
   case 'dupUse':dupUse(id);break;case 'dupEdit':dupEdit(id);break;case 'dupOpen':cliForm(byId('clientes',id));break;
   case 'lnFind':lnFind(b.dataset.k);break;case 'lnAvulso':lnAvulso(b.dataset.k);break;case 'lnPick':lnPick(id);break;case 'lnClose':{const x=$('#lnS');if(x)x.style.display='none';break}
   case 'addparc':$('#parcs').insertAdjacentHTML('beforeend',parcRow({valor:Math.max(0,num($('#tTot').textContent.replace(/[^\d,]/g,''))-readParc().reduce((s,p)=>s+p.valor,0)),venc:today(),forma:'PIX'}));recalc();break;
@@ -1097,6 +1124,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;
 function navFit(){const n=$('#nav');if(!n)return;if(innerWidth<=860){n.style.maxHeight='';return}const t=Math.max(0,n.getBoundingClientRect().top);n.style.maxHeight=(innerHeight-t)+'px'}
 addEventListener('scroll',navFit,{passive:true});addEventListener('resize',navFit);setTimeout(navFit,0);
 document.addEventListener('keydown',ev=>{const mo=$('#ov').classList.contains('on');
+  if(ev.target&&ev.target.classList&&ev.target.classList.contains('cpQ')){const t=ev.target,box=t.parentNode.querySelector('.cpR');if(ev.key==='Enter'){ev.preventDefault();if(t.dataset.first)cpSet(t.dataset.cp,t.dataset.first);return}if(ev.key==='Escape'&&box.style.display!=='none'){box.style.display='none';return}}
   if(ev.target&&ev.target.id==='lnQ'){if(ev.key==='Enter'){ev.preventDefault();if(LN.res[0])lnPick(LN.res[0].id);return}if(ev.key==='Escape'){$('#lnS').style.display='none';return}}
   if(ev.key==='Escape'&&$('#ov2')&&$('#ov2').classList.contains('on')){$('#ov2').classList.remove('on');return}
   if(ev.key==='Escape'&&mo){closeModal();return}
