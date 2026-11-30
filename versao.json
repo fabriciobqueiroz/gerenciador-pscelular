@@ -1,15 +1,13 @@
 {
- "versao": "1.7.0",
+ "versao": "1.7.1",
  "data": "2026-11-28",
  "novidades": [
+  "Menu lateral rola separado da página",
   "Itens da O.S. e da venda: busca de peças e serviços cadastrados por categoria e nome",
   "Botões para produto avulso e serviço avulso",
   "Estoque conferido: avisa e não deixa salvar com quantidade maior que o estoque",
   "Desconto em R$ ou em %",
-  "Novo cadastro de Serviços, separado de Produtos e peças",
-  "Meu caixa: cada usuário abre e fecha o próprio caixa, com conferência por forma de pagamento",
-  "Receber O.S. e vendas: dinheiro, PIX, débito, crédito à vista/2x/3x, pagamento dividido e troco",
-  "Desconto automático de 5% no dinheiro e no PIX (ajustável em Empresa)"
+  "Novo cadastro de Serviços, separado de Produtos e peças"
  ],
  "arquivos": [
   "index.html",
