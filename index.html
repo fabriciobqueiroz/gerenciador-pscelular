@@ -1153,7 +1153,9 @@ document.addEventListener('click',async ev=>{
   case 'newOrc2':vendaForm(null,true);break;case 'editOrc':vendaForm(byId('vendas',id),true);break;
   case 'convOrc':convOrc(byId('vendas',id));break;
   case 'docOrc':{const o=byId('vendas',id);if(o){await printDoc('orcamento-'+o.num+'.html',docHTML('orc',o))}break}
-  case 'docVenda':{const o=byId('vendas',id);if(o){await printDoc('recibo-venda-'+o.num+'.html',docHTML('venda',o))}break}
+  case 'docVenda':{const o=byId('vendas',id);if(!o)break;openModal('<h3>Imprimir venda nº '+esc(o.num)+'</h3><p class="small muted">'+esc(cliNome(o.clienteId))+' · '+money(total(o))+'</p><div class="tools" style="flex-direction:column;align-items:stretch"><button class="pri" data-act="cupomV" data-id="'+esc(o.id)+'" style="justify-content:center;min-height:52px">🧾 Comprovante na térmica 80 mm</button><button data-act="docVendaA4" data-id="'+esc(o.id)+'" style="justify-content:center">Recibo em folha A4</button><button type="button" data-act="close" style="justify-content:center">Fechar</button></div>');break}
+  case 'cupomV':{const o=byId('vendas',id);closeModal();if(o)await printDoc('cupom-'+o.num+'.html',cupomHTML(o));break}
+  case 'docVendaA4':{const o=byId('vendas',id);closeModal();if(o)await printDoc('recibo-venda-'+o.num+'.html',docHTML('venda',o));break}
   case 'cupom':{const o=byId('vendas',id);if(o)await printDoc('cupom-'+o.num+'.html',cupomHTML(o));break}
   case 'msgOrc':{const o=byId('vendas',id);if(o)waModal('Enviar orçamento nº '+o.num,orcMsg(o),o.clienteId,'<button type="button" class="pri" data-act="waOrc" data-id="'+esc(o.id)+'">Enviar automático (WhatsApp da empresa)</button>');break}
   case 'waOrc':{const o=byId('vendas',id);if(o&&await waSend('orcvenda',o,true))closeModal();break}
