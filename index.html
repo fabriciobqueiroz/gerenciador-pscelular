@@ -398,6 +398,21 @@ function dupEdit(id){const c=byId('clientes',id);if(!c)return;let o=$('#ov2');if
     const dd=cliDup('doc',d.doc,id);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'.');return}
     try{await save('clientes',{...c,...d,nome:d.nome.trim()});o.classList.remove('on');dupUse(id);toast('Cadastro atualizado')}catch(x){}}}
 document.addEventListener('input',ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.dup)dupShow(t)});
+/* pré-orçamento: possível solução e valor já pré-aprovados pelo cliente na entrada */
+const PRE_TXT='O pré-orçamento vale somente se o defeito for resolvido com a solução descrita. Se não resolver ou se aparecer outro defeito, ele fica sem efeito e o técnico fará um novo orçamento para aprovação.';
+const preTxt=()=>cfg('preTexto')||PRE_TXT;
+const preSitTxt={pendente:'Aguardando diagnóstico',confirmado:'Confirmado pelo técnico',desconsiderado:'Desconsiderado — novo orçamento'};
+function preBlock(o){const p=o.pre||{},sit=p.situacao||'pendente';
+  return '<h4>Pré-orçamento <span class="small muted" style="font-weight:400">(possível solução com base no defeito relatado)</span></h4><div class="grid">'+
+  '<label class="full">Possível solução / laudo prévio<textarea name="preDesc" style="min-height:60px" placeholder="ex.: Provável defeito no conector de carga — troca do conector">'+esc(p.desc)+'</textarea></label>'+
+  '<label>Valor do pré-orçamento (R$)<input name="preValor" inputmode="decimal" value="'+esc(dec(p.valor))+'"></label>'+
+  '<label class="chk" style="align-self:end"><input type="checkbox" name="preAprov"'+(p.aprovado?' checked':'')+'> Cliente pré-aprovou este valor</label>'+
+  '<input type="hidden" name="preSit" value="'+esc(sit)+'"></div>'+
+  '<p class="small muted" style="margin:6px 0">'+esc(preTxt())+'</p>'+
+  (p.desc||p.valor?'<div id="preBar" class="tools" style="margin:6px 0 4px;align-items:center"><span class="chip '+(sit==='confirmado'?'ok':sit==='desconsiderado'?'neu':'wait')+'" id="preChip">'+esc(preSitTxt[sit])+'</span>'+
+   '<button type="button" data-act="preOk">✓ Solução confirmada — lançar na O.S.</button><button type="button" class="ghost" data-act="preNo">Não resolveu — desconsiderar</button></div>':'')}
+function preFromForm(d,old){const desc=(d.preDesc||'').trim(),valor=num(d.preValor);if(!desc&&!valor)return null;const o=old||{};
+  return {desc,valor,aprovado:!!d.preAprov,situacao:d.preSit||o.situacao||'pendente',em:o.em||nowISO(),aprovEm:d.preAprov?(o.aprovEm||nowISO()):''}}
 /* parcelas */
 function parcRow(p){p=p||{venc:today(),forma:'PIX'};return '<tr><td style="width:130px"><input data-pa="valor" inputmode="decimal" value="'+esc(dec(p.valor))+'" aria-label="Valor"></td><td style="width:160px"><input type="date" data-pa="venc" value="'+esc(p.venc)+'" aria-label="Vencimento"></td><td><select data-pa="forma" aria-label="Forma">'+FORMAS.map(f=>opt(f,f,p.forma)).join('')+'</select></td><td style="width:110px"><label class="chk" style="min-height:40px"><input type="checkbox" data-pa="pago"'+(p.pago?' checked':'')+'> Pago</label><input type="hidden" data-pa="dataPag" value="'+esc(p.dataPag||'')+'"></td><td style="width:40px"><button type="button" class="ghost del" data-act="rmparc" aria-label="Remover parcela">✕</button></td></tr>'}
 function readParc(){return [...document.querySelectorAll('#parcs tr')].map(tr=>{const g=k=>tr.querySelector('[data-pa='+k+']');const pago=g('pago').checked;
@@ -624,7 +639,7 @@ function osForm(o,orc){const isNew=!o;const t=today();
   '<h4>Andamento</h4><div class="grid"><label>Status<select name="status">'+OS_ST.map(s=>opt(s,s,o.status)).join('')+'</select></label>'+
   '<label>Data inicial<input type="date" name="abertura" required value="'+esc(o.abertura)+'"></label><label>Previsão de entrega<input type="date" name="previsao" value="'+esc(o.previsao)+'"></label><label>Data de conclusão<input type="date" name="conclusao" value="'+esc(o.conclusao)+'"></label></div>'+
   '<div style="margin-bottom:6px"><span class="small muted">Técnico(s) responsável(is)</span><div class="techs">'+(techs.length?techs.map(n=>'<label class="chk"><input type="checkbox" name="tec" value="'+esc(n)+'"'+((o.tecnicos||[]).includes(n)?' checked':'')+'> '+esc(n)+'</label>').join(''):'<span class="small muted">Cadastre os técnicos em Empresa e backup.</span>')+'</div></div>'+
-  '<h4>Relato e diagnóstico</h4><div class="grid"><label class="full">Defeito relatado pelo cliente<textarea name="defeito">'+esc(o.defeito)+'</textarea></label>'+
+  '<h4>Relato e diagnóstico</h4><div class="grid"><label class="full">Defeito relatado pelo cliente<textarea name="defeito">'+esc(o.defeito)+'</textarea></label></div>'+preBlock(o)+'<div class="grid">'+
   '<label class="full">Laudo técnico<textarea name="laudo">'+esc(o.laudo)+'</textarea></label><label class="full">Observações internas (não saem na impressão)<textarea name="obsInt" style="min-height:60px">'+esc(o.obsInt)+'</textarea></label></div>'+
   '<h4>Checklist de entrada</h4><div class="ck">'+ckList().map((c,i)=>'<label>'+esc(c)+'<select data-ck="'+esc(c)+'" aria-label="'+esc(c)+'">'+['','OK','Com defeito','Não testado'].map(v=>opt(v,v||'—',ck[c])).join('')+'</select></label>').join('')+'</div>'+
   linesBlock(o.linhas,'Produtos e serviços',consumes(o)&&!isNew?o.linhas:[])+
@@ -640,12 +655,13 @@ function osForm(o,orc){const isNew=!o;const t=today();
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim()){const dd=cliDup('doc',d.novoDoc);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'. Use “Usar este cliente”.');return}}
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim())clienteId=await save('clientes',{nome:d.novoNome.trim(),telefone:(d.novoTel||'').trim(),doc:(d.novoDoc||'').trim(),telefone2:(d.novoTel2||'').trim(),autorizado:(d.novoAut||'').trim()});
     const n={...o,padrao:padSeq.slice(),clienteId,marca:d.marca.trim(),modelo:d.modelo.trim(),cor:d.cor.trim(),imei:d.imei.trim(),senha:d.senha,acessorios:d.acessorios,status:d.status,abertura:d.abertura,previsao:d.previsao,conclusao:d.conclusao,
-      tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,check,linhas,desconto:num(d.desconto),descTipo:d.descTipo||'R$',descPct:d.descTipo==='%'?num(d.descVal):'',garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:[...PC.map(p=>({...p})),...readParc()]};
+      tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,pre:preFromForm(d,o.pre),check,linhas,desconto:num(d.desconto),descTipo:d.descTipo||'R$',descPct:d.descTipo==='%'?num(d.descVal):'',garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:[...PC.map(p=>({...p})),...readParc()]};
     delete n.equipamento;delete n.pago;delete n.dataPag;delete n.venc;
     if(consumes(n)){const se=stockErr(linhas,consumes(o)&&!isNew?o.linhas:[]);if(se){toast(se);return}}
     if(['Finalizado','Em Garantia'].includes(n.status)&&!n.conclusao)n.conclusao=today();
     const waPrev=isNew?null:o;if(isNew){n.num=nextOS();n.criadoEm=nowISO();n.criadoPor=myId||'';hist(n,'O.S. criada como '+n.status)}
     else if(o.status!==n.status)hist(n,'Status: '+o.status+' → '+n.status);
+    {const a=(o.pre||{}).situacao,b=(n.pre||{}).situacao;if(n.pre&&a!==b&&b!=='pendente')hist(n,'Pré-orçamento '+(b==='confirmado'?'confirmado pelo técnico: ':'desconsiderado: ')+n.pre.desc+' — '+money(n.pre.valor));if(isNew&&n.pre)hist(n,'Pré-orçamento '+money(n.pre.valor)+(n.pre.aprovado?' pré-aprovado pelo cliente':'')+': '+n.pre.desc)}
     const pv=osPago(o),pn=n.parcelas.filter(p=>p.pago).reduce((a,p)=>a+p.valor,0);if(!isNew&&Math.abs(pv-pn)>0.004)hist(n,'Recebido atualizado: '+money(pn));
     const nid=await save('os',n);await adjustStock(consumes(o)&&!isNew?o.linhas:[],consumes(n)?linhas:[]);closeModal();toast('O.S. '+n.num+' salva');waAutoOS({...n,id:nid},waPrev);if(isNew)afterNewOS({...n,id:nid});
     if(osAfter){const fn=osAfter;osAfter=null;setTimeout(fn,60)}else if(!isNew&&OS_ENTREGUE.includes(n.status)&&o.status!==n.status&&osAberto(n)>0.004)setTimeout(()=>recOS(nid),60)});recalc();padInit(o.padrao)}
@@ -682,7 +698,7 @@ function osCupom(o){const e=S.cfg,c=byId('clientes',o.clienteId)||{},ck=o.check|
    ln('Cliente',c.nome||'Consumidor final')+ln('Telefone',c.telefone)+ln('Tel. contato',c.telefone2)+ln('CPF/CNPJ',c.doc)+ln('Autorizado a retirar',[c.autorizado,c.autorizadoDoc].filter(Boolean).join(' · '))+'<hr>'+
    ln('Aparelho',equip(o))+ln('IMEI/Série',o.imei)+ln('Acessórios',o.acessorios||'nenhum')+
    (loja?(ln('Senha',o.senha)+((o.padrao||[]).length?'<div><b>Padrão:</b> '+esc(o.padrao.join('-'))+'</div><div class="c">'+padSVG(o.padrao,{wrap:1,size:130,ink:'#000',acc:'#000'})+'</div>':'')):((o.senha||(o.padrao||[]).length)?'<div><b>Senha:</b> informada (fica com a loja)</div>':''))+
-   '<hr><div><b>Defeito relatado:</b></div><div class="box">'+esc(o.defeito||'—')+'</div>'+(o.laudo?'<div><b>Laudo:</b></div><div class="box">'+esc(o.laudo)+'</div>':'')+
+   '<hr><div><b>Defeito relatado:</b></div><div class="box">'+esc(o.defeito||'—')+'</div>'+(o.pre&&(o.pre.desc||o.pre.valor)?'<div><b>Pré-orçamento'+(o.pre.situacao==='desconsiderado'?' (desconsiderado)':'')+':</b></div><div class="box">'+esc(o.pre.desc||'')+'\n<b>Valor: '+money(o.pre.valor)+'</b>'+(o.pre.aprovado?' — PRÉ-APROVADO pelo cliente':'')+'</div><div class="small">'+esc(preTxt())+'</div>':'')+(o.laudo?'<div><b>Laudo:</b></div><div class="box">'+esc(o.laudo)+'</div>':'')+
    (Object.keys(ck).length?'<hr><div><b>Checklist de entrada:</b></div>'+Object.keys(ck).map(k=>'<div class="ck"><span>'+esc(k)+'</span><span>'+esc(ck[k])+'</span></div>').join(''):'')+
    (L.length?'<hr>'+L.map(l=>'<div class="ck"><span>'+esc(num(l.qtd))+'x '+esc(l.desc)+'</span><span>'+money(num(l.qtd)*num(l.preco))+'</span></div>').join('')+(num(o.desconto)?'<div class="ck"><span>Desconto</span><span>-'+money(o.desconto)+'</span></div>':'')+'<div class="ck t"><span>TOTAL</span><span>'+money(total(o))+'</span></div>':'')+
    '<hr><div class="small">'+esc(e.garantia||'Garantia válida para o serviço executado e peças substituídas, mediante apresentação desta O.S.')+(o.garantiaDias?' Garantia: '+esc(o.garantiaDias)+' dias.':'')+'</div>'+
@@ -703,7 +719,7 @@ function osPrint(o){const e=S.cfg,c=byId('clientes',o.clienteId)||{},ck=o.check|
   '<div style="text-align:right"><h1>ORDEM DE SERVIÇO Nº '+esc(o.num)+'</h1>Status: <b>'+esc(o.status)+'</b><br>Entrada: '+fdate(o.abertura)+' · Previsão: '+fdate(o.previsao)+(o.conclusao?'<br>Conclusão: '+fdate(o.conclusao):'')+'</div></div>'+
   '<div class="g"><div><h2>Cliente</h2><table>'+row('Nome',c.nome||'Consumidor final')+row('CPF/CNPJ',c.doc)+row('Telefone',c.telefone)+row('Tel. contato',c.telefone2)+row('Autorizado a retirar',[c.autorizado,c.autorizadoDoc].filter(Boolean).join(' · '))+row('E-mail',c.email)+row('Endereço',[c.endereco,c.cidade].filter(Boolean).join(' — '))+'</table></div>'+
   '<div><h2>Equipamento</h2><table>'+row('Marca',o.marca)+row('Modelo',o.modelo||o.equipamento)+row('Cor',o.cor)+row('IMEI / série',o.imei)+row('Acessórios',o.acessorios)+row('Técnico',(o.tecnicos||[]).join(', '))+row('Senha',o.senha)+'</table>'+((o.padrao||[]).length?'<div style="display:flex;align-items:center;gap:8px;padding:0 6px"><span style="color:#555">Padrão de desbloqueio:</span>'+padSVG(o.padrao,{wrap:1,size:90,ink:'#000',acc:'#000'})+'</div>':'')+'</div></div>'+
-  '<h2>Defeito relatado</h2><div class="box">'+esc(o.defeito)+'</div>'+(o.laudo?'<h2>Laudo técnico</h2><div class="box">'+esc(o.laudo)+'</div>':'')+
+  '<h2>Defeito relatado</h2><div class="box">'+esc(o.defeito)+'</div>'+(o.pre&&(o.pre.desc||o.pre.valor)?'<h2>Pré-orçamento'+(o.pre.situacao==='desconsiderado'?' (desconsiderado)':'')+'</h2><div class="box">'+esc(o.pre.desc||'')+'\n<b>Valor: '+money(o.pre.valor)+'</b>'+(o.pre.aprovado?' — PRÉ-APROVADO pelo cliente':'')+'</div><p style="font-size:11px;margin:4px 0">'+esc(preTxt())+'</p>':'')+(o.laudo?'<h2>Laudo técnico</h2><div class="box">'+esc(o.laudo)+'</div>':'')+
   (ckRows?'<h2>Checklist de entrada</h2><div>'+ckRows+'</div>':'')+
   (L.length?'<h2>Produtos e serviços</h2><table class="it"><tr><th>Descrição</th><th>Tipo</th><th class="n">Qtd</th><th class="n">Valor un.</th><th class="n">Total</th></tr>'+L.map(l=>'<tr><td>'+esc(l.desc)+'</td><td>'+(l.tipo==='produto'?'Peça/produto':'Serviço')+'</td><td class="n">'+esc(num(l.qtd))+'</td><td class="n">'+money(l.preco)+'</td><td class="n">'+money(num(l.qtd)*num(l.preco))+'</td></tr>').join('')+
   (num(o.desconto)?'<tr><td colspan="4" class="n">Desconto</td><td class="n">− '+money(o.desconto)+'</td></tr>':'')+'<tr><td colspan="4" class="n"><b>TOTAL</b></td><td class="n"><b>'+money(total(o))+'</b></td></tr></table>':'')+
@@ -989,7 +1005,7 @@ V.empresa={page(){const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'
   fld('razao','Razão social','full')+fld('fantasia','Nome fantasia')+fld('cnpj','CNPJ')+fld('ie','Inscrição estadual')+fld('im','Inscrição municipal')+
   '<label>Regime tributário<select name="regime">'+['Simples Nacional','MEI','Lucro Presumido','Lucro Real'].map(x=>opt(x,x,e.regime||'Simples Nacional')).join('')+'</select></label>'+
   fld('endereco','Endereço','full')+fld('cidade','Cidade / UF')+fld('telefone','Telefone / WhatsApp')+fld('email','E-mail')+'</div>'+
-  '<h4>Ordens de serviço</h4><div class="grid">'+fld('osInicial','Próximo nº de O.S. (para continuar a numeração do sistema antigo)','','ex.: 105225')+fld('prazoDias','Prazo padrão de entrega (dias)','','7')+fld('garantiaDias','Garantia padrão (dias)','','90')+fld('descVista','Desconto no dinheiro e PIX (%)','','5')+
+  '<h4>Ordens de serviço</h4><div class="grid">'+fld('osInicial','Próximo nº de O.S. (para continuar a numeração do sistema antigo)','','ex.: 105225')+fld('prazoDias','Prazo padrão de entrega (dias)','','7')+fld('garantiaDias','Garantia padrão (dias)','','90')+fld('descVista','Desconto no dinheiro e PIX (%)','','5')+'<label class="full">Texto do pré-orçamento (sai no comprovante da O.S.)<textarea name="preTexto" style="min-height:60px" placeholder="'+esc(PRE_TXT)+'">'+esc(e.preTexto||'')+'</textarea></label>'+
   '<label>Ao salvar uma O.S. nova<select name="osAutoPrint">'+[['perguntar','Perguntar se quer imprimir'],['cupom','Imprimir direto em 80 mm'],['a4','Imprimir direto em A4'],['nao','Não imprimir']].map(([v,t])=>opt(v,t,e.osAutoPrint||'perguntar')).join('')+'</select></label><label>Vias do comprovante 80 mm<select name="osVias">'+opt('2','2 vias (cliente + loja)',e.osVias||'2')+opt('1','1 via (cliente)',e.osVias||'2')+'</select></label>'+
   '<label>Técnicos (um por linha)<textarea name="tecnicos" placeholder="Nome do técnico">'+esc(e.tecnicos)+'</textarea></label>'+
   '<label>Itens do checklist de entrada (um por linha)<textarea name="checklist" placeholder="'+esc(DEF_CK.join('\n'))+'">'+esc(e.checklist)+'</textarea></label>'+
@@ -1085,6 +1101,10 @@ document.addEventListener('click',async ev=>{
   case 'rmline':{b.closest('tr').remove();recalc();break}
   case 'cpPick':cpSet(b.dataset.cp,id);break;case 'cpNew':cpNew(b.dataset.cp);break;
   case 'dupUse':dupUse(id);break;case 'dupEdit':dupEdit(id);break;case 'dupOpen':cliForm(byId('clientes',id));break;
+  case 'preOk':{const d=fd($('#f')),v=num(d.preValor),ds=(d.preDesc||'').trim();if(!ds&&!v){toast('Preencha o pré-orçamento.');break}
+    $('#f').elements.preSit.value='confirmado';$('#lines').insertAdjacentHTML('beforeend',lineRow({tipo:'servico',desc:ds.split('\n')[0].slice(0,120)||'Serviço do pré-orçamento',qtd:1,preco:v}));recalc();
+    const c=$('#preChip');if(c){c.textContent=preSitTxt.confirmado;c.className='chip ok'}const st=$('#f').elements.status;if(st&&['Aberto','Orçamento','Laudo Técnico'].includes(st.value))st.value='Aprovado';toast('Lançado como serviço. Ajuste peças/valor se precisar e salve.');break}
+  case 'preNo':{$('#f').elements.preSit.value='desconsiderado';const c=$('#preChip');if(c){c.textContent=preSitTxt.desconsiderado;c.className='chip neu'}const st=$('#f').elements.status;if(st&&['Aberto','Aprovado'].includes(st.value))st.value='Orçamento';toast('Pré-orçamento desconsiderado. Lance o novo orçamento e salve.');break}
   case 'lnFind':lnFind(b.dataset.k);break;case 'lnAvulso':lnAvulso(b.dataset.k);break;case 'lnPick':lnPick(id);break;case 'lnClose':{const x=$('#lnS');if(x)x.style.display='none';break}
   case 'addparc':$('#parcs').insertAdjacentHTML('beforeend',parcRow({valor:Math.max(0,num($('#tTot').textContent.replace(/[^\d,]/g,''))-readParc().reduce((s,p)=>s+p.valor,0)),venc:today(),forma:'PIX'}));recalc();break;
   case 'rmparc':b.closest('tr').remove();recalc();break;

@@ -1,13 +1,13 @@
 {
- "versao": "1.7.7",
+ "versao": "1.8.0",
  "data": "2026-11-28",
  "novidades": [
+  "Pré-orçamento na abertura da O.S.: possível solução, valor e pré-aprovação do cliente (sai no comprovante)",
+  "Técnico confirma (lança na O.S.) ou desconsidera e faz novo orçamento",
   "Proteção: se uma atualização falhar, aparece um botão para voltar à versão anterior",
   "Impressão na térmica 80 mm: abre em nova aba (como o Sinfone), sem margens e com letra mais forte",
   "Cliente na O.S., venda e PDV: busca enquanto digita (nome, telefone ou CPF)",
-  "Aviso de cliente já cadastrado (telefone ou CPF/CNPJ), com opção de usar ou editar o cadastro",
-  "Menu lateral chega até o último item",
-  "A busca de itens fecha ao escolher a peça ou serviço"
+  "Aviso de cliente já cadastrado (telefone ou CPF/CNPJ), com opção de usar ou editar o cadastro"
  ],
  "arquivos": [
   "index.html",
