@@ -344,6 +344,32 @@ function recalc(){if(!$('#lines'))return;const l=readLines(),s=sub(l),h=$('#moda
   document.querySelectorAll('#lines tr').forEach(tr=>{const id=tr.querySelector('[data-li=item]').value,it=id&&byId('itens',id),e=tr.querySelector('[data-stk]');if(!e)return;
     if(!it||it.tipo!=='produto'){e.textContent='';return}const av=lnAvail(id),over=qt[id]>av+0.0001;e.textContent=over?'só tem '+dec(av):'estoque '+dec(av);e.style.color=over?'var(--warn)':'var(--muted)'});
   if($('#pSum')){const ps=readParc().reduce((a,p)=>a+p.valor,0)+num(($('#cxPaid')||{dataset:{}}).dataset.v),t=Math.max(0,s-d);$('#pSum').textContent='Soma das parcelas: '+money(ps)+' de '+money(t)+(Math.abs(ps-t)>0.004&&ps>0?' — não confere com o total':'');$('#pSum').style.color=Math.abs(ps-t)>0.004&&ps>0?'var(--warn)':''}}
+/* cliente repetido: avisa quando o telefone ou o CPF/CNPJ já tem cadastro */
+const dg=v=>String(v||'').replace(/\D/g,'');
+const telKey=v=>{let d=dg(v);if(d.length>=12&&d.startsWith('55'))d=d.slice(2);return d};
+const telEq=(a,b)=>{a=telKey(a);b=telKey(b);if(a.length<8||b.length<8)return false;const n=a.length>=10&&b.length>=10?10:8;return a.slice(-n)===b.slice(-n)};
+function cliDup(kind,v,excl){if(kind==='doc'){const d=dg(v);if(d.length<11)return [];return S.clientes.filter(c=>c.id!==excl&&dg(c.doc)===d)}
+  return S.clientes.filter(c=>c.id!==excl&&(telEq(c.telefone,v)||telEq(c.telefone2,v)))}
+function dupCtx(){return $('#modal select[name=clienteId]')?'os':$('#modal select[name=cli]')?'pdv':$('#modal [name=telefone2]')?'cli':''}
+function dupShow(inp){const kind=inp.dataset.dup,ex=$('#modal [name=__cid]'),excl=ex?ex.value:'',L=cliDup(kind,inp.value,excl);
+  let box=inp.parentNode.querySelector('.dupw');if(!L.length){if(box)box.remove();return}
+  if(!box){box=document.createElement('div');box.className='dupw';box.style.cssText='margin-top:6px;padding:8px 10px;border:1px solid var(--warn);border-radius:10px;font-size:13px;line-height:1.35';inp.parentNode.appendChild(box)}
+  const ctx=dupCtx();
+  box.innerHTML='<b style="color:var(--warn)">'+(kind==='doc'?'Este CPF/CNPJ já tem cadastro':'Este telefone já está em outro cadastro')+'</b>'+L.slice(0,3).map(c=>'<div style="margin-top:6px"><b>'+esc(c.nome)+'</b> <span class="muted">'+esc([c.telefone,c.doc].filter(Boolean).join(' · '))+'</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+
+    (ctx==='cli'?'<button type="button" class="ghost" data-act="dupOpen" data-id="'+esc(c.id)+'">Abrir este cadastro</button>':'<button type="button" class="pri" data-act="dupUse" data-id="'+esc(c.id)+'" style="min-height:34px">Usar este cliente</button><button type="button" class="ghost" data-act="dupEdit" data-id="'+esc(c.id)+'" style="min-height:34px">Editar cadastro</button>')+'</div></div>').join('')+
+    (kind==='doc'?'':'<div class="small muted" style="margin-top:4px">Se for outra pessoa com o mesmo telefone (ex.: da mesma família), pode continuar o cadastro.</div>')}
+function dupUse(id){const c=byId('clientes',id);if(!c)return;const ctx=dupCtx(),sel=$(ctx==='os'?'#modal select[name=clienteId]':'#modal select[name=cli]');if(!sel)return;
+  sel.innerHTML=cliOpts(id);sel.value=id;['novoNome','novoTel','novoTel2','novoDoc','novoAut','nome','tel','doc'].forEach(n=>{const i=$('#modal [name='+n+']');if(i&&i!==sel)i.value=''});
+  document.querySelectorAll('#modal .dupw').forEach(b=>b.remove());sel.dispatchEvent(new Event('change',{bubbles:true}));toast('Cliente selecionado: '+c.nome)}
+function dupEdit(id){const c=byId('clientes',id);if(!c)return;let o=$('#ov2');if(!o){o=document.createElement('div');o.id='ov2';o.className='ov';o.style.zIndex='40';o.innerHTML='<div class="modal" role="dialog" aria-modal="true" style="max-width:720px"></div>';document.body.appendChild(o)}
+  const F=(n,l,cls,t)=>'<label'+(cls?' class="'+cls+'"':'')+'>'+l+'<input name="'+n+'"'+(t?' type="'+t+'"':'')+' value="'+esc(c[n])+'"></label>';
+  o.firstChild.innerHTML='<form id="f2"><h3>Editar cadastro de '+esc(c.nome)+'</h3><div class="grid">'+F('nome','Nome / razão social','full')+F('doc','CPF ou CNPJ')+F('telefone','Telefone / WhatsApp','','tel')+F('telefone2','Telefone de contato (recado)','','tel')+F('email','E-mail','','email')+F('endereco','Endereço','full')+F('cidade','Cidade / UF')+F('autorizado','Pessoa autorizada a retirar')+F('autorizadoDoc','Documento da pessoa autorizada')+'</div><div class="foot"><button type="button" data-x="1">Cancelar</button><button class="pri">Salvar e usar este cliente</button></div></form>';
+  o.classList.add('on');const f=o.querySelector('#f2');f.elements.nome.focus();
+  o.onclick=e=>{if(e.target===o||e.target.dataset.x)o.classList.remove('on')};
+  f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();const d=Object.fromEntries(new FormData(f).entries());if(!d.nome.trim()){toast('Informe o nome.');return}
+    const dd=cliDup('doc',d.doc,id);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'.');return}
+    try{await save('clientes',{...c,...d,nome:d.nome.trim()});o.classList.remove('on');dupUse(id);toast('Cadastro atualizado')}catch(x){}}}
+document.addEventListener('input',ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.dup)dupShow(t)});
 /* parcelas */
 function parcRow(p){p=p||{venc:today(),forma:'PIX'};return '<tr><td style="width:130px"><input data-pa="valor" inputmode="decimal" value="'+esc(dec(p.valor))+'" aria-label="Valor"></td><td style="width:160px"><input type="date" data-pa="venc" value="'+esc(p.venc)+'" aria-label="Vencimento"></td><td><select data-pa="forma" aria-label="Forma">'+FORMAS.map(f=>opt(f,f,p.forma)).join('')+'</select></td><td style="width:110px"><label class="chk" style="min-height:40px"><input type="checkbox" data-pa="pago"'+(p.pago?' checked':'')+'> Pago</label><input type="hidden" data-pa="dataPag" value="'+esc(p.dataPag||'')+'"></td><td style="width:40px"><button type="button" class="ghost del" data-act="rmparc" aria-label="Remover parcela">✕</button></td></tr>'}
 function readParc(){return [...document.querySelectorAll('#parcs tr')].map(tr=>{const g=k=>tr.querySelector('[data-pa='+k+']');const pago=g('pago').checked;
@@ -563,7 +589,7 @@ function osForm(o,orc){const isNew=!o;const t=today();
   openModal('<form id="f"><div class="bar" style="margin-bottom:6px"><div><h3 style="margin:0">'+(isNew?(orc?'Orçamento rápido':'Nova ordem de serviço'):'O.S. #'+esc(o.num))+'</h3>'+(isNew?'<p class="sub">Nº '+nextOS()+' será gerado ao salvar.</p>':'<p class="sub">'+esc(cliNome(o.clienteId))+' · '+esc(equip(o))+'</p>')+'</div></div>'+
   '<h4 style="border:0;padding:0;margin-top:6px">Cliente e equipamento</h4><div class="grid">'+
   '<label class="full">Cliente<select name="clienteId">'+cliOpts(o.clienteId)+'</select></label>'+
-  (isNew?'<label>Ou cadastrar cliente novo — nome<input name="novoNome" placeholder="Nome completo"></label><label>Telefone / WhatsApp<input name="novoTel" type="tel"></label><label>CPF/CNPJ<input name="novoDoc"></label><label>Telefone de contato (recado)<input name="novoTel2" type="tel"></label><label>Pessoa autorizada a retirar<input name="novoAut"></label>':'')+
+  (isNew?'<label>Ou cadastrar cliente novo — nome<input name="novoNome" placeholder="Nome completo"></label><label>Telefone / WhatsApp<input name="novoTel" type="tel" data-dup="tel"></label><label>CPF/CNPJ<input name="novoDoc" data-dup="doc"></label><label>Telefone de contato (recado)<input name="novoTel2" type="tel" data-dup="tel"></label><label>Pessoa autorizada a retirar<input name="novoAut"></label>':'')+
   '<label>Marca<input name="marca" value="'+esc(o.marca)+'" placeholder="Ex.: Samsung"></label><label>Modelo<input name="modelo" required value="'+esc(o.modelo||o.equipamento)+'" placeholder="Ex.: Galaxy A32"></label><label>Cor<input name="cor" value="'+esc(o.cor)+'"></label>'+
   '<label>IMEI / nº de série<input name="imei" value="'+esc(o.imei)+'"></label><label>Senha / PIN (texto)<input name="senha" value="'+esc(o.senha)+'" autocomplete="off" placeholder="Se for padrão, desenhe abaixo"></label><label>Acessórios deixados<input name="acessorios" value="'+esc(o.acessorios)+'" placeholder="Capinha, chip, carregador…"></label></div>'+
   '<div class="pad"><svg id="padSvg" viewBox="0 0 300 300" role="img" aria-label="Desenhe o padrão de desbloqueio"></svg><div><b>Padrão de desbloqueio</b><p class="small muted" style="margin:4px 0 8px;max-width:300px">Se o aparelho usa desenho, arraste o mouse (ou o dedo) ligando as bolinhas na ordem que o cliente informar. A primeira bolinha fica marcada.</p><p class="small" id="padTxt"></p><button type="button" data-act="padClear">Limpar desenho</button></div></div>'+
@@ -582,6 +608,7 @@ function osForm(o,orc){const isNew=!o;const t=today();
   async f=>{const d=fd(f),linhas=readLines();const tecnicos=[...f.querySelectorAll('[name=tec]:checked')].map(x=>x.value);
     const check={};f.querySelectorAll('[data-ck]').forEach(s=>{if(s.value)check[s.dataset.ck]=s.value});
     let clienteId=d.clienteId;
+    if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim()){const dd=cliDup('doc',d.novoDoc);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'. Use “Usar este cliente”.');return}}
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim())clienteId=await save('clientes',{nome:d.novoNome.trim(),telefone:(d.novoTel||'').trim(),doc:(d.novoDoc||'').trim(),telefone2:(d.novoTel2||'').trim(),autorizado:(d.novoAut||'').trim()});
     const n={...o,padrao:padSeq.slice(),clienteId,marca:d.marca.trim(),modelo:d.modelo.trim(),cor:d.cor.trim(),imei:d.imei.trim(),senha:d.senha,acessorios:d.acessorios,status:d.status,abertura:d.abertura,previsao:d.previsao,conclusao:d.conclusao,
       tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,check,linhas,desconto:num(d.desconto),descTipo:d.descTipo||'R$',descPct:d.descTipo==='%'?num(d.descVal):'',garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:[...PC.map(p=>({...p})),...readParc()]};
@@ -783,8 +810,8 @@ function pdvPay(){if(!P.cart.length){toast('Adicione itens à venda.');return}{c
     const id=await save('vendas',v);await adjustStock([],v.linhas);
     P.cart=[];P.desconto=0;P.clienteId='';pdvUpdate();toast('Venda nº '+v.num+' finalizada'+(r.troco?' — troco '+money(r.troco):''));
     if(r.cupom)await printDoc('cupom-'+v.num+'.html',cupomHTML({...v,id}));const q=$('#pdvQ');if(q)q.focus()}})}
-function pdvCli(){openModal('<form id="f"><h3>Cliente da venda</h3><div class="grid"><label class="full">Cliente cadastrado<select name="cli">'+cliOpts(P.clienteId)+'</select></label><label>Ou cadastrar novo — nome<input name="nome"></label><label>Telefone<input name="tel" type="tel"></label><label>CPF/CNPJ<input name="doc"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Usar este cliente</button></div></form>',
-  async f=>{const d=fd(f);if(d.nome&&d.nome.trim())P.clienteId=await save('clientes',{nome:d.nome.trim(),telefone:(d.tel||'').trim(),doc:(d.doc||'').trim()});else P.clienteId=d.cli;closeModal();pdvUpdate()})}
+function pdvCli(){openModal('<form id="f"><h3>Cliente da venda</h3><div class="grid"><label class="full">Cliente cadastrado<select name="cli">'+cliOpts(P.clienteId)+'</select></label><label>Ou cadastrar novo — nome<input name="nome"></label><label>Telefone<input name="tel" type="tel" data-dup="tel"></label><label>CPF/CNPJ<input name="doc" data-dup="doc"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Usar este cliente</button></div></form>',
+  async f=>{const d=fd(f);if(d.nome&&d.nome.trim()){const dd=cliDup('doc',d.doc);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'.');return}}if(d.nome&&d.nome.trim())P.clienteId=await save('clientes',{nome:d.nome.trim(),telefone:(d.tel||'').trim(),doc:(d.doc||'').trim()});else P.clienteId=d.cli;closeModal();pdvUpdate()})}
 function pdvDesc(){openModal('<form id="f"><h3>Desconto</h3><p class="small muted">Subtotal: '+money(pdvSub())+'</p><div class="grid"><label>Desconto em R$<input name="rs" inputmode="decimal" value="'+esc(dec(P.desconto)||'')+'"></label><label>ou em %<input name="pc" inputmode="decimal"></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Aplicar</button></div></form>',
   async f=>{const d=fd(f),s=pdvSub();let v=d.pc?s*num(d.pc)/100:num(d.rs);P.desconto=Math.min(s,Math.max(0,+v.toFixed(2)));closeModal();pdvUpdate()})}
 function pdvHist(){const hj=VS().filter(v=>v.data===today()).sort((a,b)=>(b.num||0)-(a.num||0));
@@ -891,7 +918,8 @@ const fldOf=(o,n,l,cls,t,req)=>'<label'+(cls?' class="'+cls+'"':'')+'>'+l+'<inpu
 function cliForm(c){const isNew=!c;c=c||{};
   openModal('<form id="f"><h3>'+(isNew?'Novo cliente':'Editar cliente')+'</h3><div class="grid">'+fldOf(c,'nome','Nome / razão social','full','',1)+fldOf(c,'doc','CPF ou CNPJ')+fldOf(c,'telefone','Telefone / WhatsApp','','tel')+fldOf(c,'telefone2','Telefone de contato (recado)','','tel')+fldOf(c,'email','E-mail','','email')+fldOf(c,'nasc','Data de nascimento','','date')+fldOf(c,'endereco','Endereço (rua, nº, bairro, CEP)','full')+fldOf(c,'cidade','Cidade / UF')+fldOf(c,'autorizado','Pessoa autorizada a retirar o aparelho')+fldOf(c,'autorizadoDoc','Documento da pessoa autorizada (RG/CPF)')+
   '<label class="full">Observações<textarea name="obs">'+esc(c.obs)+'</textarea></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar cliente</button></div></form>',
-  async f=>{await save('clientes',{...c,...fd(f)});closeModal();toast('Cliente salvo')})}
+  async f=>{const d=fd(f);delete d.__cid;const dd=cliDup('doc',d.doc,c.id);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'.');return}await save('clientes',{...c,...d});closeModal();toast('Cliente salvo')});
+  const f=$('#f');f.insertAdjacentHTML('afterbegin','<input type="hidden" name="__cid" value="'+esc(c.id||'')+'">');['telefone','telefone2'].forEach(n=>f.elements[n].dataset.dup='tel');f.elements.doc.dataset.dup='doc'}
 V.fornecedores={page(){return '<div class="bar"><h2>Fornecedores</h2><div class="tools">'+searchBox('fornecedores')+'<button class="pri" data-act="newForn">Novo fornecedor</button></div></div><div class="card" id="list">'+this.list()+'</div>'},
 list(){const r=S.fornecedores.filter(c=>match(Q.fornecedores,c.nome,c.doc,c.telefone,c.contato)).sort((a,b)=>String(a.nome).localeCompare(b.nome));
   if(!r.length)return empty(S.fornecedores.length?'Nada encontrado.':'Cadastre os fornecedores de peças e serviços para ligar às despesas.');
@@ -1023,6 +1051,7 @@ document.addEventListener('click',async ev=>{
   case 'finS':Q.finS=b.dataset.v;$('#list').innerHTML=V.financeiro.list();break;
   case 'confToday':Q.confD=today();$('#list').innerHTML=V.financeiro.list();break;
   case 'rmline':{b.closest('tr').remove();recalc();break}
+  case 'dupUse':dupUse(id);break;case 'dupEdit':dupEdit(id);break;case 'dupOpen':cliForm(byId('clientes',id));break;
   case 'lnFind':lnFind(b.dataset.k);break;case 'lnAvulso':lnAvulso(b.dataset.k);break;case 'lnPick':lnPick(id);break;case 'lnClose':{const x=$('#lnS');if(x)x.style.display='none';break}
   case 'addparc':$('#parcs').insertAdjacentHTML('beforeend',parcRow({valor:Math.max(0,num($('#tTot').textContent.replace(/[^\d,]/g,''))-readParc().reduce((s,p)=>s+p.valor,0)),venc:today(),forma:'PIX'}));recalc();break;
   case 'rmparc':b.closest('tr').remove();recalc();break;
@@ -1069,6 +1098,7 @@ function navFit(){const n=$('#nav');if(!n)return;if(innerWidth<=860){n.style.max
 addEventListener('scroll',navFit,{passive:true});addEventListener('resize',navFit);setTimeout(navFit,0);
 document.addEventListener('keydown',ev=>{const mo=$('#ov').classList.contains('on');
   if(ev.target&&ev.target.id==='lnQ'){if(ev.key==='Enter'){ev.preventDefault();if(LN.res[0])lnPick(LN.res[0].id);return}if(ev.key==='Escape'){$('#lnS').style.display='none';return}}
+  if(ev.key==='Escape'&&$('#ov2')&&$('#ov2').classList.contains('on')){$('#ov2').classList.remove('on');return}
   if(ev.key==='Escape'&&mo){closeModal();return}
   if(view!=='pdv'||$('#login').classList.contains('on'))return;
   if(ev.key==='Enter'&&ev.target.id==='pdvQ'){ev.preventDefault();pdvEnter(ev.target.value);return}
