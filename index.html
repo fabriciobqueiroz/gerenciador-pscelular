@@ -293,7 +293,11 @@ async function fillNames(){if(api){document.querySelectorAll('[data-uid]').forEa
 
 /* modal */
 let onSubmit=null;
-function openModal(html,submit){$('#modal').innerHTML=html;onSubmit=submit;$('#ov').classList.add('on');$('#ov').scrollTop=0;const f=$('#modal input:not([type=checkbox]),#modal select,#modal textarea');if(f)f.focus({preventScroll:true});fillNames()}
+let mDirty=false,downOv=false;
+function tryClose(){if(mDirty&&$('#modal form')&&!confirm('Fechar sem salvar? O que você preencheu nesta tela será perdido.'))return;closeModal()}
+document.addEventListener('mousedown',e=>{downOv=e.target===$('#ov')},true);
+document.addEventListener('input',e=>{if(e.target&&e.target.closest&&e.target.closest('#modal'))mDirty=true},true);
+function openModal(html,submit){mDirty=false;$('#modal').innerHTML=html;onSubmit=submit;$('#ov').classList.add('on');$('#ov').scrollTop=0;const f=$('#modal input:not([type=checkbox]),#modal select,#modal textarea');if(f)f.focus({preventScroll:true});fillNames()}
 function closeModal(){$('#ov').classList.remove('on');$('#modal').innerHTML='';onSubmit=null}
 function confirmBox(msg,fn,lbl){openModal('<h3>Confirmar</h3><p>'+esc(msg)+'</p><div class="foot"><button type="button" data-act="close">Cancelar</button><button type="button" class="pri" id="okc">'+esc(lbl||'Excluir')+'</button></div>');
   $('#okc').onclick=async()=>{closeModal();try{await fn()}catch(e){}}}
@@ -719,7 +723,7 @@ function osForm(o,orc){const isNew=!o;const t=today();
     const n={...o,padrao:padSeq.slice(),clienteId,marca:d.marca.trim(),modelo:d.modelo.trim(),cor:d.cor.trim(),imei:d.imei.trim(),senha:d.senha,acessorios:d.acessorios,status:d.status,abertura:d.abertura,previsao:d.previsao,conclusao:d.conclusao,
       tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,pre:preFromForm(d,o.pre),check,linhas,desconto:num(d.desconto),descTipo:d.descTipo||'R$',descPct:d.descTipo==='%'?num(d.descVal):'',garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:parc(o).map(p=>({...p}))};
     delete n.equipamento;delete n.pago;delete n.dataPag;delete n.venc;
-    if(consumes(n)){const se=stockErr(linhas,consumes(o)&&!isNew?o.linhas:[]);if(se){toast(se);return}}
+    if(consumes(n)){const se=stockErr(linhas,consumes(o)&&!isNew?o.linhas:[]);if(se&&!confirm(se.replace(/ Corrija.*$/,'')+'\n\nLançar mesmo assim? O estoque deste produto ficará negativo.'))return}
     if(OS_ENTREGUE.includes(n.status)&&!n.conclusao)n.conclusao=today();
     const waPrev=isNew?null:o;if(isNew){n.num=nextOS();n.criadoEm=nowISO();n.criadoPor=myId||'';hist(n,'O.S. criada como '+n.status)}
     else if(o.status!==n.status)hist(n,'Status: '+o.status+' → '+n.status);
@@ -837,7 +841,7 @@ function vendaForm(v,orc,fromOrc){const isNew=!v||!v.id;const vend=pessoas();
   async f=>{const d=fd(f),linhas=readLines();if(cpPending()){toast('Escolha o cliente na lista (ou apague o texto para Consumidor final).');return}if(!linhas.length){toast('Adicione pelo menos um item.');return}
     const o={...v,data:d.data,clienteId:d.clienteId,vendedor:d.vendedor,forma:d.forma,desconto:num(d.desconto),descTipo:d.descTipo||'R$',descPct:d.descTipo==='%'?num(d.descVal):'',garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),obs:d.obs,linhas};
     if(orc){o.tipo='orcamento';o.validade=d.validade;o.status=v.status||'Aberto';delete o.pago;if(isNew){o.num=nextOrc();o.criadoEm=nowISO()}const oid=await save('vendas',o);closeModal();toast('Orçamento salvo');if(isNew&&waEvOn('orcvenda'))waSend('orcvenda',{...o,id:oid},false);return}
-    {const se=stockErr(linhas,isNew?[]:v.linhas);if(se){toast(se);return}}
+    {const se=stockErr(linhas,isNew?[]:v.linhas);if(se&&!confirm(se.replace(/ Corrija.*$/,'')+'\n\nLançar mesmo assim? O estoque deste produto ficará negativo.'))return}
     o.tipo='venda';o.venc=d.venc||d.data;const recAgora=isNew&&!!d.pago;
     if(isNew){o.pago=false;o.dataPag=''}else if(!(v.pagamentos||[]).length){o.pago=!!d.pago;o.dataPag=o.pago?(v.pago&&v.dataPag?v.dataPag:today()):''}else{o.forma=v.forma}
     if(isNew){o.num=nextVenda();o.criadoEm=nowISO();delete o.id}
@@ -913,7 +917,7 @@ function pdvAdd(it){if(!it)return;const k=P.cart.findIndex(l=>l.itemId===it.id);
   if(it.tipo==='produto'&&num(it.estoque)<=0)toast('Atenção: '+it.nome+' está sem estoque no cadastro.');P.res=[];const q=$('#pdvQ');if(q){q.value='';q.focus()}pdvUpdate()}
 function pdvSearch(q){q=q.trim().toLowerCase();P.res=q?S.itens.filter(i=>String(i.codigo||'').toLowerCase()===q||String(i.nome||'').toLowerCase().includes(q)||String(i.codigo||'').toLowerCase().includes(q)).slice(0,8):[];pdvUpdate()}
 function pdvEnter(q){q=q.trim().toLowerCase();if(!q)return;const ex=S.itens.find(i=>String(i.codigo||'').toLowerCase()===q);if(ex)return pdvAdd(ex);if(P.res.length===1)return pdvAdd(P.res[0]);if(P.res.length)return pdvAdd(P.res[0]);toast('Produto não encontrado. Cadastre em Produtos e serviços.')}
-function pdvPay(){if(!P.cart.length){toast('Adicione itens à venda.');return}{const se=stockErr(P.cart,[]);if(se){toast(se);return}}const t=pdvTot();
+function pdvPay(){if(!P.cart.length){toast('Adicione itens à venda.');return}{const se=stockErr(P.cart,[]);if(se&&!confirm(se.replace(/ Corrija.*$/,'')+'\n\nVender mesmo assim? O estoque deste produto ficará negativo.'))return}const t=pdvTot();
   receber({titulo:'Venda no PDV',due:t,parcial:false,cupomOpt:true,onOk:async r=>{
     const n=new Date(),v={tipo:'venda',canal:'PDV',num:nextVenda(),data:today(),hora:n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),clienteId:P.clienteId,vendedor:myName(),forma:[...new Set(r.pags.map(p=>p.forma))].join(' + '),pagamentos:r.pags,descVista:r.desc,pago:true,dataPag:today(),venc:today(),desconto:r2(num(P.desconto)+r.desc),linhas:P.cart.map(l=>({...l})),garantiaDias:num(cfg('garantiaDias'))||'',criadoEm:nowISO()};
     if(r.entregue){v.recebido=r.entregue;v.troco=r.troco}
@@ -1119,7 +1123,7 @@ function userForm(u){const isNew=!u;u=u||{admin:0,ativo:1};
   async f=>{const d=fd(f);try{await apiCall('user_save',{id:u.id||0,nome:d.nome,usuario:d.usuario,senha:d.senha,admin:!!d.admin,ativo:isNew?true:!!d.ativo});await loadUsers();closeModal();render();toast('Usuário salvo')}catch(e){apiErr(e)}})}
 /* ---------- eventos ---------- */
 document.addEventListener('click',async ev=>{
-  if(ev.target===$('#ov')){closeModal();return}
+  if(ev.target===$('#ov')){if(downOv)tryClose();return}
   const b=ev.target.closest('[data-act]');if(!b||b.tagName==='SELECT')return;
   const a=b.dataset.act,id=b.dataset.id;
   try{switch(a){
@@ -1220,7 +1224,7 @@ document.addEventListener('keydown',ev=>{const mo=$('#ov').classList.contains('o
   if(ev.target&&ev.target.classList&&ev.target.classList.contains('cpQ')){const t=ev.target,box=t.parentNode.querySelector('.cpR');if(ev.key==='Enter'){ev.preventDefault();if(t.dataset.first)cpSet(t.dataset.cp,t.dataset.first);return}if(ev.key==='Escape'&&box.style.display!=='none'){box.style.display='none';return}}
   if(ev.target&&ev.target.id==='lnQ'){if(ev.key==='Enter'){ev.preventDefault();if(LN.res[0])lnPick(LN.res[0].id);return}if(ev.key==='Escape'){$('#lnS').style.display='none';return}}
   if(ev.key==='Escape'&&$('#ov2')&&$('#ov2').classList.contains('on')){$('#ov2').classList.remove('on');return}
-  if(ev.key==='Escape'&&mo){closeModal();return}
+  if(ev.key==='Escape'&&mo){tryClose();return}
   if(view!=='pdv'||$('#login').classList.contains('on'))return;
   if(ev.key==='Enter'&&ev.target.id==='pdvQ'){ev.preventDefault();pdvEnter(ev.target.value);return}
   if(mo)return;const k={F2:pdvPay,F3:()=>{const q=$('#pdvQ');if(q){q.focus();q.select()}},F4:()=>{if(P.cart.length){P.cart=[];P.desconto=0;P.clienteId='';pdvUpdate();toast('Venda cancelada')}},F6:pdvCli,F7:pdvDesc,F8:pdvHist}[ev.key];

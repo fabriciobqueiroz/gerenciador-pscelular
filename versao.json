@@ -1,13 +1,13 @@
 {
- "versao": "1.9.4",
+ "versao": "1.9.5",
  "data": "2026-11-28",
  "novidades": [
+  "Estoque insuficiente: pergunta se quer lançar mesmo assim",
+  "A tela da O.S. não fecha mais sozinha ao clicar fora ou arrastar o mouse; pergunta antes de descartar o que foi preenchido",
   "Lista de O.S. cabe na tela mesmo com letra maior: defeito junto do aparelho e Imprimir/WhatsApp/Excluir no botão ⋯",
   "O.S. aberta: só Adiantamento e Encerrar. “Receber saldo” aparece apenas em O.S. já encerrada com valor a prazo",
   "O.S.: saiu o lançamento manual de parcelas; recebimentos só pelo caixa (Receber, Adiantamento ou Encerrar)",
-  "Ajuste visual na tela de encerrar O.S. (opções de pagamento)",
-  "Encerrar O.S.: entregue reparado (com garantia até), devolvido sem reparo ou arquivo morto, desconto e pagamento do saldo (agora, a prazo ou parcelado)",
-  "Adiantamento na O.S., com recibo"
+  "Ajuste visual na tela de encerrar O.S. (opções de pagamento)"
  ],
  "arquivos": [
   "index.html",
