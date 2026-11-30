@@ -1,7 +1,9 @@
 {
- "versao": "1.5.2",
+ "versao": "1.5.3",
  "data": "2026-11-28",
  "novidades": [
+  "Clientes: telefone de contato (recado) e pessoa autorizada a retirar o aparelho",
+  "Esses dados saem na OS impressa (80 mm e A4) e entram na busca",
   "WhatsApp: modelo os_finalizada com prazo de garantia",
   "Nomes dos modelos iguais aos criados na Meta",
   "Mensagens automáticas do WhatsApp com os mesmos textos usados no Sinfone (orçamento, aprovado, pronto para retirada, finalizado)"
