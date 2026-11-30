@@ -1,12 +1,13 @@
 {
- "versao": "1.5.3",
+ "versao": "1.5.4",
  "data": "2026-11-28",
  "novidades": [
+  "Produtos: categoria, marca, CFOP, CSOSN e CEST no cadastro",
+  "Produtos importados do Sinfone (294 itens com estoque e dados fiscais)",
   "Clientes: telefone de contato (recado) e pessoa autorizada a retirar o aparelho",
   "Esses dados saem na OS impressa (80 mm e A4) e entram na busca",
   "WhatsApp: modelo os_finalizada com prazo de garantia",
-  "Nomes dos modelos iguais aos criados na Meta",
-  "Mensagens automáticas do WhatsApp com os mesmos textos usados no Sinfone (orçamento, aprovado, pronto para retirada, finalizado)"
+  "Nomes dos modelos iguais aos criados na Meta"
  ],
  "arquivos": [
   "index.html",

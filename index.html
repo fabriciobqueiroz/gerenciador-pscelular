@@ -716,22 +716,22 @@ function fornForm(c){const isNew=!c;c=c||{};
   '<label class="full">Observações<textarea name="obs">'+esc(c.obs)+'</textarea></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar fornecedor</button></div></form>',
   async f=>{await save('fornecedores',{...c,...fd(f)});closeModal();toast('Fornecedor salvo')})}
 V.itens={page(){return '<div class="bar"><h2>Produtos e serviços</h2><div class="tools">'+searchBox('itens')+'<button class="pri" data-act="newItem">Novo item</button></div></div><div class="card" id="list">'+this.list()+'</div>'},
-list(){const r=S.itens.filter(i=>match(Q.itens,i.nome,i.codigo,i.ncm)).sort((a,b)=>String(a.nome).localeCompare(b.nome));
+list(){const r=S.itens.filter(i=>match(Q.itens,i.nome,i.codigo,i.ncm,i.categoria,i.marca)).sort((a,b)=>String(a.nome).localeCompare(b.nome));
   if(!r.length)return empty(S.itens.length?'Nada encontrado.':'Cadastre peças, acessórios e serviços (ex.: “Troca de tela A32”) para lançar O.S. e vendas mais rápido.');
   return '<table class="stack"><thead><tr><th>Item</th><th>Tipo</th><th>Código</th><th class="n">Preço</th><th class="n">Custo</th><th class="n">Estoque</th><th></th></tr></thead><tbody>'+
   r.map(i=>{const lo=i.tipo==='produto'&&i.estMin!==''&&i.estMin!=null&&num(i.estoque)<=num(i.estMin);
-  return '<tr><td>'+esc(i.nome)+'</td><td><span class="chip '+(i.tipo==='servico'?'ok':'neu')+'">'+(i.tipo==='servico'?'Serviço':'Produto')+'</span></td><td class="small">'+esc(i.codigo)+(i.ncm?'<div class="muted">NCM '+esc(i.ncm)+'</div>':'')+'</td><td class="n">'+money(i.preco)+'</td><td class="n muted">'+(i.custo?money(i.custo):'—')+'</td><td class="n"'+(lo?' style="color:var(--warn);font-weight:600"':'')+'>'+(i.tipo==='produto'?esc(num(i.estoque))+' '+esc(i.unidade||'UN'):'—')+'</td><td class="act"><button class="ghost" data-act="editItem" data-id="'+esc(i.id)+'">Editar</button><button class="ghost del" data-act="del" data-c="itens" data-id="'+esc(i.id)+'">Excluir</button></td></tr>'}).join('')+'</tbody></table>'}};
+  return '<tr><td>'+esc(i.nome)+(i.categoria||i.marca?'<div class="small muted">'+esc([i.categoria,i.marca].filter(Boolean).join(' · '))+'</div>':'')+'</td><td><span class="chip '+(i.tipo==='servico'?'ok':'neu')+'">'+(i.tipo==='servico'?'Serviço':'Produto')+'</span></td><td class="small">'+esc(i.codigo)+(i.ncm?'<div class="muted">NCM '+esc(i.ncm)+'</div>':'')+'</td><td class="n">'+money(i.preco)+'</td><td class="n muted">'+(i.custo?money(i.custo):'—')+'</td><td class="n"'+(lo?' style="color:var(--warn);font-weight:600"':'')+'>'+(i.tipo==='produto'?esc(num(i.estoque))+' '+esc(i.unidade||'UN'):'—')+'</td><td class="act"><button class="ghost" data-act="editItem" data-id="'+esc(i.id)+'">Editar</button><button class="ghost del" data-act="del" data-c="itens" data-id="'+esc(i.id)+'">Excluir</button></td></tr>'}).join('')+'</tbody></table>'}};
 function itemForm(i){const isNew=!i;i=i||{tipo:'produto',unidade:'UN'};
   openModal('<form id="f"><h3>'+(isNew?'Novo item':'Editar item')+'</h3><div class="grid">'+
   '<label>Tipo<select name="tipo">'+opt('produto','Produto / peça',i.tipo)+opt('servico','Serviço',i.tipo)+'</select></label>'+
   '<label class="full">Nome<input name="nome" required value="'+esc(i.nome)+'"></label>'+
-  '<label>Código interno / código de barras<input name="codigo" value="'+esc(i.codigo)+'"></label>'+
+  '<label>Código interno / código de barras<input name="codigo" value="'+esc(i.codigo)+'"></label>'+'<label>Categoria<input name="categoria" list="catList" value="'+esc(i.categoria)+'"><datalist id="catList">'+[...new Set(S.itens.map(x=>x.categoria).filter(Boolean))].sort().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></label>'+'<label>Marca<input name="marca" value="'+esc(i.marca)+'"></label>'+
   '<label>Preço de venda (R$)<input name="preco" inputmode="decimal" value="'+esc(dec(i.preco))+'"></label>'+
   '<label>Custo (R$)<input name="custo" inputmode="decimal" value="'+esc(dec(i.custo))+'"></label>'+
   '<label>Unidade<input name="unidade" value="'+esc(i.unidade)+'"></label>'+
   '<label>Estoque atual<input name="estoque" inputmode="decimal" value="'+esc(dec(i.estoque))+'"></label>'+
   '<label>Estoque mínimo<input name="estMin" inputmode="decimal" value="'+esc(dec(i.estMin))+'"></label>'+
-  '<label>NCM (produtos)<input name="ncm" value="'+esc(i.ncm)+'"></label>'+
+  '<label>NCM (produtos)<input name="ncm" value="'+esc(i.ncm)+'"></label>'+'<label>CFOP (venda em SP)<input name="cfop" value="'+esc(i.cfop)+'" placeholder="5102"></label>'+'<label>CSOSN<input name="csosn" value="'+esc(i.csosn)+'" placeholder="102"></label>'+'<label>CEST (se houver)<input name="cest" value="'+esc(i.cest)+'"></label>'+
   '<label>Código do serviço (NFS-e)<input name="codServ" value="'+esc(i.codServ)+'"></label></div>'+
   '<div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar item</button></div></form>',
   async f=>{const d=fd(f);await save('itens',{...i,...d,preco:num(d.preco),custo:num(d.custo),estoque:num(d.estoque),estMin:d.estMin===''?'':num(d.estMin)});closeModal();toast('Item salvo')})}
