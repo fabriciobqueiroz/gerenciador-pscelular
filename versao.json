@@ -1,13 +1,13 @@
 {
- "versao": "1.9.1",
+ "versao": "1.9.2",
  "data": "2026-11-28",
  "novidades": [
+  "O.S.: saiu o lançamento manual de parcelas; recebimentos só pelo caixa (Receber, Adiantamento ou Encerrar)",
   "Ajuste visual na tela de encerrar O.S. (opções de pagamento)",
   "Encerrar O.S.: entregue reparado (com garantia até), devolvido sem reparo ou arquivo morto, desconto e pagamento do saldo (agora, a prazo ou parcelado)",
   "Adiantamento na O.S., com recibo",
   "Recibo de entrega e de adiantamento na térmica",
-  "Status novos: Reparado Entregue, Entregue sem Reparo, Sem Resultado, Arquivo Morto",
-  "Pré-orçamento na abertura da O.S.: possível solução, valor e pré-aprovação do cliente (sai no comprovante)"
+  "Status novos: Reparado Entregue, Entregue sem Reparo, Sem Resultado, Arquivo Morto"
  ],
  "arquivos": [
   "index.html",
