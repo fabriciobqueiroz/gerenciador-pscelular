@@ -1,13 +1,13 @@
 {
- "versao": "1.9.6",
+ "versao": "1.10.0",
  "data": "2026-11-28",
  "novidades": [
+  "Comprovante de venda novo: logo, dados completos da empresa e do cliente, itens com código, forma de pagamento e assinaturas",
+  "Logo da PS Celular nas O.S., recibos e documentos A4",
   "Desconto de dinheiro/PIX vem desmarcado; marque só se o cliente pedir",
   "Estoque insuficiente: pergunta se quer lançar mesmo assim",
   "A tela da O.S. não fecha mais sozinha ao clicar fora ou arrastar o mouse; pergunta antes de descartar o que foi preenchido",
-  "Lista de O.S. cabe na tela mesmo com letra maior: defeito junto do aparelho e Imprimir/WhatsApp/Excluir no botão ⋯",
-  "O.S. aberta: só Adiantamento e Encerrar. “Receber saldo” aparece apenas em O.S. já encerrada com valor a prazo",
-  "O.S.: saiu o lançamento manual de parcelas; recebimentos só pelo caixa (Receber, Adiantamento ou Encerrar)"
+  "Lista de O.S. cabe na tela mesmo com letra maior: defeito junto do aparelho e Imprimir/WhatsApp/Excluir no botão ⋯"
  ],
  "arquivos": [
   "index.html",
