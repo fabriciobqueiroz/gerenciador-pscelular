@@ -47,7 +47,7 @@ table{width:100%;border-collapse:collapse}
 th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-size:13px;color:var(--mute);font-weight:600}
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.act{white-space:nowrap;text-align:right}
+.act{text-align:right}.act button{margin:2px 0}#list{overflow-x:auto}
 .chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
 .ok{background:color-mix(in srgb,var(--teal) 15%,transparent);color:var(--teal)}
 .open{background:color-mix(in srgb,var(--brown) 15%,transparent);color:var(--brown)}
@@ -681,13 +681,13 @@ list(){const all=this.rows(),r=all.slice(0,Q.osLim),t=today();
   if(!all.length)return empty(S.os.length?'Nenhuma OS neste filtro.':'Nenhuma ordem de serviço ainda. Clique em “+ Nova O.S.”.');
   const tf=all.filter(osFat);
   return '<p class="small muted" style="margin:0 0 8px">'+all.length+' O.S. · Faturamento '+money(tf.reduce((a,o)=>a+total(o),0))+' · Pendente '+money(tf.reduce((a,o)=>a+osAberto(o),0))+'</p>'+
-  '<table class="stack"><thead><tr><th>Nº OS / status</th><th>Cliente</th><th>Equipamento</th><th>Defeito</th><th>Datas</th><th class="n">Total</th><th>Financeiro</th><th></th></tr></thead><tbody>'+
+  '<table class="stack"><thead><tr><th>Nº OS / status</th><th>Cliente</th><th>Equipamento / defeito</th><th>Datas</th><th class="n">Total</th><th>Financeiro</th><th></th></tr></thead><tbody>'+
   r.map(o=>{const pend=osAberto(o);const fin=!osFat(o)?'<span class="muted">—</span>':pend<0.005?'<span class="chip ok">Pago</span>':'<span class="chip '+(osPago(o)>0?'wait':'open')+'">Pendente</span><div class="small n" style="text-align:left">'+money(pend)+'</div>';
   return '<tr><td><div class="osn">OS '+esc(o.num)+'</div><select data-act="osStatus" data-id="'+esc(o.id)+'" aria-label="Status" style="min-height:34px;padding:2px 6px;font-size:14px;margin-top:2px;max-width:190px">'+stOpts(o.status).map(s=>opt(s,s,o.status)).join('')+'</select></td>'+
-  '<td>'+esc(cliNome(o.clienteId))+'</td><td>'+esc(o.modelo||o.equipamento)+'<div class="small muted">'+esc(o.marca)+'</div></td><td><div class="clip small" title="'+esc(o.defeito)+'">'+esc(o.defeito)+'</div></td>'+
+  '<td>'+esc(cliNome(o.clienteId))+'</td><td>'+esc(o.modelo||o.equipamento)+'<span class="small muted"> · '+esc(o.marca)+'</span>'+(o.defeito?'<div class="small muted" style="max-width:230px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden" title="'+esc(o.defeito)+'">'+esc(o.defeito)+'</div>':'')+'</td>'+
   '<td class="small" style="white-space:nowrap">'+fdate(o.abertura)+'<br><span style="color:'+(o.previsao&&o.previsao<t&&!OS_CLOSED.includes(o.status)?'var(--warn)':'var(--mute)')+'">Prev. '+fdate(o.previsao)+'</span>'+(o.conclusao?'<br><span style="color:var(--teal)">Concl. '+fdate(o.conclusao)+'</span>':'')+'</td>'+
   '<td class="n">'+money(total(o))+'</td><td>'+fin+'</td>'+
-  '<td class="act">'+(!OS_CLOSED.includes(o.status)?'<button class="ghost" data-act="encOS" data-id="'+esc(o.id)+'">Encerrar</button>':(osAberto(o)>0.004&&!OS_NOFAT.includes(o.status)?'<button class="ghost" data-act="recOS" data-id="'+esc(o.id)+'">Receber</button>':''))+'<button class="ghost" data-act="editOS" data-id="'+esc(o.id)+'">Editar</button><button class="ghost" data-act="printOS" data-id="'+esc(o.id)+'">Imprimir</button><button class="ghost" data-act="msgOS" data-id="'+esc(o.id)+'">WhatsApp</button><button class="ghost del" data-act="delOS" data-id="'+esc(o.id)+'">Excluir</button></td></tr>'}).join('')+'</tbody></table>'+
+  '<td class="act">'+(!OS_CLOSED.includes(o.status)?'<button class="ghost" data-act="encOS" data-id="'+esc(o.id)+'">Encerrar</button>':(osAberto(o)>0.004&&!OS_NOFAT.includes(o.status)?'<button class="ghost" data-act="recOS" data-id="'+esc(o.id)+'">Receber</button>':''))+'<button class="ghost" data-act="editOS" data-id="'+esc(o.id)+'">Editar</button><button class="ghost" data-act="osMais" data-id="'+esc(o.id)+'" title="Imprimir, WhatsApp, excluir" aria-label="Mais opções" style="font-weight:800;letter-spacing:1px">⋯</button></td></tr>'}).join('')+'</tbody></table>'+
   (all.length>r.length?'<div style="text-align:center;margin-top:12px"><button data-act="moreOS">Mostrar mais ('+(all.length-r.length)+' restantes)</button></div>':'')}};
 function osForm(o,orc){const isNew=!o;const t=today();
   o=o||{abertura:t,previsao:addDays(t,num(cfg('prazoDias'))||7),status:orc?'Orçamento':'Aberto',tecnicos:tecList().slice(0,1),linhas:[],parcelas:[],garantiaDias:num(cfg('garantiaDias'))||90,check:{}};
@@ -1151,6 +1151,10 @@ document.addEventListener('click',async ev=>{
   case 'newItem':itemForm(null,b.dataset.k);break;case 'editItem':itemForm(byId('itens',id));break;
   case 'newLanc':lancForm(null,b.dataset.t);break;case 'editLanc':lancForm(byId('lancs',id));break;
   case 'cxAbrir':cxAbrirModal();break;case 'cxMov':cxMovModal(b.dataset.t);break;case 'cxFechar':cxFecharModal();break;case 'cxPrint':{const c=byId('caixas',id);if(c)await printDoc('caixa-'+(c.data||'')+'.html',cxCupom(c));break}
+  case 'osMais':{const o=byId('os',id);if(!o)break;openModal('<h3>O.S. '+esc(o.num)+' · '+esc(cliNome(o.clienteId))+'</h3><p class="small muted">'+esc(equip(o))+' · '+esc(o.status)+'</p><div class="tools" style="flex-direction:column;align-items:stretch">'+
+    '<button class="pri" data-act="prtOS" data-f="80" data-id="'+esc(o.id)+'" style="justify-content:center;min-height:50px">🧾 Imprimir na térmica 80 mm</button><button data-act="prtOS" data-f="a4" data-id="'+esc(o.id)+'" style="justify-content:center">Imprimir em A4</button>'+
+    (OS_CLOSED.includes(o.status)?'<button data-act="recPrint" data-k="entrega" data-id="'+esc(o.id)+'" style="justify-content:center">Recibo de entrega (80 mm)</button>':'')+
+    '<button data-act="msgOS" data-id="'+esc(o.id)+'" style="justify-content:center">Enviar por WhatsApp</button><button class="ghost del" data-act="delOS" data-id="'+esc(o.id)+'" style="justify-content:center">Excluir O.S.</button><button type="button" data-act="close" style="justify-content:center">Fechar</button></div>');RECP=null;break}
   case 'recOS':recOS(id);break;case 'encOS':encOS(id);break;case 'adiantOS':adiantOS(id);break;case 'recPrint':{const o=byId('os',id);closeModal();if(o)await printDoc('recibo-'+o.num+'.html',reciboOS(o,b.dataset.k,RECP));break}
   case 'encOSf':{const f=$('#f');if(f){osAfter=()=>encOS(id);f.requestSubmit()}break}case 'adiantOSf':{const f=$('#f');if(f){osAfter=()=>adiantOS(id);f.requestSubmit()}break}case 'recOSf':{const f=$('#f');if(f){osAfter=()=>recOS(id);f.requestSubmit()}break}
   case 'pay':await togglePay(b.dataset.c,id,b.dataset.pi===''?-1:b.dataset.pi);break;
