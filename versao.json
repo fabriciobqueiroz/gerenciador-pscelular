@@ -1,13 +1,14 @@
 {
- "versao": "1.8.0",
+ "versao": "1.9.0",
  "data": "2026-11-28",
  "novidades": [
+  "Encerrar O.S.: entregue reparado (com garantia até), devolvido sem reparo ou arquivo morto, desconto e pagamento do saldo (agora, a prazo ou parcelado)",
+  "Adiantamento na O.S., com recibo",
+  "Recibo de entrega e de adiantamento na térmica",
+  "Status novos: Reparado Entregue, Entregue sem Reparo, Sem Resultado, Arquivo Morto",
   "Pré-orçamento na abertura da O.S.: possível solução, valor e pré-aprovação do cliente (sai no comprovante)",
   "Técnico confirma (lança na O.S.) ou desconsidera e faz novo orçamento",
-  "Proteção: se uma atualização falhar, aparece um botão para voltar à versão anterior",
-  "Impressão na térmica 80 mm: abre em nova aba (como o Sinfone), sem margens e com letra mais forte",
-  "Cliente na O.S., venda e PDV: busca enquanto digita (nome, telefone ou CPF)",
-  "Aviso de cliente já cadastrado (telefone ou CPF/CNPJ), com opção de usar ou editar o cadastro"
+  "Proteção: se uma atualização falhar, aparece um botão para voltar à versão anterior"
  ],
  "arquivos": [
   "index.html",
