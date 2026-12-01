@@ -26,7 +26,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $a !== 'me') out(['erro' => 'Método inválido'], 405);
 
-const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas'];
+const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov'];
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
