@@ -1,13 +1,13 @@
 {
- "versao": "1.10.3",
+ "versao": "1.10.4",
  "data": "2026-11-28",
  "novidades": [
+  "Logo da PS Celular no topo do sistema, na tela de login e no ícone da aba",
   "iPad/tablet: listas em cartões, tudo aparece sem precisar rolar para o lado",
   "Recebimento: o desconto de dinheiro/PIX só aparece quando o vendedor marca a opção",
   "Imprimir venda: escolha entre comprovante na térmica 80 mm ou recibo A4",
   "Comprovante de venda novo: logo, dados completos da empresa e do cliente, itens com código, forma de pagamento e assinaturas",
-  "Logo da PS Celular nas O.S., recibos e documentos A4",
-  "Desconto de dinheiro/PIX vem desmarcado; marque só se o cliente pedir"
+  "Logo da PS Celular nas O.S., recibos e documentos A4"
  ],
  "arquivos": [
   "index.html",
