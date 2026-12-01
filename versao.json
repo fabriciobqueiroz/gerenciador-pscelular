@@ -1,11 +1,10 @@
 {
- "versao": "1.14.1",
+ "versao": "1.15.0",
  "data": "2026-12-01",
  "novidades": [
-  "Produtos: subcategoria, código do produto, cor, descrição detalhada e foto",
-  "Vários fornecedores por produto, preenchidos sozinhos nas entradas de estoque",
-  "PDV mostra a foto na busca e os mais vendidos",
-  "Consignados: entrada, vendas, devolução e acerto com o fornecedor (com comprovante e conta a pagar)"
+  "Conectar o WhatsApp da loja pelo QR code (Empresa → WhatsApp)",
+  "Copiar os modelos de mensagem para o número da loja",
+  "Busca de produto ignora espaços extras e maiúsculas"
  ],
  "arquivos": [
   "index.html",

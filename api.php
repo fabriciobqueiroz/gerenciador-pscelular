@@ -30,6 +30,33 @@ const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'con
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
+function kvGet(PDO $pdo, string $k): string {
+  try { $pdo->exec('CREATE TABLE IF NOT EXISTS gf_kv (k VARCHAR(64) PRIMARY KEY, v TEXT NOT NULL) DEFAULT CHARSET=utf8mb4'); $s = $pdo->prepare('SELECT v FROM gf_kv WHERE k = ?'); $s->execute([$k]); $v = $s->fetchColumn(); return $v === false ? '' : (string)$v; } catch (Throwable $e) { return ''; }
+}
+function kvSet(PDO $pdo, string $k, string $v): void {
+  $pdo->exec('CREATE TABLE IF NOT EXISTS gf_kv (k VARCHAR(64) PRIMARY KEY, v TEXT NOT NULL) DEFAULT CHARSET=utf8mb4');
+  if ($v === '') { $pdo->prepare('DELETE FROM gf_kv WHERE k = ?')->execute([$k]); return; }
+  $pdo->prepare('INSERT INTO gf_kv (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)')->execute([$k, $v]);
+}
+/* número da loja conectado pelo QR code tem prioridade sobre o config.php */
+function waCfg(PDO $pdo): array {
+  $t = kvGet($pdo, 'wa_token'); $p = kvGet($pdo, 'wa_phone_id');
+  if ($t !== '' && $p !== '') return ['token' => $t, 'phone' => $p, 'waba' => kvGet($pdo, 'wa_waba_id'), 'loja' => true];
+  return ['token' => defined('WA_TOKEN') ? (string)WA_TOKEN : '', 'phone' => defined('WA_PHONE_ID') ? (string)WA_PHONE_ID : '', 'waba' => defined('WA_WABA_ID') ? (string)WA_WABA_ID : '', 'loja' => false];
+}
+function graph(string $method, string $path, string $token, array $params = []): array {
+  $ver = defined('WA_API_VER') ? WA_API_VER : 'v25.0';
+  $url = (defined('WA_API_BASE') ? WA_API_BASE : 'https://graph.facebook.com') . '/' . $ver . '/' . ltrim($path, '/');
+  $c = curl_init();
+  $h = ['Content-Type: application/json']; if ($token !== '') $h[] = 'Authorization: Bearer ' . $token;
+  if ($method === 'GET') { if ($params) $url .= (strpos($url, '?') === false ? '?' : '&') . http_build_query($params); }
+  else { curl_setopt($c, CURLOPT_POST, true); curl_setopt($c, CURLOPT_POSTFIELDS, json_encode($params, JSON_UNESCAPED_UNICODE)); }
+  curl_setopt_array($c, [CURLOPT_URL => $url, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => $h]);
+  $res = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
+  $j = json_decode((string)$res, true); if (!is_array($j)) $j = [];
+  $j['_code'] = $code; return $j;
+}
+function gErr(array $j): string { return (string)($j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação com a Meta (' . ($j['_code'] ?? 0) . ')')); }
 function userRow(array $r): array { return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo']]; }
 
 /* ---------- sem login ---------- */
@@ -108,9 +135,13 @@ switch ($a) {
     out(['ok' => true, 'url' => 'fotos/' . $nome]);
   }
   case 'wa_status': {
-    $ok = defined('WA_TOKEN') && WA_TOKEN !== '' && defined('WA_PHONE_ID') && WA_PHONE_ID !== '';
-    $r = ['ok' => true, 'configured' => $ok, 'curl' => function_exists('curl_init')];
+    $wc = waCfg($pdo); $ok = $wc['token'] !== '' && $wc['phone'] !== '';
+    $r = ['ok' => true, 'configured' => $ok, 'curl' => function_exists('curl_init'), 'loja' => $wc['loja'], 'numero' => $wc['loja'] ? kvGet($pdo, 'wa_numero') : ''];
     if ($isAdmin) {
+      $r['appId'] = defined('WA_APP_ID') ? (string)WA_APP_ID : '1015900234252593';
+      $r['esConfig'] = kvGet($pdo, 'wa_es_config') ?: (defined('WA_ES_CONFIG') ? (string)WA_ES_CONFIG : '');
+      $r['secret'] = defined('WA_APP_SECRET') && WA_APP_SECRET !== '';
+      $r['lojaDesde'] = kvGet($pdo, 'wa_desde'); $r['lojaNome'] = kvGet($pdo, 'wa_nome'); $r['lojaWaba'] = kvGet($pdo, 'wa_waba_id');
       $r['webhook'] = 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/webhook.php';
       $r['verify'] = defined('WA_VERIFY_TOKEN') && WA_VERIFY_TOKEN !== '' ? (string)WA_VERIFY_TOKEN : substr(hash('sha256', DB_PASS . '|gf-webhook|' . DB_NAME), 0, 32);
       try { $r['recebidos'] = (int)$pdo->query("SELECT COUNT(*) FROM gf_wa_in")->fetchColumn(); } catch (Throwable $e) { $r['recebidos'] = 0; }
@@ -118,8 +149,57 @@ switch ($a) {
     out($r);
   }
 
+  case 'wa_es_config': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $v = preg_replace('/\D/', '', (string)($in['id'] ?? ''));
+    if ($v !== '' && (strlen($v) < 6 || strlen($v) > 25)) out(['erro' => 'ID da configuração inválido'], 400);
+    kvSet($pdo, 'wa_es_config', $v); out(['ok' => true]);
+  }
+  case 'wa_onboard': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!defined('WA_APP_SECRET') || WA_APP_SECRET === '') out(['erro' => 'Falta a Chave Secreta do app (WA_APP_SECRET) no config.php do servidor'], 400);
+    $code = (string)($in['code'] ?? ''); $waba = preg_replace('/\D/', '', (string)($in['waba_id'] ?? '')); $ph = preg_replace('/\D/', '', (string)($in['phone_number_id'] ?? ''));
+    if ($code === '' || strlen($code) > 2000 || $waba === '' || $ph === '') out(['erro' => 'Dados da conexão incompletos. Tente conectar de novo.'], 400);
+    $appId = defined('WA_APP_ID') ? (string)WA_APP_ID : '1015900234252593';
+    $tk = graph('GET', 'oauth/access_token', '', ['client_id' => $appId, 'client_secret' => WA_APP_SECRET, 'code' => $code]);
+    if (empty($tk['access_token'])) out(['erro' => 'A Meta não liberou o acesso: ' . gErr($tk)], 502);
+    $tok = (string)$tk['access_token'];
+    $sub = graph('POST', $waba . '/subscribed_apps', $tok, []);
+    if (empty($sub['success'])) out(['erro' => 'Não foi possível ligar os avisos do número: ' . gErr($sub)], 502);
+    $inf = graph('GET', $ph, $tok, ['fields' => 'display_phone_number,verified_name']);
+    kvSet($pdo, 'wa_token', $tok); kvSet($pdo, 'wa_phone_id', $ph); kvSet($pdo, 'wa_waba_id', $waba);
+    kvSet($pdo, 'wa_numero', (string)($inf['display_phone_number'] ?? '')); kvSet($pdo, 'wa_nome', (string)($inf['verified_name'] ?? '')); kvSet($pdo, 'wa_desde', date('c'));
+    $sync = graph('POST', $ph . '/smb_app_data', $tok, ['messaging_product' => 'whatsapp', 'sync_type' => 'smb_app_state_sync']);
+    out(['ok' => true, 'numero' => (string)($inf['display_phone_number'] ?? ''), 'nome' => (string)($inf['verified_name'] ?? ''), 'sync' => empty($sync['error'])]);
+  }
+  case 'wa_tpl_copy': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $tok = kvGet($pdo, 'wa_token'); $dest = kvGet($pdo, 'wa_waba_id');
+    if ($tok === '' || $dest === '') out(['erro' => 'Conecte primeiro o número da loja'], 400);
+    $src = defined('WA_WABA_ID') ? (string)WA_WABA_ID : '1181373064339392';
+    if (!defined('WA_TOKEN') || WA_TOKEN === '') out(['erro' => 'Sem acesso aos modelos antigos (WA_TOKEN)'], 400);
+    $L = graph('GET', $src . '/message_templates', (string)WA_TOKEN, ['fields' => 'name,language,category,components,status', 'limit' => 100]);
+    if (!isset($L['data'])) out(['erro' => 'Não foi possível ler os modelos antigos: ' . gErr($L)], 502);
+    $ja = graph('GET', $dest . '/message_templates', $tok, ['fields' => 'name,language', 'limit' => 200]);
+    $tem = []; foreach (($ja['data'] ?? []) as $t) $tem[$t['name'] . '|' . $t['language']] = 1;
+    $res = [];
+    foreach ($L['data'] as $t) {
+      if (($t['status'] ?? '') !== 'APPROVED' || ($t['name'] ?? '') === 'hello_world') continue;
+      if (isset($tem[$t['name'] . '|' . $t['language']])) { $res[] = ['nome' => $t['name'], 'ok' => true, 'msg' => 'já existe']; continue; }
+      $comp = array_map(function ($c) { unset($c['id']); return $c; }, $t['components'] ?? []);
+      $r = graph('POST', $dest . '/message_templates', $tok, ['name' => $t['name'], 'language' => $t['language'], 'category' => $t['category'], 'components' => $comp]);
+      $res[] = ['nome' => $t['name'], 'ok' => !empty($r['id']), 'msg' => !empty($r['id']) ? ($r['status'] ?? 'enviado') : gErr($r)];
+    }
+    out(['ok' => true, 'modelos' => $res]);
+  }
+  case 'wa_desconectar': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    foreach (['wa_token', 'wa_phone_id', 'wa_waba_id', 'wa_numero', 'wa_nome', 'wa_desde'] as $k) kvSet($pdo, $k, '');
+    out(['ok' => true]);
+  }
   case 'wa_send': {
-    if (!defined('WA_TOKEN') || WA_TOKEN === '' || !defined('WA_PHONE_ID') || WA_PHONE_ID === '') out(['erro' => 'WhatsApp não configurado no config.php'], 400);
+    $wc = waCfg($pdo);
+    if ($wc['token'] === '' || $wc['phone'] === '') out(['erro' => 'WhatsApp não configurado'], 400);
     $to = preg_replace('/\D/', '', (string)($in['to'] ?? ''));
     if (strlen($to) >= 10 && strlen($to) <= 11) $to = '55' . $to;
     $tpl = (string)($in['tpl'] ?? ''); $lang = (string)($in['lang'] ?? 'pt_BR');
@@ -133,9 +213,9 @@ switch ($a) {
       return ['type' => 'text', 'text' => $t === '' ? '-' : mb_substr($t, 0, 900)]; }, $params)]];
     $body = json_encode(['messaging_product' => 'whatsapp', 'to' => $to, 'type' => 'template', 'template' => $tp], JSON_UNESCAPED_UNICODE);
     $ver = defined('WA_API_VER') ? WA_API_VER : 'v25.0';
-    $c = curl_init((defined('WA_API_BASE') ? WA_API_BASE : 'https://graph.facebook.com') . '/' . $ver . '/' . rawurlencode((string)WA_PHONE_ID) . '/messages');
+    $c = curl_init((defined('WA_API_BASE') ? WA_API_BASE : 'https://graph.facebook.com') . '/' . $ver . '/' . rawurlencode($wc['phone']) . '/messages');
     curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25,
-      CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . WA_TOKEN, 'Content-Type: application/json']]);
+      CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $wc['token'], 'Content-Type: application/json']]);
     $res = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
     $j = json_decode((string)$res, true);
     $okSend = $code >= 200 && $code < 300 && !empty($j['messages'][0]['id']);
