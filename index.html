@@ -891,7 +891,7 @@ const WA_DEF={orcamento:'os_orcamento',aprovado:'os_aprovado',pronto:'os_pronto'
 const waTpl=k=>String(cfg('wa_tpl_'+k)||WA_DEF[k]).trim();
 const waEvOn=k=>cfg('wa_auto')==='1'&&cfg('wa_ev_'+k)!=='0';
 const waKeyFor=st=>st==='Orçamento'?'orcamento':st==='Aprovado'?'aprovado':st==='Aguardando Retirada'?'pronto':(st==='Finalizado'||st==='Reparado Entregue')?'finalizado':['Em Andamento','Aguardando Peças','Aguardando Cliente','Retorno','Sem Resultado','Entregue sem Reparo'].includes(st)?'atualizacao':'';
-async function waCheck(){if(!api)return;try{const j=await apiCall('wa_status');waOn=!!j.configured}catch(e){waOn=false}}
+let waInfo={};async function waCheck(){if(!api)return;try{const j=await apiCall('wa_status');waOn=!!j.configured;waInfo=j}catch(e){waOn=false}}
 function waParams(key,o){const c=byId('clientes',o.clienteId)||{},nome=(c.nome||'cliente').split(' ')[0];
   const emp=cfg('fantasia')||cfg('razao')||'PS Celular';
   if(key==='orcamento')return [nome,String(o.num),money(total(o))];
@@ -1091,7 +1091,7 @@ V.empresa={page(){const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'
   '<label>Técnicos (um por linha)<textarea name="tecnicos" placeholder="Nome do técnico">'+esc(e.tecnicos)+'</textarea></label>'+
   '<label>Itens do checklist de entrada (um por linha)<textarea name="checklist" placeholder="'+esc(DEF_CK.join('\n'))+'">'+esc(e.checklist)+'</textarea></label>'+
   '<label class="full">Termo de garantia (sai na O.S. impressa)<textarea name="garantia" placeholder="Ex.: Garantia de 90 dias para o serviço executado e peças substituídas. A garantia não cobre quedas, umidade ou mau uso.">'+esc(e.garantia)+'</textarea></label></div>'+
-  (api?'<h4>WhatsApp automático (API oficial da Meta)</h4><p class="small" style="margin-top:0">'+(waOn?'<span class="chip ok">Conectado</span> Os avisos saem pelo número da empresa.':'<span class="chip neu">Não configurado</span> Falta colocar a chave e o ID do número no config.php do servidor.')+'</p><div class="grid">'+
+  (api?'<h4>WhatsApp automático (API oficial da Meta)</h4><p class="small" style="margin-top:0">'+(waOn?'<span class="chip ok">Conectado</span> Os avisos saem pelo número da empresa.':'<span class="chip neu">Não configurado</span> Falta colocar a chave e o ID do número no config.php do servidor.')+'</p>'+(waInfo.webhook?'<details class="small" style="margin:6px 0 10px"><summary>Dados do webhook (para configurar na Meta)</summary><div style="margin-top:6px">URL de retorno: <code>'+esc(waInfo.webhook)+'</code><br>Token de verificação: <code>'+esc(waInfo.verify||'')+'</code><br>Avisos recebidos até agora: '+esc(waInfo.recebidos||0)+'</div></details>':'')+'<div class="grid">'+
   '<label>Envio automático<select name="wa_auto">'+opt('0','Desligado',e.wa_auto||'0')+opt('1','Ligado',e.wa_auto||'0')+'</select></label>'+
   [['orcamento','OS em Orçamento'],['aprovado','OS Aprovada'],['pronto','OS Aguardando Retirada'],['finalizado','OS Finalizada'],['atualizacao','Outras mudanças de status'],['orcvenda','Novo orçamento de venda']].map(([k,t])=>'<label>'+t+'<select name="wa_ev_'+k+'">'+opt('1','Enviar',e['wa_ev_'+k]||'1')+opt('0','Não enviar',e['wa_ev_'+k]||'1')+'</select></label>').join('')+
   '</div>'+

@@ -92,7 +92,13 @@ switch ($a) {
 
   case 'wa_status': {
     $ok = defined('WA_TOKEN') && WA_TOKEN !== '' && defined('WA_PHONE_ID') && WA_PHONE_ID !== '';
-    out(['ok' => true, 'configured' => $ok, 'curl' => function_exists('curl_init')]);
+    $r = ['ok' => true, 'configured' => $ok, 'curl' => function_exists('curl_init')];
+    if ($isAdmin) {
+      $r['webhook'] = 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/webhook.php';
+      $r['verify'] = defined('WA_VERIFY_TOKEN') && WA_VERIFY_TOKEN !== '' ? (string)WA_VERIFY_TOKEN : substr(hash('sha256', DB_PASS . '|gf-webhook|' . DB_NAME), 0, 32);
+      try { $r['recebidos'] = (int)$pdo->query("SELECT COUNT(*) FROM gf_wa_in")->fetchColumn(); } catch (Throwable $e) { $r['recebidos'] = 0; }
+    }
+    out($r);
   }
 
   case 'wa_send': {
