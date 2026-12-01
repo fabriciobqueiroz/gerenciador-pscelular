@@ -26,7 +26,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $a !== 'me') out(['erro' => 'Método inválido'], 405);
 
-const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif'];
+const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos'];
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
@@ -90,6 +90,23 @@ switch ($a) {
     out(['ok' => true]);
   }
 
+  case 'foto': {
+    $d = (string)($in['data'] ?? '');
+    if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $d)) out(['erro' => 'Imagem inválida'], 400);
+    $bin = base64_decode(substr($d, strpos($d, ',') + 1), true);
+    if ($bin === false || strlen($bin) < 100 || strlen($bin) > 900000) out(['erro' => 'Imagem muito grande ou inválida'], 400);
+    $info = @getimagesizefromstring($bin);
+    $tipos = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png'];
+    if (defined('IMAGETYPE_WEBP')) $tipos[IMAGETYPE_WEBP] = 'webp';
+    if (!$info || !isset($tipos[$info[2]]) || $info[0] > 4000 || $info[1] > 4000) out(['erro' => 'Formato de imagem não aceito'], 400);
+    $dir = __DIR__ . '/fotos';
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(['erro' => 'Não foi possível criar a pasta de fotos'], 500);
+    if (!is_file($dir . '/.htaccess')) @file_put_contents($dir . '/.htaccess', "Options -Indexes\n<FilesMatch \"\\.(?i:php\\d?|phtml|phar|pl|py|cgi|sh|htaccess)$\">\nRequire all denied\n</FilesMatch>\n");
+    if (!is_file($dir . '/index.html')) @file_put_contents($dir . '/index.html', '');
+    $nome = bin2hex(random_bytes(12)) . '.' . $tipos[$info[2]];
+    if (@file_put_contents($dir . '/' . $nome, $bin) === false) out(['erro' => 'Não foi possível salvar a foto'], 500);
+    out(['ok' => true, 'url' => 'fotos/' . $nome]);
+  }
   case 'wa_status': {
     $ok = defined('WA_TOKEN') && WA_TOKEN !== '' && defined('WA_PHONE_ID') && WA_PHONE_ID !== '';
     $r = ['ok' => true, 'configured' => $ok, 'curl' => function_exists('curl_init')];

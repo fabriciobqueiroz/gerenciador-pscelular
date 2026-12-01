@@ -1,11 +1,11 @@
 {
- "versao": "1.13.0",
+ "versao": "1.14.0",
  "data": "2026-12-01",
  "novidades": [
-  "Link de acompanhamento da O.S. para o cliente: andamento, linha do tempo, orçamento, pagamento e contato",
-  "Cliente aprova ou não o orçamento pelo link, com nome, observação e assinatura",
-  "Sino de notificações quando o cliente aprova ou recusa pelo link",
-  "Etiquetas: nome completo, código interno, código de barras nítido, régua de teste e leitura do código original"
+  "Produtos: subcategoria, código do produto, cor, descrição detalhada e foto",
+  "Vários fornecedores por produto, preenchidos sozinhos nas entradas de estoque",
+  "PDV mostra a foto na busca e os mais vendidos",
+  "Consignados: entrada, vendas, devolução e acerto com o fornecedor (com comprovante e conta a pagar)"
  ],
  "arquivos": [
   "index.html",
