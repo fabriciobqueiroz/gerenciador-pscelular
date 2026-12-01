@@ -10,7 +10,7 @@ header('X-Content-Type-Options: nosniff');
 if (!defined('GH_REPO')) define('GH_REPO', 'fabriciobqueiroz/gerenciador-pscelular');
 if (!defined('GH_BRANCH')) define('GH_BRANCH', 'main');
 if (!defined('GH_API')) define('GH_API', 'https://api.github.com');
-const PERMITIDOS = ['index.html' => '<!DOCTYPE html', 'api.php' => 'GF-API', 'atualizar.php' => 'GF-UPD', 'webhook.php' => 'GF-WH', 'privacidade.html' => 'GF-PRIV'];
+const PERMITIDOS = ['index.html' => '<!DOCTYPE html', 'api.php' => 'GF-API', 'atualizar.php' => 'GF-UPD', 'webhook.php' => 'GF-WH', 'privacidade.html' => 'GF-PRIV', 'acompanhar.php' => 'GF-ACOMP'];
 
 function out(array $d, int $code = 200): void { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 if (($_SERVER['HTTP_X_GF'] ?? '') !== '1' || $_SERVER['REQUEST_METHOD'] !== 'POST') out(['erro' => 'Requisição inválida'], 400);

@@ -1,19 +1,18 @@
 {
- "versao": "1.12.4",
- "data": "2026-11-28",
+ "versao": "1.13.0",
+ "data": "2026-12-01",
  "novidades": [
-  "Novo menu Estoque: visão geral (indicadores), estoque atual, movimentações, entrada e saída de mercadoria, ajuste por contagem",
-  "Importar XML da NF-e do fornecedor: cadastra produtos, soma estoque, atualiza custo e lança contas a pagar",
-  "Etiquetas com código de barras (térmica ou folha A4)",
-  "Histórico de cada produto (O.S., vendas, entradas e ajustes)",
-  "WhatsApp: webhook para receber mensagens e status (preparação para conectar o número da loja)",
-  "Página pública de política de privacidade (exigida pela Meta)"
+  "Link de acompanhamento da O.S. para o cliente: andamento, linha do tempo, orçamento, pagamento e contato",
+  "Cliente aprova ou não o orçamento pelo link, com nome, observação e assinatura",
+  "Sino de notificações quando o cliente aprova ou recusa pelo link",
+  "Etiquetas: nome completo, código interno, código de barras nítido, régua de teste e leitura do código original"
  ],
  "arquivos": [
   "index.html",
   "api.php",
   "atualizar.php",
   "webhook.php",
-  "privacidade.html"
+  "privacidade.html",
+  "acompanhar.php"
  ]
 }
