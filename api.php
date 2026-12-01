@@ -138,7 +138,7 @@ switch ($a) {
     $wc = waCfg($pdo); $ok = $wc['token'] !== '' && $wc['phone'] !== '';
     $r = ['ok' => true, 'configured' => $ok, 'curl' => function_exists('curl_init'), 'loja' => $wc['loja'], 'numero' => $wc['loja'] ? kvGet($pdo, 'wa_numero') : ''];
     if ($isAdmin) {
-      $r['appId'] = defined('WA_APP_ID') ? (string)WA_APP_ID : '1015900234252593';
+      $r['appId'] = kvGet($pdo, 'wa_app_id') ?: (defined('WA_APP_ID') ? (string)WA_APP_ID : '1015900234252593');
       $r['esConfig'] = kvGet($pdo, 'wa_es_config') ?: (defined('WA_ES_CONFIG') ? (string)WA_ES_CONFIG : '');
       $r['secret'] = defined('WA_APP_SECRET') && WA_APP_SECRET !== '';
       $r['lojaDesde'] = kvGet($pdo, 'wa_desde'); $r['lojaNome'] = kvGet($pdo, 'wa_nome'); $r['lojaWaba'] = kvGet($pdo, 'wa_waba_id');
@@ -153,14 +153,16 @@ switch ($a) {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $v = preg_replace('/\D/', '', (string)($in['id'] ?? ''));
     if ($v !== '' && (strlen($v) < 6 || strlen($v) > 25)) out(['erro' => 'ID da configuração inválido'], 400);
-    kvSet($pdo, 'wa_es_config', $v); out(['ok' => true]);
+    $ap = preg_replace('/\D/', '', (string)($in['app'] ?? ''));
+    if ($ap !== '' && (strlen($ap) < 10 || strlen($ap) > 20)) out(['erro' => 'ID do app inválido'], 400);
+    kvSet($pdo, 'wa_es_config', $v); if (array_key_exists('app', $in)) kvSet($pdo, 'wa_app_id', $ap); out(['ok' => true]);
   }
   case 'wa_onboard': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     if (!defined('WA_APP_SECRET') || WA_APP_SECRET === '') out(['erro' => 'Falta a Chave Secreta do app (WA_APP_SECRET) no config.php do servidor'], 400);
     $code = (string)($in['code'] ?? ''); $waba = preg_replace('/\D/', '', (string)($in['waba_id'] ?? '')); $ph = preg_replace('/\D/', '', (string)($in['phone_number_id'] ?? ''));
     if ($code === '' || strlen($code) > 2000 || $waba === '' || $ph === '') out(['erro' => 'Dados da conexão incompletos. Tente conectar de novo.'], 400);
-    $appId = defined('WA_APP_ID') ? (string)WA_APP_ID : '1015900234252593';
+    $appId = kvGet($pdo, 'wa_app_id') ?: (defined('WA_APP_ID') ? (string)WA_APP_ID : '1015900234252593');
     $tk = graph('GET', 'oauth/access_token', '', ['client_id' => $appId, 'client_secret' => WA_APP_SECRET, 'code' => $code]);
     if (empty($tk['access_token'])) out(['erro' => 'A Meta não liberou o acesso: ' . gErr($tk)], 502);
     $tok = (string)$tk['access_token'];
