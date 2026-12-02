@@ -1078,11 +1078,16 @@ function cliForm(c){const isNew=!c;c=c||{};
   '<label class="full">Observações<textarea name="obs">'+esc(c.obs)+'</textarea></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar cliente</button></div></form>',
   async f=>{const d=fd(f);delete d.__cid;const dd=cliDup('doc',d.doc,c.id);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'.');return}await save('clientes',{...c,...d});closeModal();toast('Cliente salvo')});
   const f=$('#f');f.insertAdjacentHTML('afterbegin','<input type="hidden" name="__cid" value="'+esc(c.id||'')+'">');['telefone','telefone2'].forEach(n=>f.elements[n].dataset.dup='tel');f.elements.doc.dataset.dup='doc'}
-V.fornecedores={page(){return '<div class="bar"><h2>Fornecedores</h2><div class="tools">'+searchBox('fornecedores')+'<button class="pri" data-act="newForn">Novo fornecedor</button></div></div><div class="card" id="list">'+this.list()+'</div>'},
+V.fornecedores={page(){return '<div class="bar"><h2>Fornecedores</h2><div class="tools">'+searchBox('fornecedores')+'<button data-act="fnImp">🖨 Imprimir</button><button data-act="fnXls">📊 Excel</button><button class="pri" data-act="newForn">Novo fornecedor</button></div></div><div class="card" id="list">'+this.list()+'</div>'},
 list(){const r=S.fornecedores.filter(c=>match(Q.fornecedores,c.nome,c.doc,c.telefone,c.contato)).sort((a,b)=>String(a.nome).localeCompare(b.nome));
   if(!r.length)return empty(S.fornecedores.length?'Nada encontrado.':'Cadastre os fornecedores de peças e serviços para ligar às despesas.');
   return '<table class="stack"><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Contato</th><th>Telefone</th><th class="n">Compras</th><th></th></tr></thead><tbody>'+
   r.map(c=>'<tr><td>'+esc(c.nome)+'</td><td>'+esc(c.doc)+'</td><td>'+esc(c.contato)+'</td><td>'+esc(c.telefone)+'</td><td class="n">'+money(S.lancs.filter(l=>l.fornecedorId===c.id).reduce((a,l)=>a+num(l.valor),0))+'</td><td class="act"><button class="ghost" data-act="editForn" data-id="'+esc(c.id)+'">Editar</button><button class="ghost del" data-act="del" data-c="fornecedores" data-id="'+esc(c.id)+'">Excluir</button></td></tr>').join('')+'</tbody></table>'}};
+function fornRel(xls){const r=S.fornecedores.filter(c=>match(Q.fornecedores,c.nome,c.doc,c.telefone,c.contato)).sort((a,b)=>String(a.nome).localeCompare(b.nome));
+  const cols=[{t:'Fornecedor'},{t:'CNPJ / CPF'},{t:'Contato'},{t:'Telefone'},{t:'E-mail'},{t:'Produtos',n:1},{t:'Consignado'},{t:'Compras',n:1,m:1}].concat(xls?[{t:'Observações'}]:[]);
+  const rows=r.map(c=>{const np=S.itens.filter(i=>(i.forns||[]).some(x=>x.id===c.id)||i.consigForn===c.id).length,cg=S.itens.some(i=>i.consigForn===c.id);
+    return [c.nome||'',c.doc||'',c.contato||'',c.telefone||'',c.email||'',np,cg?'Sim':'',r2(S.lancs.filter(l=>l.fornecedorId===c.id).reduce((a,l)=>a+num(l.valor),0))].concat(xls?[c.obs||'']:[])});
+  const foot=['TOTAL: '+rows.length+' fornecedor'+(rows.length===1?'':'es'),'','','','','','',r2(rows.reduce((a,x)=>a+x[7],0))].concat(xls?['']:[]);return {cols,rows,foot,filtro:Q.fornecedores}}
 function fornForm(c){const isNew=!c;c=c||{};
   openModal('<form id="f"><h3>'+(isNew?'Novo fornecedor':'Editar fornecedor')+'</h3><div class="grid">'+fldOf(c,'nome','Nome / razão social','full','',1)+fldOf(c,'doc','CNPJ / CPF')+fldOf(c,'contato','Pessoa de contato')+fldOf(c,'telefone','Telefone / WhatsApp','','tel')+fldOf(c,'email','E-mail','','email')+
   '<label class="full">Observações<textarea name="obs">'+esc(c.obs)+'</textarea></label></div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar fornecedor</button></div></form>',
@@ -1460,6 +1465,8 @@ document.addEventListener('click',async ev=>{
   case 'waTplCopy':{toast('Copiando modelos…');try{const r=await apiCall('wa_tpl_copy');alert('Modelos:\n'+r.modelos.map(m=>(m.ok?'✓ ':'✗ ')+m.nome+' — '+m.msg).join('\n')+'\n\nA Meta analisa os modelos novos; costuma levar de minutos a algumas horas.')}catch(e){toast(e.message)}break}
   case 'waDesc':{if(!confirm('Desconectar o número da loja do sistema? Os avisos voltam a sair pelo número de teste.'))break;try{await apiCall('wa_desconectar');await waCheck();render();toast('Desconectado')}catch(e){toast(e.message)}break}
   case 'cgEnt':movEntrada(null,CG);break;
+  case 'fnImp':{const x=fornRel(false);await printDoc('fornecedores.html',relHTML('Relação de fornecedores',x.filtro?'Filtro: '+esc(x.filtro):'',x.cols,x.rows,x.foot));break}
+  case 'fnXls':{const x=fornRel(true);relXLS('Fornecedores',x.cols,x.rows,x.foot);toast('Planilha baixada (abre no Excel)');break}
   case 'cgImp':{const x=cgRel();await printDoc('consignados.html',relHTML('Relação de consignados','<b>Fornecedor:</b> '+esc(x.f.nome||'')+' · movimentos desde o último acerto',x.cols,x.rows,x.foot));break}
   case 'cgXls':{const x=cgRel();relXLS('Consignados_'+(x.f.nome||'fornecedor'),x.cols,x.rows,x.foot);toast('Planilha baixada (abre no Excel)');break}
   case 'cgPrint':{const a=S.acertos.find(x=>x.id===id);if(a)await printDoc('acerto.html',cgPrintHTML(a));break}
