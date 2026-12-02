@@ -1,10 +1,11 @@
 {
- "versao": "1.15.4",
+ "versao": "1.16.0",
  "data": "2026-12-01",
  "novidades": [
-  "Conectar o WhatsApp da loja pelo QR code (Empresa → WhatsApp)",
-  "Copiar os modelos de mensagem para o número da loja",
-  "Busca de produto ignora espaços extras e maiúsculas"
+  "Produto/serviço avulso como no Sinfone: custo, venda, observação e Salvar no estoque",
+  "Compra de peça na O.S. e na venda: fornecedor, paga ou a pagar, garantia do fornecedor",
+  "Peça sem estoque abre o registro da compra",
+  "Nova tela Compras de peças: quanto deve a cada fornecedor, acerto até o dia escolhido, garantias, imprimir e Excel"
  ],
  "arquivos": [
   "index.html",
