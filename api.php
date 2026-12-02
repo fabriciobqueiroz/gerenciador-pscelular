@@ -194,6 +194,16 @@ switch ($a) {
     }
     out(['ok' => true, 'modelos' => $res]);
   }
+  case 'wa_ping': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!defined('WA_TOKEN') || WA_TOKEN === '') out(['erro' => 'Sem WA_TOKEN'], 400);
+    $w = defined('WA_WABA_ID') ? (string)WA_WABA_ID : '1181373064339392';
+    $r = [];
+    foreach ([[$w, ['fields' => 'id,name']], [$w . '/phone_numbers', []], [$w . '/message_templates', ['limit' => 5, 'fields' => 'name,status']]] as $q) {
+      $j = graph('GET', $q[0], (string)WA_TOKEN, $q[1]); $r[] = ['path' => preg_replace('/^\d+/', 'WABA', $q[0]), 'ok' => empty($j['error']), 'code' => $j['_code'], 'erro' => $j['error']['message'] ?? ''];
+    }
+    out(['ok' => true, 'chamadas' => $r]);
+  }
   case 'wa_desconectar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     foreach (['wa_token', 'wa_phone_id', 'wa_waba_id', 'wa_numero', 'wa_nome', 'wa_desde'] as $k) kvSet($pdo, $k, '');
