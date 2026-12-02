@@ -1416,7 +1416,7 @@ function itemForm(i,k){const isNew=!i;i=i||{tipo:k||'produto',unidade:'UN'};cons
     else if(t.name==='categoria'){const dl=$('#subList');if(dl)dl.innerHTML=subcats(t.value).map(c=>'<option value="'+esc(c)+'">').join('')}})}
 
 /* ----- Empresa ----- */
-V.empresa={page(){const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'"':'')+'>'+l+'<input name="'+n+'" value="'+esc(e[n])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></label>';
+let waRetry=0;V.empresa={page(){if(api&&!waInfo.appId&&Date.now()-waRetry>5000){waRetry=Date.now();waCheck().then(()=>{if(view==='empresa'&&waInfo.appId)render()})}const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'"':'')+'>'+l+'<input name="'+n+'" value="'+esc(e[n])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></label>';
   return '<div class="bar"><h2>Empresa e backup</h2></div><form id="cfg" class="card" style="margin-bottom:16px"><h3>Dados da empresa</h3><div class="grid">'+
   fld('razao','Razão social','full')+fld('fantasia','Nome fantasia')+fld('cnpj','CNPJ')+fld('ie','Inscrição estadual')+fld('im','Inscrição municipal')+
   '<label>Regime tributário<select name="regime">'+['Simples Nacional','MEI','Lucro Presumido','Lucro Real'].map(x=>opt(x,x,e.regime||'Simples Nacional')).join('')+'</select></label>'+
