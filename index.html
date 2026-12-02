@@ -951,7 +951,9 @@ function waParams(key,o){const c=byId('clientes',o.clienteId)||{},nome=(c.nome||
   if(key==='atualizacao')return [nome,String(o.num),equip(o)||'aparelho',o.status];
   if(key==='orcvenda')return [nome,String(o.num),(o.linhas||[]).map(l=>num(l.qtd)+'x '+l.desc).join('; ').slice(0,600),money(total(o)),o.validade?fdate(o.validade):'consulte'];
   return []}
-async function waSend(key,o,manual){if(!waOn){if(manual)toast('WhatsApp da empresa ainda não está configurado.');return false}
+const WA_DESDE='2026-12-02';
+const waNovo=o=>!!(o&&o.criadoEm)&&new Date(o.criadoEm)>=new Date((cfg('wa_desde')||WA_DESDE)+'T00:00:00');
+async function waSend(key,o,manual){if(!waNovo(o)){if(manual)toast('Esta O.S./orçamento é anterior a '+fd2((cfg('wa_desde')||WA_DESDE)+'T12:00:00')+': o envio automático pelo sistema está bloqueado para não conflitar com o programa antigo.');return false}if(!waOn){if(manual)toast('WhatsApp da empresa ainda não está configurado.');return false}
   const c=byId('clientes',o.clienteId)||{};const tel=String(c.telefone||'').replace(/\D/g,'');
   if(tel.length<10){if(manual)toast('Cliente sem telefone cadastrado.');return false}
   try{await apiCall('wa_send',{to:tel,tpl:waTpl(key),params:waParams(key,o),ref:(key==='orcvenda'?'vendas/':'os/')+o.id});toast('WhatsApp enviado para '+(c.nome||tel));return true}
