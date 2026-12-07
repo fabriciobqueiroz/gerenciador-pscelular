@@ -163,7 +163,7 @@ const CAT_R=['Serviços avulsos','Outras receitas'];
 const DEF_CK=['Liga','Tela / display','Touch','Câmera traseira','Câmera frontal','Áudio / alto-falante','Microfone','Carregamento','Wi-Fi / Bluetooth','Biometria / Face ID','Botões','Sinal / chip','Carcaça / tampa'];
 const LKEY='gf-dados-v2';
 let bkMsg='';let api=false,me=null,umap={},ulist=[],lastTs=0,syncing=false;let db=null,usr=null,myId=null,mode='loading',loaded=new Set(),view='painel';
-const Q={compras:'',orc:'',vendas:'',os:'',clientes:'',fornecedores:'',itens:'',servicos:'',osSt:'abertas',osP:'mes',osLim:50,finTab:'resumo',finM:ym(today()),finS:'todos',confD:today()};
+const Q={compras:'',orc:'',vendas:'',os:'',clientes:'',fornecedores:'',itens:'',servicos:'',osSt:'abertas',osP:'mes',osRes:false,osLim:50,finTab:'resumo',finM:ym(today()),finS:'todos',confD:today()};
 const cfg=k=>S.cfg[k];
 const tecList=()=>String(cfg('tecnicos')||'').split('\n').map(s=>s.trim()).filter(Boolean);
 const ckList=()=>{const l=String(cfg('checklist')||'').split('\n').map(s=>s.trim()).filter(Boolean);return l.length?l:DEF_CK};
@@ -702,14 +702,24 @@ V.painel={page(){
 function periodOK(d,p){if(p==='todos')return true;const t=today();d=String(d||'').slice(0,10);
   if(p==='hoje')return d===t;if(p==='mes')return ym(d)===ym(t);if(p==='ano')return d.slice(0,4)===t.slice(0,4);
   if(p==='semana'){const dt=new Date(t+'T12:00:00');const wd=(dt.getDay()+6)%7;return d>=addDays(t,-wd)&&d<=t}return true}
+function metasHoje(){const t=today(),P={};const add=(n,v,k)=>{n=String(n||'Sem responsável').trim()||'Sem responsável';const x=P[n]||(P[n]={nome:n,os:0,vd:0,v:0});x[k]++;x.v+=v};
+  S.os.filter(o=>osFat(o)&&OS_ENTREGUE.includes(o.status)&&String(o.conclusao||'').slice(0,10)===t).forEach(o=>add((o.tecnicos||[])[0],total(o),'os'));
+  VS().filter(v=>String(v.data||'').slice(0,10)===t).forEach(v=>add(v.vendedor,total(v),'vd'));
+  tecList().forEach(n=>{if(!P[n])P[n]={nome:n,os:0,vd:0,v:0}});return Object.values(P).sort((a,b)=>b.v-a.v)}
+function metaBar(real,meta){const pc=meta>0?Math.min(100,Math.round(real/meta*100)):0;return '<div style="height:8px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0 2px"><div style="height:100%;width:'+pc+'%;background:'+(pc>=100?'#1aa34a':'#d01f26')+'"></div></div><div class="small muted">'+(meta>0?pc+'% da meta de '+money(meta)+(real<meta?' · faltam '+money(meta-real):' · meta batida 🎉'):'Meta não definida')+'</div>'}
+function metasPanel(){const M=S.cfg.metas||{},L=metasHoje(),tot=L.reduce((a,x)=>a+x.v,0);
+  return '<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h4 style="margin:0;border:0;padding:0">Metas de hoje · '+esc(fdate(today()))+'</h4>'+(me&&me.admin?'<button class="ghost" data-act="metasCfg">⚙ Definir metas</button>':'')+'</div>'+
+  '<div style="margin-top:8px"><b>Loja (geral): '+money(tot)+'</b>'+metaBar(tot,num(M.geral))+'</div>'+
+  '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-top:10px">'+L.map(x=>{const m=num((M.ind||{})[x.nome])||num(M.padrao);return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><b>'+esc(x.nome)+'</b><div style="font-size:18px;font-weight:800">'+money(x.v)+'</div><div class="small muted">'+x.os+' O.S. entregue(s) · '+x.vd+' venda(s)</div>'+metaBar(x.v,m)+'</div>'}).join('')+'</div>'+
+  '<p class="small muted" style="margin:8px 0 0">Conta O.S. entregues hoje (pelo 1º técnico) e vendas de hoje (pelo vendedor).</p></div>'}
 V.os={page(){
   const P=[['hoje','Hoje'],['semana','Esta semana'],['mes','Este mês'],['ano','Este ano'],['todos','Tudo']];
   const inP=S.os.filter(o=>periodOK(o.abertura,Q.osP)&&osFat(o));
   const fat=inP.reduce((a,o)=>a+total(o),0),rec=inP.reduce((a,o)=>a+Math.min(total(o),osPago(o)),0);
   const cnt={};S.os.forEach(o=>cnt[o.status]=(cnt[o.status]||0)+1);const ab=S.os.filter(o=>!OS_CLOSED.includes(o.status)).length;
-  return '<div class="bar"><div><h2>Ordens de serviço</h2><p class="sub">Acompanhe o andamento dos atendimentos e o que exige atenção.</p></div><div class="tools"><button data-act="exportOS">Exportar</button><button data-act="newOrc">Orçamento rápido</button><button class="pri" data-act="newOS">+ Nova O.S.</button></div></div>'+
-  '<div class="seg" style="margin-bottom:10px">'+P.map(([k,t])=>'<button data-act="osP" data-k="'+k+'" class="'+(Q.osP===k?'on':'')+'">'+t+'</button>').join('')+'</div>'+
-  '<div class="kpis"><div class="kpi"><span>Faturamento</span><b>'+money(fat)+'</b><em>'+inP.length+' O.S.</em></div><div class="kpi r"><span>Recebido</span><b>'+money(rec)+'</b><em>'+(fat?Math.round(rec/fat*100):0)+'% do total</em></div><div class="kpi w"><span>A receber</span><b>'+money(fat-rec)+'</b><em>'+(fat?Math.round((fat-rec)/fat*100):0)+'% pendente</em></div><div class="kpi"><span>Em aberto agora</span><b>'+ab+'</b><em>O.S. não finalizadas</em></div></div>'+
+  return '<div class="bar"><div><h2>Ordens de serviço</h2><p class="sub">Acompanhe o andamento dos atendimentos e o que exige atenção.</p></div><div class="tools"><button data-act="osRes" title="Mostrar/ocultar valores e metas">'+(Q.osRes?'🙈 Ocultar resultados':'👁 Resultados e metas')+'</button><button data-act="exportOS">Exportar</button><button data-act="newOrc">Orçamento rápido</button><button class="pri" data-act="newOS">+ Nova O.S.</button></div></div>'+
+  (Q.osRes?metasPanel()+'<div class="seg" style="margin-bottom:10px">'+P.map(([k,t])=>'<button data-act="osP" data-k="'+k+'" class="'+(Q.osP===k?'on':'')+'">'+t+'</button>').join('')+'</div>'+
+  '<div class="kpis"><div class="kpi"><span>Faturamento</span><b>'+money(fat)+'</b><em>'+inP.length+' O.S.</em></div><div class="kpi r"><span>Recebido</span><b>'+money(rec)+'</b><em>'+(fat?Math.round(rec/fat*100):0)+'% do total</em></div><div class="kpi w"><span>A receber</span><b>'+money(fat-rec)+'</b><em>'+(fat?Math.round((fat-rec)/fat*100):0)+'% pendente</em></div><div class="kpi"><span>Em aberto agora</span><b>'+ab+'</b><em>O.S. não finalizadas</em></div></div>':'')+
   '<div class="tools" style="margin-bottom:10px">'+searchBox('os','Nome, telefone, CPF, nº da OS, aparelho, IMEI…')+'</div>'+
   '<div class="seg" style="margin-bottom:12px">'+[['abertas','Em aberto',ab],['todas','Todas',S.os.length],...OS_ST.filter(s=>cnt[s]).map(s=>[s,s,cnt[s]])].map(([k,t,c])=>'<button data-act="osSt" data-k="'+esc(k)+'" class="'+(Q.osSt===k?'on':'')+'">'+esc(t)+' <b>'+c+'</b></button>').join('')+'</div>'+
   '<div class="card" id="list">'+this.list()+'</div>'},
@@ -717,7 +727,7 @@ rows(){return S.os.filter(o=>(Q.osSt==='todas'||(Q.osSt==='abertas'?!OS_CLOSED.i
 list(){const all=this.rows(),r=all.slice(0,Q.osLim),t=today();
   if(!all.length)return empty(S.os.length?'Nenhuma OS neste filtro.':'Nenhuma ordem de serviço ainda. Clique em “+ Nova O.S.”.');
   const tf=all.filter(osFat);
-  return '<p class="small muted" style="margin:0 0 8px">'+all.length+' O.S. · Faturamento '+money(tf.reduce((a,o)=>a+total(o),0))+' · Pendente '+money(tf.reduce((a,o)=>a+osAberto(o),0))+'</p>'+
+  return '<p class="small muted" style="margin:0 0 8px">'+all.length+' O.S.'+(Q.osRes?' · Faturamento '+money(tf.reduce((a,o)=>a+total(o),0))+' · Pendente '+money(tf.reduce((a,o)=>a+osAberto(o),0)):'')+'</p>'+
   '<table class="stack"><thead><tr><th>Nº OS / status</th><th>Cliente</th><th>Equipamento / defeito</th><th>Datas</th><th class="n">Total</th><th>Financeiro</th><th></th></tr></thead><tbody>'+
   r.map(o=>{const pend=osAberto(o);const fin=!osFat(o)?'<span class="muted">—</span>':pend<0.005?'<span class="chip ok">Pago</span>':'<span class="chip '+(osPago(o)>0?'wait':'open')+'">Pendente</span><div class="small n" style="text-align:left">'+money(pend)+'</div>';
   return '<tr><td><div class="osn">OS '+esc(o.num)+'</div><select data-act="osStatus" data-id="'+esc(o.id)+'" aria-label="Status" style="min-height:34px;padding:2px 6px;font-size:14px;margin-top:2px;max-width:190px">'+stOpts(o.status).map(s=>opt(s,s,o.status)).join('')+'</select></td>'+
@@ -1594,6 +1604,10 @@ document.addEventListener('click',async ev=>{
   case 'nf':nfForm(b.dataset.c,id);break;
   case 'osSt':Q.osSt=b.dataset.k;Q.osLim=50;render();break;
   case 'osP':Q.osP=b.dataset.k;render();break;
+  case 'osRes':Q.osRes=!Q.osRes;render();break;
+  case 'metasCfg':{const M=S.cfg.metas||{},ns=[...new Set([...tecList(),...metasHoje().map(x=>x.nome),...Object.keys(M.ind||{})])].filter(n=>n!=='Sem responsável');
+    openModal('<form id="f"><h3>Metas diárias</h3><div class="grid"><label>Meta diária da loja (R$)<input name="geral" inputmode="decimal" value="'+esc(M.geral?dec(M.geral):'')+'"></label><label>Meta individual padrão (R$)<input name="padrao" inputmode="decimal" value="'+esc(M.padrao?dec(M.padrao):'')+'"></label></div><h4>Meta por pessoa (em branco = padrão)</h4><div class="grid">'+ns.map((n,k)=>'<label>'+esc(n)+'<input name="ind'+k+'" data-n="'+esc(n)+'" inputmode="decimal" value="'+esc((M.ind||{})[n]?dec(M.ind[n]):'')+'"></label>').join('')+'</div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar metas</button></div></form>',
+    async f=>{const ind={};f.querySelectorAll('[data-n]').forEach(i=>{if(num(i.value)>0)ind[i.dataset.n]=num(i.value)});await saveCfg({...S.cfg,metas:{geral:num(f.elements.geral.value),padrao:num(f.elements.padrao.value),ind}});closeModal();toast('Metas salvas')});break}
   case 'moreOS':Q.osLim+=50;$('#list').innerHTML=V.os.list();break;
   case 'finTab':Q.finTab=b.dataset.k;render();break;
   case 'finS':Q.finS=b.dataset.v;$('#list').innerHTML=V.financeiro.list();break;
