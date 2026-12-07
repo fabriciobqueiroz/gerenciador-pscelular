@@ -1,11 +1,8 @@
 {
- "versao": "1.18.1",
- "data": "2026-12-01",
+ "versao": "1.18.2",
+ "data": "2026-12-07",
  "novidades": [
-  "Produto/serviço avulso como no Sinfone: custo, venda, observação e Salvar no estoque",
-  "Compra de peça na O.S. e na venda: fornecedor, paga ou a pagar, garantia do fornecedor",
-  "Peça sem estoque abre o registro da compra",
-  "Nova tela Compras de peças: quanto deve a cada fornecedor, acerto até o dia escolhido, garantias, imprimir e Excel"
+  "Metas: produção do dia por usuário — reparos concluídos, O.S. entregues e vendas (quantidade e valor)"
  ],
  "arquivos": [
   "index.html",

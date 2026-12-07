@@ -709,16 +709,21 @@ V.painel={page(){
 function periodOK(d,p){if(p==='todos')return true;const t=today();d=String(d||'').slice(0,10);
   if(p==='hoje')return d===t;if(p==='mes')return ym(d)===ym(t);if(p==='ano')return d.slice(0,4)===t.slice(0,4);
   if(p==='semana'){const dt=new Date(t+'T12:00:00');const wd=(dt.getDay()+6)%7;return d>=addDays(t,-wd)&&d<=t}return true}
-function metasHoje(){const t=today(),P={};const add=(n,v,k)=>{n=String(n||'Sem responsável').trim()||'Sem responsável';const x=P[n]||(P[n]={nome:n,os:0,vd:0,v:0});x[k]++;x.v+=v};
-  S.os.filter(o=>osFat(o)&&OS_ENTREGUE.includes(o.status)&&String(o.conclusao||'').slice(0,10)===t).forEach(o=>add((o.tecnicos||[])[0],total(o),'os'));
-  VS().filter(v=>String(v.data||'').slice(0,10)===t).forEach(v=>add(v.vendedor,total(v),'vd'));
-  tecList().forEach(n=>{if(!P[n])P[n]={nome:n,os:0,vd:0,v:0}});return Object.values(P).sort((a,b)=>b.v-a.v)}
+const REP_OK=['Aguardando Retirada','Aguardando Pagamento','Reparado Entregue','Finalizado'];
+const dLocal=iso=>{try{const d=new Date(iso);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}catch(e){return ''}};
+function reparoHoje(o,t){const H=(o.historico||[]).filter(h=>dLocal(h.em)===t);for(const h of H){const m=/^Status: (.+?) → (.+)$/.exec(h.txt||'');if(m&&REP_OK.includes(m[2].trim())&&!REP_OK.includes(m[1].trim()))return h}
+  if(REP_OK.includes(o.status)&&String(o.conclusao||'').slice(0,10)===t&&!(o.historico||[]).some(h=>/^Status: .+ → /.test(h.txt||'')&&REP_OK.includes(String(h.txt).split('→')[1].trim())))return {por:''};return null}
+function metasHoje(){const t=today(),P={};const get=n=>{n=String(n||'Sem responsável').trim()||'Sem responsável';return P[n]||(P[n]={nome:n,os:0,vOs:0,vd:0,vVd:0,rep:0,vRep:0,v:0})};
+  S.os.filter(o=>osFat(o)&&OS_ENTREGUE.includes(o.status)&&String(o.conclusao||'').slice(0,10)===t).forEach(o=>{const x=get((o.tecnicos||[])[0]);x.os++;x.vOs+=total(o);x.v+=total(o)});
+  VS().filter(v=>String(v.data||'').slice(0,10)===t).forEach(v=>{const x=get(v.vendedor);x.vd++;x.vVd+=total(v);x.v+=total(v)});
+  S.os.forEach(o=>{if(['Cancelado','Não Aprovado'].includes(o.status))return;const h=reparoHoje(o,t);if(!h)return;const x=get((o.tecnicos||[])[0]||(h.por&&umap[String(h.por)])||'');x.rep++;x.vRep+=total(o)});
+  tecList().forEach(n=>get(n));return Object.values(P).sort((a,b)=>(b.v+b.vRep)-(a.v+a.vRep))}
 function metaBar(real,meta){const pc=meta>0?Math.min(100,Math.round(real/meta*100)):0;return '<div style="height:8px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0 2px"><div style="height:100%;width:'+pc+'%;background:'+(pc>=100?'#1aa34a':'#d01f26')+'"></div></div><div class="small muted">'+(meta>0?pc+'% da meta de '+money(meta)+(real<meta?' · faltam '+money(meta-real):' · meta batida 🎉'):'Meta não definida')+'</div>'}
-function metasPanel(){const M=S.cfg.metas||{},L=metasHoje(),tot=L.reduce((a,x)=>a+x.v,0);
+function metasPanel(){const M=S.cfg.metas||{},L=metasHoje(),tot=L.reduce((a,x)=>a+x.v,0),rep=L.reduce((a,x)=>a+x.rep,0),vRep=L.reduce((a,x)=>a+x.vRep,0),nos=L.reduce((a,x)=>a+x.os,0),nvd=L.reduce((a,x)=>a+x.vd,0);
   return '<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h4 style="margin:0;border:0;padding:0">Metas de hoje · '+esc(fdate(today()))+'</h4>'+(me&&me.admin?'<button class="ghost" data-act="metasCfg">⚙ Definir metas</button>':'')+'</div>'+
-  '<div style="margin-top:8px"><b>Loja (geral): '+money(tot)+'</b>'+metaBar(tot,num(M.geral))+'</div>'+
-  '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-top:10px">'+L.map(x=>{const m=num((M.ind||{})[x.nome])||num(M.padrao);return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><b>'+esc(x.nome)+'</b><div style="font-size:18px;font-weight:800">'+money(x.v)+'</div><div class="small muted">'+x.os+' O.S. entregue(s) · '+x.vd+' venda(s)</div>'+metaBar(x.v,m)+'</div>'}).join('')+'</div>'+
-  '<p class="small muted" style="margin:8px 0 0">Conta O.S. entregues hoje (pelo 1º técnico) e vendas de hoje (pelo vendedor).</p></div>'}
+  '<div style="margin-top:8px"><b>Loja (geral): '+money(tot)+'</b> <span class="small muted">faturado hoje ('+nos+' O.S. entregue(s) · '+nvd+' venda(s))</span>'+metaBar(tot,num(M.geral))+'<div class="small" style="margin-top:4px">🔧 Produção do dia: <b>'+rep+' reparo(s) concluído(s)</b> · '+money(vRep)+'</div></div>'+
+  '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-top:10px">'+L.map(x=>{const m=num((M.ind||{})[x.nome])||num(M.padrao);return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><b>'+esc(x.nome)+'</b><div style="font-size:18px;font-weight:800">'+money(x.v)+'</div><table style="width:100%;font-size:13px;margin:4px 0"><tr><td>🔧 Reparos concluídos</td><td class="n">'+x.rep+'</td><td class="n">'+money(x.vRep)+'</td></tr><tr><td>📦 O.S. entregues</td><td class="n">'+x.os+'</td><td class="n">'+money(x.vOs)+'</td></tr><tr><td>🛒 Vendas</td><td class="n">'+x.vd+'</td><td class="n">'+money(x.vVd)+'</td></tr></table>'+metaBar(x.v,m)+'</div>'}).join('')+'</div>'+
+  '<p class="small muted" style="margin:8px 0 0">Valor grande = faturado hoje (O.S. entregues + vendas), que conta para a meta. Reparos concluídos = O.S. que passaram hoje para pronto (aguardando retirada/pagamento ou entregue), contadas pelo técnico responsável. Vendas contam pelo vendedor.</p></div>'}
 V.os={page(){
   const P=[['hoje','Hoje'],['semana','Esta semana'],['mes','Este mês'],['ano','Este ano'],['todos','Tudo']];
   const inP=S.os.filter(o=>periodOK(o.abertura,Q.osP)&&osFat(o));
