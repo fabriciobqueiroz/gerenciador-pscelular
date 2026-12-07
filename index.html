@@ -30,6 +30,13 @@ nav a i{width:12px;height:12px;border-radius:3px;border:2px solid currentColor;f
 nav a.on{background:var(--panel);box-shadow:inset 3px 0 var(--mag);font-weight:600}
 nav a.on i{background:var(--mag);border-color:var(--mag);opacity:1}
 main{padding:22px max(3vw,16px) 70px}
+body.pdvfull header.top,body.pdvfull #nav{display:none!important}body.pdvfull{overflow:hidden}body.pdvfull .wrap{display:block!important}body.pdvfull main{padding:10px 14px 0!important;height:100vh;box-sizing:border-box;overflow:hidden}
+body.pdvfull #pdvWrap{height:calc(100vh - 10px);display:flex;flex-direction:column}body.pdvfull #pdvWrap>.bar{margin-bottom:6px!important}body.pdvfull #pdvWrap h2{font-size:24px}
+body.pdvfull #pdvWrap .cols{flex:1;min-height:0;align-items:stretch!important;margin-bottom:0}body.pdvfull #pdvWrap .cols>.card{min-height:0;overflow:auto;display:flex;flex-direction:column;margin-bottom:8px}
+body.pdvfull #pdvR,body.pdvfull #pdvC{min-height:0}body.pdvfull #pdvL{flex:1;min-height:0;overflow:auto}body.pdvfull #pdvK .kpis{margin-bottom:8px}body.pdvfull #pdvK .kpi{padding:10px 14px}body.pdvfull #pdvK .kpi b{font-size:22px}
+.pdvKeys{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pdvKeys button{min-height:34px;padding:4px 10px;font-size:13px}.pdvKeys kbd{background:var(--ink);color:var(--bg,#fff);border-radius:5px;padding:1px 6px;font:700 12px system-ui;margin-right:5px}
+#pdvBar{display:none}body.pdvfull #pdvBar{display:flex;gap:16px;align-items:center;font-size:12px;color:var(--mute);padding:4px 2px 6px}
+
 h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;margin:0;line-height:1.05;text-wrap:balance}
 h3{font-size:19px;margin:0 0 10px;font-weight:800}
 h4{font-size:16px;margin:18px 0 8px;font-weight:800;padding-top:14px;border-top:1px solid var(--line)}
@@ -282,7 +289,7 @@ let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;cons
   if(a&&a.dataset&&a.dataset.q&&$('#list')){$('#list').innerHTML=V[view].list()}else render()})}
 function route(){const h=location.hash.slice(1);view=V[h]?h:'painel';
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));render();try{scrollTo(0,0)}catch(e){}}
-function render(){$('#main').innerHTML=V[view].page();if(view==='pdv'){pdvUpdate();const q=$('#pdvQ');if(q)q.focus()}}
+function render(){document.body.classList.toggle('pdvfull',PDVFULL&&view==='pdv');$('#main').innerHTML=V[view].page();if(view==='pdv'){pdvUpdate();const q=$('#pdvQ');if(q)q.focus()}}
 addEventListener('hashchange',route);
 const opt=(v,t,sel)=>'<option value="'+esc(v)+'"'+(String(sel??'')===String(v)?' selected':'')+'>'+esc(t)+'</option>';
 const cliOpts=sel=>opt('','Consumidor final',sel)+[...S.clientes].sort((a,b)=>String(a.nome).localeCompare(b.nome)).map(c=>opt(c.id,c.nome+(c.telefone?' · '+c.telefone:''),sel)).join('');
@@ -985,13 +992,16 @@ function waModal(title,msg,clienteId,apiBtn){const c=byId('clientes',clienteId)|
 /* PDV */
 const P={cart:[],clienteId:'',desconto:0,res:[]};
 const pdvSub=()=>P.cart.reduce((a,l)=>a+l.qtd*l.preco,0),pdvTot=()=>Math.max(0,pdvSub()-P.desconto);
-V.pdv={page(){return '<div id="pdvWrap"><div class="bar" style="margin-bottom:12px"><div><h2>PDV</h2><p class="sub">Operador: <b>'+esc(myName()||'—')+'</b> · '+new Date().toLocaleDateString('pt-BR')+'</p></div><div class="tools"><a class="btn" href="#vendas">Vendas</a><a class="btn" href="#orcamentos">Orçamentos</a></div></div>'+
+const PDVFULL=/[?&]pdv=1/.test(location.search);if(PDVFULL)document.documentElement.classList.add('pdvfull-pre');
+V.pdv={page(){document.body.classList.toggle('pdvfull',PDVFULL);return '<div id="pdvWrap"><div class="bar" style="margin-bottom:12px"><div><h2>PDV</h2><p class="sub">Operador: <b>'+esc(myName()||'—')+'</b> · '+new Date().toLocaleDateString('pt-BR')+'</p></div><div class="tools">'+(PDVFULL?'<button data-act="pdvFs">⛶ Tela cheia (F11)</button><button data-act="pdvClose">Fechar PDV</button>':'<button class="pri" data-act="pdvWin">⛶ Abrir PDV em janela própria</button><a class="btn" href="#vendas">Vendas</a><a class="btn" href="#orcamentos">Orçamentos</a>')+'</div></div>'+
   '<div id="pdvK"></div><div class="cols" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start">'+
-  '<div class="card"><input id="pdvQ" type="search" placeholder="Digite o código de barras ou o nome do produto (F3)" autocomplete="off" style="font-size:18px;min-height:52px"><div id="pdvR"></div><div id="pdvC" style="margin-top:12px"></div>'+
-  '<div class="seg small" style="margin-top:14px;color:var(--mute);gap:12px"><span><b>F2</b> Pagar</span><span><b>F3</b> Buscar</span><span><b>F4</b> Cancelar</span><span><b>F6</b> Cliente</span><span><b>F7</b> Desconto</span><span><b>F8</b> Histórico</span></div></div>'+
-  '<div class="card" id="pdvS"></div></div></div>'},
+  '<div class="card"><input id="pdvQ" type="search" placeholder="Digite o código de barras ou o nome do produto (F3)" autocomplete="off" style="font-size:18px;min-height:52px">'+
+  '<div class="pdvKeys">'+[['F2','Pagar'],['F3','Buscar'],['F4','Cancelar'],['F6','Cliente'],['F7','Desconto'],['F8','Histórico']].map(([k,t])=>'<button type="button" class="ghost" data-act="pdvKey" data-k="'+k+'"><kbd>'+k+'</kbd>'+t+'</button>').join('')+'</div>'+
+  '<div id="pdvL"><div id="pdvR"></div><div id="pdvC" style="margin-top:12px"></div></div></div>'+
+  '<div class="card" id="pdvS"></div></div><div id="pdvBar"><span>● '+esc(mode==='api'?'Servidor conectado':'Modo local')+'</span><span>Operador: '+esc(myName()||'—')+'</span><span id="pdvClock"></span></div></div>'},
 list(){return ''}};
-function pdvUpdate(){if(!$('#pdvWrap'))return;const t=today(),hj=VS().filter(v=>v.data===t&&v.canal==='PDV'),tt=hj.reduce((a,v)=>a+total(v),0);
+setInterval(()=>{const c=$('#pdvClock');if(c)c.textContent=new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})},15000);
+function pdvUpdate(){if(!$('#pdvWrap'))return;{const c=$('#pdvClock');if(c&&!c.textContent)c.textContent=new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}const t=today(),hj=VS().filter(v=>v.data===t&&v.canal==='PDV'),tt=hj.reduce((a,v)=>a+total(v),0);
   $('#pdvK').innerHTML='<div class="kpis"><div class="kpi r"><span>Vendas no PDV hoje</span><b>'+money(tt)+'</b></div><div class="kpi"><span>Transações</span><b>'+hj.length+'</b></div><div class="kpi"><span>Ticket médio</span><b>'+money(hj.length?tt/hj.length:0)+'</b></div></div>';
   const qv=($('#pdvQ')||{}).value||'',top=!P.res.length&&!qv.trim()?topVendidos(12):[];
   $('#pdvR').innerHTML=P.res.length?'<div style="margin-top:8px">'+P.res.map((i,k)=>'<button class="ghost" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;color:var(--ink);border-bottom:1px solid var(--line);border-radius:0" data-act="pdvAdd" data-id="'+esc(i.id)+'">'+thumb(i,44)+'<span style="flex:1;text-align:left">'+esc(i.nome)+(i.codigo?' <span class="small muted">'+esc(i.codigo)+'</span>':'')+(i.tipo==='produto'?' <span class="small muted">· estoque '+esc(num(i.estoque))+'</span>':'')+(i.cor||i.subcategoria?'<div class="small muted">'+esc([i.subcategoria,i.cor].filter(Boolean).join(' · '))+'</div>':'')+'</span><b>'+money(i.preco)+'</b></button>').join('')+'</div>':
@@ -1605,6 +1615,10 @@ document.addEventListener('click',async ev=>{
   case 'osSt':Q.osSt=b.dataset.k;Q.osLim=50;render();break;
   case 'osP':Q.osP=b.dataset.k;render();break;
   case 'osRes':Q.osRes=!Q.osRes;render();break;
+  case 'pdvWin':{const w=window.open(location.origin+location.pathname+'?pdv=1#pdv','psPDV','popup=yes,width='+screen.availWidth+',height='+screen.availHeight+',left=0,top=0');if(!w)toast('O navegador bloqueou a janela. Permita pop-ups para este site.');else w.focus();break}
+  case 'pdvFs':{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){toast('Use a tecla F11.')}break}
+  case 'pdvClose':window.close();break;
+  case 'pdvKey':document.dispatchEvent(new KeyboardEvent('keydown',{key:b.dataset.k,bubbles:true}));break;
   case 'metasCfg':{const M=S.cfg.metas||{},ns=[...new Set([...tecList(),...metasHoje().map(x=>x.nome),...Object.keys(M.ind||{})])].filter(n=>n!=='Sem responsável');
     openModal('<form id="f"><h3>Metas diárias</h3><div class="grid"><label>Meta diária da loja (R$)<input name="geral" inputmode="decimal" value="'+esc(M.geral?dec(M.geral):'')+'"></label><label>Meta individual padrão (R$)<input name="padrao" inputmode="decimal" value="'+esc(M.padrao?dec(M.padrao):'')+'"></label></div><h4>Meta por pessoa (em branco = padrão)</h4><div class="grid">'+ns.map((n,k)=>'<label>'+esc(n)+'<input name="ind'+k+'" data-n="'+esc(n)+'" inputmode="decimal" value="'+esc((M.ind||{})[n]?dec(M.ind[n]):'')+'"></label>').join('')+'</div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar metas</button></div></form>',
     async f=>{const ind={};f.querySelectorAll('[data-n]').forEach(i=>{if(num(i.value)>0)ind[i.dataset.n]=num(i.value)});await saveCfg({...S.cfg,metas:{geral:num(f.elements.geral.value),padrao:num(f.elements.padrao.value),ind}});closeModal();toast('Metas salvas')});break}
