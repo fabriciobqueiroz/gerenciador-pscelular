@@ -993,7 +993,7 @@ function waModal(title,msg,clienteId,apiBtn){const c=byId('clientes',clienteId)|
 const P={cart:[],clienteId:'',desconto:0,res:[]};
 const pdvSub=()=>P.cart.reduce((a,l)=>a+l.qtd*l.preco,0),pdvTot=()=>Math.max(0,pdvSub()-P.desconto);
 const PDVFULL=/[?&]pdv=1/.test(location.search);if(PDVFULL)document.documentElement.classList.add('pdvfull-pre');
-V.pdv={page(){document.body.classList.toggle('pdvfull',PDVFULL);return '<div id="pdvWrap"><div class="bar" style="margin-bottom:12px"><div><h2>PDV</h2><p class="sub">Operador: <b>'+esc(myName()||'—')+'</b> · '+new Date().toLocaleDateString('pt-BR')+'</p></div><div class="tools">'+(PDVFULL?'<button data-act="pdvFs">⛶ Tela cheia (F11)</button><button data-act="pdvClose">Fechar PDV</button>':'<button class="pri" data-act="pdvWin">⛶ Abrir PDV em janela própria</button><a class="btn" href="#vendas">Vendas</a><a class="btn" href="#orcamentos">Orçamentos</a>')+'</div></div>'+
+V.pdv={page(){document.body.classList.toggle('pdvfull',PDVFULL);return '<div id="pdvWrap"><div class="bar" style="margin-bottom:12px"><div><h2>PDV</h2><p class="sub">Operador: <b>'+esc(myName()||'—')+'</b> · '+new Date().toLocaleDateString('pt-BR')+'</p></div><div class="tools">'+(PDVFULL?'<button data-act="pdvFs">⛶ Tela cheia (F11)</button><button data-act="pdvClose">Fechar PDV</button>':'<button class="pri" data-act="pdvWin">⛶ Abrir PDV em nova aba</button><a class="btn" href="#vendas">Vendas</a><a class="btn" href="#orcamentos">Orçamentos</a>')+'</div></div>'+
   '<div id="pdvK"></div><div class="cols" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start">'+
   '<div class="card"><input id="pdvQ" type="search" placeholder="Digite o código de barras ou o nome do produto (F3)" autocomplete="off" style="font-size:18px;min-height:52px">'+
   '<div class="pdvKeys">'+[['F2','Pagar'],['F3','Buscar'],['F4','Cancelar'],['F6','Cliente'],['F7','Desconto'],['F8','Histórico']].map(([k,t])=>'<button type="button" class="ghost" data-act="pdvKey" data-k="'+k+'"><kbd>'+k+'</kbd>'+t+'</button>').join('')+'</div>'+
@@ -1615,7 +1615,7 @@ document.addEventListener('click',async ev=>{
   case 'osSt':Q.osSt=b.dataset.k;Q.osLim=50;render();break;
   case 'osP':Q.osP=b.dataset.k;render();break;
   case 'osRes':Q.osRes=!Q.osRes;render();break;
-  case 'pdvWin':{const w=window.open(location.origin+location.pathname+'?pdv=1#pdv','psPDV','popup=yes,width='+screen.availWidth+',height='+screen.availHeight+',left=0,top=0');if(!w)toast('O navegador bloqueou a janela. Permita pop-ups para este site.');else w.focus();break}
+  case 'pdvWin':{const w=window.open(location.origin+location.pathname+'?pdv=1#pdv','psPDV');if(!w)toast('O navegador bloqueou a nova aba. Permita pop-ups para este site.');else w.focus();break}
   case 'pdvFs':{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){toast('Use a tecla F11.')}break}
   case 'pdvClose':window.close();break;
   case 'pdvKey':document.dispatchEvent(new KeyboardEvent('keydown',{key:b.dataset.k,bubbles:true}));break;
