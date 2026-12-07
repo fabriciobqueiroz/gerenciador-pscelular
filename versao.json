@@ -1,8 +1,9 @@
 {
- "versao": "1.18.2",
+ "versao": "1.18.3",
  "data": "2026-12-07",
  "novidades": [
-  "Metas: produção do dia por usuário — reparos concluídos, O.S. entregues e vendas (quantidade e valor)"
+  "Metas separadas de produção (serviços concluídos + vendas) e de entrega (O.S. entregues), com o total somado",
+  "Listas clicáveis das O.S. e vendas do dia em cada usuário"
  ],
  "arquivos": [
   "index.html",
