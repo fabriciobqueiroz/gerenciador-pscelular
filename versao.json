@@ -1,9 +1,8 @@
 {
- "versao": "1.18.3",
- "data": "2026-12-07",
+ "versao": "1.18.4",
+ "data": "2026-12-09",
  "novidades": [
-  "Metas separadas de produção (serviços concluídos + vendas) e de entrega (O.S. entregues), com o total somado",
-  "Listas clicáveis das O.S. e vendas do dia em cada usuário"
+  "Etiquetas do aparelho na O.S. (34×22, 3 por O.S.): número da O.S., cliente, telefone, aparelho e defeito"
  ],
  "arquivos": [
   "index.html",
