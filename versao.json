@@ -1,8 +1,8 @@
 {
- "versao": "1.18.5",
+ "versao": "1.18.6",
  "data": "2026-12-09",
  "novidades": [
-  "Recibo de entrega: termo de garantia só na via do cliente"
+  "Impressão térmica 80 mm ajustada à largura útil de 72 mm (não corta mais à direita); largura e ajuste configuráveis em Empresa"
  ],
  "arquivos": [
   "index.html",
