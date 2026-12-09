@@ -1,8 +1,8 @@
 {
- "versao": "1.18.6",
+ "versao": "1.18.7",
  "data": "2026-12-09",
  "novidades": [
-  "Impressão térmica 80 mm ajustada à largura útil de 72 mm (não corta mais à direita); largura e ajuste configuráveis em Empresa"
+  "Cores nas situações da O.S. (Reparado Entregue azul, Aguardando Retirada laranja) e tela para editar as cores em Empresa"
  ],
  "arquivos": [
   "index.html",
