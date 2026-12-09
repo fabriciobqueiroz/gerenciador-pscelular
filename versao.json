@@ -1,8 +1,8 @@
 {
- "versao": "1.18.4",
+ "versao": "1.18.5",
  "data": "2026-12-09",
  "novidades": [
-  "Etiquetas do aparelho na O.S. (34×22, 3 por O.S.): número da O.S., cliente, telefone, aparelho e defeito"
+  "Recibo de entrega: termo de garantia só na via do cliente"
  ],
  "arquivos": [
   "index.html",
