@@ -830,9 +830,9 @@ function padInit(seq){padSeq=(seq||[]).map(Number);const svg=$('#padSvg');if(!sv
 /* impressão */
 async function printDoc(name,html){
   if(mode==='api'){
-    const doc=html.replace('<body ','<body data-x="1" ').replace('</body>','<script>window.onafterprint=function(){setTimeout(function(){window.close()},300)};'+(html.includes('size:80mm auto')?'window.addEventListener("load",function(){try{var h=Math.ceil(Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)*25.4/96)+6;var st=document.createElement("style");st.textContent="@page{size:80mm "+h+"mm;margin:0}";document.head.appendChild(st)}catch(e){}});':'')+'<\/script></body>');
+    const doc=html.replace('<body ','<body data-x="1" ').replace('</body>','<script>window.onafterprint=function(){setTimeout(function(){window.close()},300)};<\/script></body>');
     try{const w=window.open('','_blank');if(w&&w.document){w.document.open();w.document.write(doc);w.document.close();try{w.focus()}catch(e){}return true}}catch(e){}
-    try{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;top:0;width:80mm;height:2000px;border:0;background:#fff';f.srcdoc=html.includes('size:80mm auto')?html.replace('</body>','<script>window.addEventListener("load",function(){try{var h=Math.ceil(Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)*25.4/96)+6;var st=document.createElement("style");st.textContent="@page{size:80mm "+h+"mm;margin:0}";document.head.appendChild(st)}catch(e){}})<\/script></body>'):html;document.body.appendChild(f);setTimeout(()=>f.remove(),120000);return true}catch(e){}}
+    try{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;top:0;width:80mm;height:2000px;border:0;background:#fff';f.srcdoc=html;document.body.appendChild(f);setTimeout(()=>f.remove(),120000);return true}catch(e){}}
   const ok=await download(name,html,'text/html');if(ok)toast('Abra o arquivo baixado: ele abre pronto para imprimir.');return ok}
 function osCupom(o){const e=S.cfg,c=byId('clientes',o.clienteId)||{},ck=o.check||{},L=o.linhas||[],vias=String(cfg('osVias')||'2');
   const ln=(a,b)=>b?'<div><b>'+esc(a)+':</b> '+esc(b)+'</div>':'';

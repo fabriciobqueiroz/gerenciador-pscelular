@@ -1,8 +1,8 @@
 {
- "versao": "1.18.9",
+ "versao": "1.18.10",
  "data": "2026-12-09",
  "novidades": [
-  "Cupom 80 mm: altura exata também quando o navegador bloqueia a janela de impressão"
+  "Cupom 80 mm volta a começar no topo do papel (sem centralizar em papel longo)"
  ],
  "arquivos": [
   "index.html",
