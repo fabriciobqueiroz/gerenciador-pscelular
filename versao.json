@@ -1,8 +1,9 @@
 {
- "versao": "1.18.10",
+ "versao": "1.19.0",
  "data": "2026-12-09",
  "novidades": [
-  "Cupom 80 mm volta a começar no topo do papel (sem centralizar em papel longo)"
+  "Escolha da via ao imprimir (só loja, só cliente ou as duas) na O.S. e no recibo de entrega",
+  "Caixa \"Sem acessórios\" na O.S."
  ],
  "arquivos": [
   "index.html",
