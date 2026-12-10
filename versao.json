@@ -1,8 +1,8 @@
 {
- "versao": "1.18.7",
+ "versao": "1.18.8",
  "data": "2026-12-09",
  "novidades": [
-  "Cores nas situações da O.S. (Reparado Entregue azul, Aguardando Retirada laranja) e tela para editar as cores em Empresa"
+  "Cupom 80 mm: página com a altura exata do conteúdo (evita página gigante em impressora compartilhada)"
  ],
  "arquivos": [
   "index.html",
