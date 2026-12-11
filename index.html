@@ -246,13 +246,14 @@ const subT=(l,t)=>sub((l||[]).filter(x=>(x.tipo||'produto')===t));
 const total=d=>Math.max(0,sub(d.linhas)-num(d.desconto));
 const nextNum=c=>S[c].reduce((m,x)=>Math.max(m,+x.num||0),0)+1;
 const nextOS=()=>Math.max(nextNum('os'),num(cfg('osInicial'))||1);
-const osFat=o=>!OS_NOFAT.includes(o.status)&&total(o)>0;
+const semCob=o=>o.status==='Entregue sem Reparo'&&!o.cobrarSR;
+const osFat=o=>!OS_NOFAT.includes(o.status)&&!semCob(o)&&total(o)>0;
 const consumes=o=>o&&!OS_NOFAT.includes(o.status)&&o.status!=='Entregue sem Reparo';
 const equip=o=>[o.marca,o.modelo,o.cor].filter(Boolean).join(' ')||o.equipamento||'';
 /* pagamentos da OS (parcelas) */
 const parc=o=>Array.isArray(o.parcelas)?o.parcelas:(o.pago?[{valor:total(o),venc:o.dataPag||o.conclusao||o.abertura,forma:o.forma||'PIX',pago:true,dataPag:o.dataPag||o.abertura}]:[]);
 const osPago=o=>parc(o).filter(p=>p.pago).reduce((a,p)=>a+num(p.valor),0);
-const osAberto=o=>Math.max(0,total(o)-osPago(o));
+const osAberto=o=>semCob(o)?0:Math.max(0,total(o)-osPago(o));
 async function adjustStock(oldL,newL,ctx){ctx=ctx||{};
   const delta={},preco={};
   (oldL||[]).forEach(l=>{if(l.itemId)delta[l.itemId]=(delta[l.itemId]||0)+num(l.qtd)});
@@ -754,7 +755,7 @@ list(){const all=this.rows(),r=all.slice(0,Q.osLim),t=today();
   const tf=all.filter(osFat);
   return '<p class="small muted" style="margin:0 0 8px">'+all.length+' O.S.'+(Q.osRes?' · Faturamento '+money(tf.reduce((a,o)=>a+total(o),0))+' · Pendente '+money(tf.reduce((a,o)=>a+osAberto(o),0)):'')+'</p>'+
   '<table class="stack"><thead><tr><th>Nº OS / status</th><th>Cliente</th><th>Equipamento / defeito</th><th>Datas</th><th class="n">Total</th><th>Financeiro</th><th></th></tr></thead><tbody>'+
-  r.map(o=>{const pend=osAberto(o);const fin=!osFat(o)?'<span class="muted">—</span>':pend<0.005?'<span class="chip ok">Pago</span>':'<span class="chip '+(osPago(o)>0?'wait':'open')+'">Pendente</span><div class="small n" style="text-align:left">'+money(pend)+'</div>';
+  r.map(o=>{const pend=osAberto(o);const fin=semCob(o)&&total(o)>0?'<span class="chip" title="Orçamento não executado: não entra no faturamento nem fica pendente">Sem cobrança</span><div class="small muted" style="text-align:left">orçado '+money(total(o))+'</div>':!osFat(o)?'<span class="muted">—</span>':pend<0.005?'<span class="chip ok">Pago</span>':'<span class="chip '+(osPago(o)>0?'wait':'open')+'">Pendente</span><div class="small n" style="text-align:left">'+money(pend)+'</div>';
   return '<tr><td><div class="osn">OS '+esc(o.num)+'</div><select data-act="osStatus" data-id="'+esc(o.id)+'" aria-label="Status" style="min-height:34px;padding:2px 6px;font-size:14px;margin-top:2px;max-width:190px;'+stStyle(o.status)+'">'+stOpts(o.status).map(s=>opt(s,s,o.status)).join('')+'</select></td>'+
   '<td>'+esc(cliNome(o.clienteId))+'<div class="small" style="color:'+((o.tecnicos||[])[0]?'var(--mute)':'var(--warn)')+'">🔧 '+esc((o.tecnicos||[])[0]||'Técnico a definir')+'</div></td><td>'+esc(o.modelo||o.equipamento)+'<span class="small muted"> · '+esc(o.marca)+'</span>'+(o.defeito?'<div class="small muted" style="max-width:230px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden" title="'+esc(o.defeito)+'">'+esc(o.defeito)+'</div>':'')+'</td>'+
   '<td class="small" style="white-space:nowrap">'+fdate(o.abertura)+'<br><span style="color:'+(o.previsao&&o.previsao<t&&!OS_CLOSED.includes(o.status)?'var(--warn)':'var(--mute)')+'">Prev. '+fdate(o.previsao)+'</span>'+(o.conclusao?'<br><span style="color:var(--teal)">Concl. '+fdate(o.conclusao)+'</span>':'')+'</td>'+
@@ -778,7 +779,7 @@ function osForm(o,orc){const isNew=!o;const t=today();LN.ctx={tipo:'os',id:o&&o.
   '<label>Marca<input name="marca" value="'+esc(o.marca)+'" placeholder="Ex.: Samsung"></label><label>Modelo<input name="modelo" required value="'+esc(o.modelo||o.equipamento)+'" placeholder="Ex.: Galaxy A32"></label><label>Cor<input name="cor" value="'+esc(o.cor)+'"></label>'+
   '<label>IMEI / nº de série<input name="imei" value="'+esc(o.imei)+'"></label><label>Senha / PIN (texto)<input name="senha" value="'+esc(o.senha)+'" autocomplete="off" placeholder="Se for padrão, desenhe abaixo"></label><div><label>Acessórios deixados<input name="acessorios" value="'+esc(o.acessorios)+'" placeholder="Capinha, chip, carregador…"'+(/^sem acess/i.test(o.acessorios||'')?' readonly':'')+'></label><label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-weight:400;margin-top:6px;cursor:pointer"><input type="checkbox" id="semAcess" style="width:auto;min-height:0;margin:0"'+(/^sem acess/i.test(o.acessorios||'')?' checked':'')+'> Sem acessórios</label></div></div>'+
   '<div class="pad"><svg id="padSvg" viewBox="0 0 300 300" role="img" aria-label="Desenhe o padrão de desbloqueio"></svg><div><b>Padrão de desbloqueio</b><p class="small muted" style="margin:4px 0 8px;max-width:300px">Se o aparelho usa desenho, arraste o mouse (ou o dedo) ligando as bolinhas na ordem que o cliente informar. A primeira bolinha fica marcada.</p><p class="small" id="padTxt"></p><button type="button" data-act="padClear">Limpar desenho</button></div></div>'+
-  '<h4>Andamento</h4><div class="grid"><label>Status<select name="status" style="'+stStyle(o.status)+'">'+stOpts(o.status).map(s=>opt(s,s,o.status)).join('')+'</select></label>'+
+  '<h4>Andamento</h4><div class="grid"><div><label>Status<select name="status" style="'+stStyle(o.status)+'">'+stOpts(o.status).map(s=>opt(s,s,o.status)).join('')+'</select></label><label id="cobSRw" style="display:'+(o.status==='Entregue sem Reparo'?'flex':'none')+';flex-direction:row;align-items:center;gap:6px;font-weight:400;margin-top:6px;cursor:pointer"><input type="checkbox" name="cobrarSR" style="width:auto;min-height:0;margin:0"'+(o.cobrarSR?' checked':'')+'> Cobrar mesmo sem reparo (ex.: taxa de avaliação)</label></div>'+
   '<label>Data inicial<input type="date" name="abertura" required value="'+esc(o.abertura)+'"></label><label>Previsão de entrega<input type="date" name="previsao" value="'+esc(o.previsao)+'"></label><label>Data de conclusão<input type="date" name="conclusao" value="'+esc(o.conclusao)+'"></label></div>'+
   '<div class="grid" style="margin-bottom:6px"><label>Técnico responsável<select name="tecResp">'+opt('','— A definir depois —',(o.tecnicos||[])[0]||'')+techs.map(n=>opt(n,n,(o.tecnicos||[])[0]||'')).join('')+'</select></label>'+(techs.length>1?'<div><span class="small muted">Técnicos auxiliares (opcional)</span><div class="techs">'+techs.map(n=>'<label class="chk"><input type="checkbox" name="tec" value="'+esc(n)+'"'+((o.tecnicos||[]).slice(1).includes(n)?' checked':'')+'> '+esc(n)+'</label>').join('')+'</div></div>':'')+'</div>'+
   '<h4>Relato e diagnóstico</h4><div class="grid"><label class="full">Defeito relatado pelo cliente<textarea name="defeito">'+esc(o.defeito)+'</textarea></label></div>'+preBlock(o)+'<div class="grid">'+
@@ -797,7 +798,7 @@ function osForm(o,orc){const isNew=!o;const t=today();LN.ctx={tipo:'os',id:o&&o.
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim()){const dd=cliDup('doc',d.novoDoc);if(dd.length){toast('Este CPF/CNPJ já é de '+dd[0].nome+'. Use “Usar este cliente”.');return}}
     if(isNew&&!clienteId&&d.novoNome&&d.novoNome.trim())clienteId=await save('clientes',{nome:d.novoNome.trim(),telefone:(d.novoTel||'').trim(),doc:(d.novoDoc||'').trim(),telefone2:(d.novoTel2||'').trim(),autorizado:(d.novoAut||'').trim()});
     const n={...o,padrao:padSeq.slice(),clienteId,marca:d.marca.trim(),modelo:d.modelo.trim(),cor:d.cor.trim(),imei:d.imei.trim(),senha:d.senha,acessorios:d.acessorios,status:d.status,abertura:d.abertura,previsao:d.previsao,conclusao:d.conclusao,
-      tecnicos,defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,fotos:OSF.list.slice(),detEntrada:d.detEntrada||'',detReparo:d.detReparo||'',detSaida:d.detSaida||'',pre:preFromForm(d,o.pre),check,linhas,desconto:num(d.desconto),descTipo:d.descTipo||'R$',descPct:d.descTipo==='%'?num(d.descVal):'',garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:parc(o).map(p=>({...p}))};
+      tecnicos,cobrarSR:!!(f.elements.cobrarSR&&f.elements.cobrarSR.checked),defeito:d.defeito,laudo:d.laudo,obsInt:d.obsInt,fotos:OSF.list.slice(),detEntrada:d.detEntrada||'',detReparo:d.detReparo||'',detSaida:d.detSaida||'',pre:preFromForm(d,o.pre),check,linhas,desconto:num(d.desconto),descTipo:d.descTipo||'R$',descPct:d.descTipo==='%'?num(d.descVal):'',garantiaDias:d.garantiaDias===''?'':num(d.garantiaDias),parcelas:parc(o).map(p=>({...p}))};
     if(!isNew){const fr=byId('os',o.id);if(fr){if(fr.trk)n.trk=fr.trk;if(fr.aprovCli&&JSON.stringify(fr.aprovCli)!==JSON.stringify(o.aprovCli||null)){n.aprovCli=fr.aprovCli;n.historico=fr.historico;if(d.status===o.status){n.status=fr.status;o={...o,status:fr.status}}}}}
     delete n.equipamento;delete n.pago;delete n.dataPag;delete n.venc;
     if(consumes(n)){const se=stockErr(linhas,consumes(o)&&!isNew?o.linhas:[]);if(se&&!confirm(se.replace(/ Corrija.*$/,'')+'\n\nLançar mesmo assim? O estoque deste produto ficará negativo.'))return}
@@ -1731,7 +1732,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset&&t.
   if(t.closest('#parcs'))recalc();
   if(t.id==='lnCat'){lnSearch();$('#lnQ').focus();return}
   if(t.name==='descTipo'){recalc();return}
-  if(t.name==='status'&&t.tagName==='SELECT'&&t.closest('#f')){t.style.cssText=stStyle(t.value)}
+  if(t.name==='status'&&t.tagName==='SELECT'&&t.closest('#f')){t.style.cssText=stStyle(t.value);const w=$('#cobSRw');if(w)w.style.display=t.value==='Entregue sem Reparo'?'flex':'none'}
   if(t.id==='semAcess'){const i=t.closest('div').querySelector('[name=acessorios]');if(i){if(t.checked){i.value='Sem acessórios';i.readOnly=true}else{i.value='';i.readOnly=false;i.focus()}}return}
   if(t.dataset.act==='osStatus'){t.style.cssText='min-height:34px;padding:2px 6px;font-size:14px;margin-top:2px;max-width:190px;'+stStyle(t.value);const o=byId('os',t.dataset.id);if(!o)return;const n={...o,status:t.value};
     if(OS_ENTREGUE.includes(n.status)&&!n.conclusao)n.conclusao=today();hist(n,'Status: '+o.status+' → '+n.status);

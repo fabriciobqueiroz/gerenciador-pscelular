@@ -1,9 +1,8 @@
 {
- "versao": "1.19.0",
+ "versao": "1.19.1",
  "data": "2026-12-09",
  "novidades": [
-  "Escolha da via ao imprimir (só loja, só cliente ou as duas) na O.S. e no recibo de entrega",
-  "Caixa \"Sem acessórios\" na O.S."
+  "Entregue sem Reparo não fica pendente nem entra no faturamento (orçamento continua registrado); opção para cobrar taxa de avaliação"
  ],
  "arquivos": [
   "index.html",
