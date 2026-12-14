@@ -204,15 +204,22 @@ switch ($a) {
     }
     out(['ok' => true, 'chamadas' => $r]);
   }
+  case 'rastreio_chave': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (array_key_exists('chave', $in)) { $k = trim((string)$in['chave']); if (strlen($k) > 200 || preg_match('/\s/', $k)) out(['erro' => 'Chave inválida'], 400); kvSet($pdo, 'r17_key', $k); }
+    $k = kvGet($pdo, 'r17_key'); $cfgk = defined('RASTREIO_17TRACK_KEY') && RASTREIO_17TRACK_KEY !== '';
+    out(['ok' => true, 'ligado' => ($k !== '' || $cfgk), 'final' => $k !== '' ? substr($k, -4) : '']);
+  }
   case 'rastreio': {
     $cod = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($in['codigo'] ?? '')));
     if ($cod === '' || strlen($cod) > 40) out(['erro' => 'Código inválido'], 400);
-    if (!defined('RASTREIO_17TRACK_KEY') || RASTREIO_17TRACK_KEY === '') out(['ok' => true, 'semChave' => true]);
+    $k17 = kvGet($pdo, 'r17_key'); if ($k17 === '' && defined('RASTREIO_17TRACK_KEY')) $k17 = (string)RASTREIO_17TRACK_KEY;
+    if ($k17 === '') out(['ok' => true, 'semChave' => true]);
     if (!function_exists('curl_init')) out(['erro' => 'Servidor sem cURL'], 500);
-    $t17 = function (string $ep, array $body) {
+    $t17 = function (string $ep, array $body) use ($k17) {
       $c = curl_init('https://api.17track.net/track/v2.4/' . $ep);
       curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', '17token: ' . RASTREIO_17TRACK_KEY]]);
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', '17token: ' . $k17]]);
       $r = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
       $j = json_decode((string)$r, true); return is_array($j) ? $j + ['_http' => $code] : ['_http' => $code];
     };

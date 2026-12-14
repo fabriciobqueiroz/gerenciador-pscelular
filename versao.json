@@ -1,8 +1,8 @@
 {
- "versao": "1.21.1",
+ "versao": "1.21.2",
  "data": "2026-12-14",
  "novidades": [
-  "Peças a caminho: mensagem clara quando a consulta automática ainda não está ligada"
+  "Peças a caminho: campo para ligar a consulta automática (chave 17TRACK) pelo próprio sistema"
  ],
  "arquivos": [
   "index.html",
