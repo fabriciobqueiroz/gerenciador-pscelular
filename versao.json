@@ -1,8 +1,8 @@
 {
- "versao": "1.21.0",
+ "versao": "1.21.1",
  "data": "2026-12-14",
  "novidades": [
-  "Peças a caminho: código de rastreio das peças encomendadas, ligado à O.S., com status do envio"
+  "Peças a caminho: mensagem clara quando a consulta automática ainda não está ligada"
  ],
  "arquivos": [
   "index.html",

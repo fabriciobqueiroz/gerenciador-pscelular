@@ -207,7 +207,7 @@ switch ($a) {
   case 'rastreio': {
     $cod = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($in['codigo'] ?? '')));
     if ($cod === '' || strlen($cod) > 40) out(['erro' => 'Código inválido'], 400);
-    if (!defined('RASTREIO_17TRACK_KEY') || RASTREIO_17TRACK_KEY === '') out(['ok' => false, 'semChave' => true]);
+    if (!defined('RASTREIO_17TRACK_KEY') || RASTREIO_17TRACK_KEY === '') out(['ok' => true, 'semChave' => true]);
     if (!function_exists('curl_init')) out(['erro' => 'Servidor sem cURL'], 500);
     $t17 = function (string $ep, array $body) {
       $c = curl_init('https://api.17track.net/track/v2.4/' . $ep);
