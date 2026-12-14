@@ -1,8 +1,8 @@
 {
- "versao": "1.20.0",
+ "versao": "1.20.1",
  "data": "2026-12-14",
  "novidades": [
-  "Fila do WhatsApp: avisos de O.S. prontos para enviar com 1 clique pelo WhatsApp da loja, enquanto a Meta não libera o automático"
+  "Tipo de aparelho na O.S. (celular, smartwatch, tablet, notebook…)"
  ],
  "arquivos": [
   "index.html",
