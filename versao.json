@@ -1,8 +1,8 @@
 {
- "versao": "1.20.1",
+ "versao": "1.21.0",
  "data": "2026-12-14",
  "novidades": [
-  "Tipo de aparelho na O.S. (celular, smartwatch, tablet, notebook…)"
+  "Peças a caminho: código de rastreio das peças encomendadas, ligado à O.S., com status do envio"
  ],
  "arquivos": [
   "index.html",

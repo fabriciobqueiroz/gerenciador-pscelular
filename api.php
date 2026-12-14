@@ -26,7 +26,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $a !== 'me') out(['erro' => 'Método inválido'], 405);
 
-const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras'];
+const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios'];
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
@@ -203,6 +203,35 @@ switch ($a) {
       $j = graph('GET', $q[0], (string)WA_TOKEN, $q[1]); $r[] = ['path' => preg_replace('/^\d+/', 'WABA', $q[0]), 'ok' => empty($j['error']), 'code' => $j['_code'], 'erro' => $j['error']['message'] ?? ''];
     }
     out(['ok' => true, 'chamadas' => $r]);
+  }
+  case 'rastreio': {
+    $cod = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($in['codigo'] ?? '')));
+    if ($cod === '' || strlen($cod) > 40) out(['erro' => 'Código inválido'], 400);
+    if (!defined('RASTREIO_17TRACK_KEY') || RASTREIO_17TRACK_KEY === '') out(['ok' => false, 'semChave' => true]);
+    if (!function_exists('curl_init')) out(['erro' => 'Servidor sem cURL'], 500);
+    $t17 = function (string $ep, array $body) {
+      $c = curl_init('https://api.17track.net/track/v2.4/' . $ep);
+      curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', '17token: ' . RASTREIO_17TRACK_KEY]]);
+      $r = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
+      $j = json_decode((string)$r, true); return is_array($j) ? $j + ['_http' => $code] : ['_http' => $code];
+    };
+    $reg = kvGet($pdo, 'r17_' . $cod);
+    if ($reg === '') { $rr = $t17('register', [['number' => $cod, 'lang' => 'pt']]); kvSet($pdo, 'r17_' . $cod, '1'); }
+    $j = $t17('gettrackinfo', [['number' => $cod]]);
+    $acc = $j['data']['accepted'][0] ?? null;
+    if (!$acc) {
+      $e = $j['data']['rejected'][0]['error'] ?? null;
+      if ($e && (int)($e['code'] ?? 0) === -18019902) kvSet($pdo, 'r17_' . $cod, '');
+      out(['ok' => true, 'pendente' => true, 'msg' => $e['message'] ?? ('Sem resposta do rastreador (' . ($j['_http'] ?? 0) . ')')]);
+    }
+    $ti = $acc['track_info'] ?? [];
+    $ev = [];
+    foreach (($ti['tracking']['providers'] ?? []) as $pv) foreach (($pv['events'] ?? []) as $x) {
+      $ev[] = ['em' => (string)($x['time_iso'] ?? $x['time_utc'] ?? ''), 'desc' => (string)($x['description'] ?? ''), 'local' => (string)($x['location'] ?? '')];
+      if (count($ev) >= 30) break 2;
+    }
+    out(['ok' => true, 'status' => (string)($ti['latest_status']['status'] ?? ''), 'sub' => (string)($ti['latest_status']['sub_status'] ?? ''), 'eventos' => $ev]);
   }
   case 'wa_desconectar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
