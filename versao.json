@@ -1,8 +1,8 @@
 {
- "versao": "1.19.1",
- "data": "2026-12-09",
+ "versao": "1.20.0",
+ "data": "2026-12-14",
  "novidades": [
-  "Entregue sem Reparo não fica pendente nem entra no faturamento (orçamento continua registrado); opção para cobrar taxa de avaliação"
+  "Fila do WhatsApp: avisos de O.S. prontos para enviar com 1 clique pelo WhatsApp da loja, enquanto a Meta não libera o automático"
  ],
  "arquivos": [
   "index.html",
