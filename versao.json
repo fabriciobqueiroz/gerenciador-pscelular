@@ -1,8 +1,8 @@
 {
- "versao": "1.26.2",
+ "versao": "1.27.0",
  "data": "2026-12-14",
  "novidades": [
-  "Notas registradas com botões PDF e XML; \"Nota fiscal\" no menu ⋯ da O.S."
+  "Notas fiscais: aba \"Notas emitidas\" no topo, com situação no Sistema Nacional, PDF e XML de cada nota"
  ],
  "arquivos": [
   "index.html",
