@@ -1,8 +1,8 @@
 {
- "versao": "1.27.0",
+ "versao": "1.27.1",
  "data": "2026-12-14",
  "novidades": [
-  "Notas fiscais: aba \"Notas emitidas\" no topo, com situação no Sistema Nacional, PDF e XML de cada nota"
+  "Impressões (DANFSe, recibos, etiquetas) com botões \"Voltar ao sistema\" e \"Imprimir / Salvar PDF\" — útil no iPhone"
  ],
  "arquivos": [
   "index.html",

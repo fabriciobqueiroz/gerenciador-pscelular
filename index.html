@@ -832,7 +832,8 @@ function padInit(seq){padSeq=(seq||[]).map(Number);const svg=$('#padSvg');if(!sv
 /* impressão */
 async function printDoc(name,html){
   if(mode==='api'){
-    const doc=html.replace('<body ','<body data-x="1" ').replace('</body>','<script>window.onafterprint=function(){setTimeout(function(){window.close()},300)};<\/script></body>');
+    const bar='<div class="gfbar" style="position:sticky;top:0;z-index:99;display:flex;gap:8px;padding:8px;background:#14243d;font-family:Arial,sans-serif"><button type="button" onclick="try{window.close()}catch(e){};setTimeout(function(){location.href=\''+location.origin+'/\'},250)" style="flex:1;padding:12px;font-size:16px;border:0;border-radius:8px;background:#fff;color:#14243d;font-weight:700">← Voltar ao sistema</button><button type="button" onclick="window.print()" style="flex:1;padding:12px;font-size:16px;border:0;border-radius:8px;background:#d6127e;color:#fff;font-weight:700">🖨 Imprimir / Salvar PDF</button></div><style>@media print{.gfbar{display:none!important}}</style>';
+    const doc=html.replace('<body ','<body data-x="1" ').replace(/<body([^>]*)>/,'<body$1>'+bar).replace('</body>','<script>window.onafterprint=function(){setTimeout(function(){window.close()},300)};<\/script></body>');
     try{const w=window.open('','_blank');if(w&&w.document){w.document.open();w.document.write(doc);w.document.close();try{w.focus()}catch(e){}return true}}catch(e){}
     try{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;top:0;width:80mm;height:2000px;border:0;background:#fff';f.srcdoc=html;document.body.appendChild(f);setTimeout(()=>f.remove(),120000);return true}catch(e){}}
   const ok=await download(name,html,'text/html');if(ok)toast('Abra o arquivo baixado: ele abre pronto para imprimir.');return ok}
