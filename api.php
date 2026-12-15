@@ -302,7 +302,7 @@ switch ($a) {
   case 'nfse_danfse': {
     if (!function_exists('nfseHttp')) out(['erro' => 'Atualize o sistema mais uma vez (falta o arquivo nfse_lib.php).'], 500);
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
-    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste'; $ch = preg_replace('/\D/', '', (string)($in['chave'] ?? ''));
+    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste'; $ch = strtoupper(preg_replace('/[^0-9A-Za-z]/', '', (string)($in['chave'] ?? '')));
     if (strlen($ch) !== 50) out(['erro' => 'Chave inválida'], 400);
     try { [$code, $r] = nfseHttp($pdo, 'GET', nfseUrls($amb)['adn'] . '/danfse/' . $ch, null, 'application/pdf'); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
     if ($code !== 200 || substr($r, 0, 4) !== '%PDF') out(['erro' => 'O DANFSe ainda não está disponível (HTTP ' . $code . '). Tente de novo em alguns minutos.'], 502);
