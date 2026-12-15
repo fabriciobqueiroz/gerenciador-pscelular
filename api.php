@@ -245,7 +245,7 @@ switch ($a) {
   case 'cert_info': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $info = json_decode(kvGet($pdo, 'cert_info'), true);
-    out(['ok' => true, 'openssl' => function_exists('openssl_pkcs12_read'), 'cert' => is_array($info) && is_file(certDir() . '/certificado.bin') ? $info : null]);
+    out(['ok' => true, 'prod' => kvGet($pdo, 'nfse_prod') === '1', 'openssl' => function_exists('openssl_pkcs12_read'), 'cert' => is_array($info) && is_file(certDir() . '/certificado.bin') ? $info : null]);
   }
   case 'cert_enviar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
@@ -283,11 +283,18 @@ switch ($a) {
       'cTribNac' => '140101', 'cNBS' => '120011000', 'desc' => mb_substr($desc, 0, 2000), 'valor' => $valor, 'pSN' => (float)($in['pSN'] ?? 6)];
     $ver = (string)($in['versao'] ?? ''); if (!in_array($ver, ['1.00', '1.01', '1.02'], true)) $ver = kvGet($pdo, 'nfse_versao_' . $amb) ?: ($amb === 'producao' ? '1.01' : '1.02'); $d['versao'] = $ver;
     $d['id'] = 'DPS' . $mun . '2' . $cnpj . str_pad((string)$serie, 5, '0', STR_PAD_LEFT) . str_pad((string)$n, 15, '0', STR_PAD_LEFT);
+    $lay = kvGet($pdo, 'nfse_layout_' . $amb); $tent = $amb === 'producao' ? ($lay === 'nt009' ? ['nt009', 'antigo'] : ['antigo', 'nt009']) : ['auto'];
     try {
-      $p = nfseCertPem($pdo); $xml = nfseAssinar(nfseDps($d), $p);
-      [$code, $r] = nfseHttp($pdo, 'POST', nfseUrls($amb)['sefin'] . '/nfse', ['dpsXmlGZipB64' => base64_encode(gzencode($xml))]);
+      $p = nfseCertPem($pdo);
+      foreach ($tent as $ti => $t) {
+        $dd = $d; if ($t === 'nt009') $dd['nt009'] = 1;
+        $xml = nfseAssinar(nfseDps($dd), $p);
+        [$code, $r] = nfseHttp($pdo, 'POST', nfseUrls($amb)['sefin'] . '/nfse', ['dpsXmlGZipB64' => base64_encode(gzencode($xml))]);
+        $j = json_decode($r, true);
+        if (is_array($j) && !empty($j['nfseXmlGZipB64'])) { if ($t !== 'auto') kvSet($pdo, 'nfse_layout_' . $amb, $t); break; }
+        if (!(is_array($j) && preg_match('/E1235/', nfseErros($j)))) break;
+      }
     } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
-    $j = json_decode($r, true);
     if (!is_array($j) || empty($j['nfseXmlGZipB64'])) {
       $m = is_array($j) ? nfseErros($j) : ''; if (preg_match('/E0014|duplic/i', $m)) kvSet($pdo, $kn, (string)$n);
       out(['erro' => 'Nota recusada pelo Sistema Nacional' . ($m ? ': ' . $m : ' (HTTP ' . $code . ')'), 'http' => $code, 'dps' => $d['id']], 422);
@@ -319,6 +326,13 @@ switch ($a) {
     try { [$code, $r] = nfseHttp($pdo, 'GET', nfseUrls($amb)['adn'] . '/danfse/' . $ch, null, 'application/pdf'); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
     if ($code !== 200 || substr($r, 0, 4) !== '%PDF') out(['erro' => 'O DANFSe ainda não está disponível (HTTP ' . $code . '). Tente de novo em alguns minutos.'], 502);
     out(['ok' => true, 'pdf' => base64_encode($r)]);
+  }
+  case 'nfse_liberar': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $on = !empty($in['ligar']);
+    if ($on) { $info = json_decode(kvGet($pdo, 'cert_info'), true); if (!is_array($info) || !is_file(certDir() . '/certificado.bin')) out(['erro' => 'Instale o certificado antes'], 400); }
+    kvSet($pdo, 'nfse_prod', $on ? '1' : ''); kvSet($pdo, 'nfse_prod_log', json_encode(['on' => $on, 'por' => $me['id'], 'em' => date('c')]));
+    out(['ok' => true, 'prod' => $on]);
   }
   case 'cert_remover': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);

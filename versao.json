@@ -1,8 +1,8 @@
 {
- "versao": "1.25.2",
+ "versao": "1.26.0",
  "data": "2026-12-14",
  "novidades": [
-  "DANFSe: códigos formatados e impressão sem o cabeçalho/rodapé do navegador"
+  "NFS-e: chave para ligar a emissão de verdade (Notas fiscais) e botão \"Emitir NFS-e\" na O.S., com a nota registrada automaticamente"
  ],
  "arquivos": [
   "index.html",

@@ -44,14 +44,17 @@ function nfseDps(array $d): DOMDocument {
   $add = function (DOMElement $pai, string $n, $v = null) use ($x) { $e = $x->createElementNS(NFSE_NS, $n); if ($v !== null) $e->appendChild($x->createTextNode((string)$v)); $pai->appendChild($e); return $e; };
   $inf = $add($root, 'infDPS'); $inf->setAttribute('Id', $d['id']);
   foreach (['tpAmb', 'dhEmi', 'verAplic', 'serie', 'nDPS', 'dCompet', 'tpEmit'] as $k) $add($inf, $k, $d[$k]);
-  $add($inf, 'finNFSe', '0'); $add($inf, 'cLocEmi', $d['cLocEmi']);
+  $nova = version_compare($d['versao'] ?? '1.01', '1.02', '>=') || !empty($d['nt009']);
+  if ($nova) $add($inf, 'finNFSe', '0'); $add($inf, 'cLocEmi', $d['cLocEmi']);
   $pr = $add($inf, 'prest'); $add($pr, 'CNPJ', $d['prestCNPJ']); if ($d['prestFone']) $add($pr, 'fone', $d['prestFone']); if ($d['prestEmail']) $add($pr, 'email', $d['prestEmail']);
   $rt = $add($pr, 'regTrib'); $add($rt, 'opSimpNac', '3'); $add($rt, 'regApTribSN', '1'); $add($rt, 'regEspTrib', '0');
   if ($d['tomaDoc'] !== '') { $to = $add($inf, 'toma'); $add($to, strlen($d['tomaDoc']) === 14 ? 'CNPJ' : 'CPF', $d['tomaDoc']); $add($to, 'xNome', $d['tomaNome']);
     if ($d['tomaFone']) $add($to, 'fone', $d['tomaFone']); if ($d['tomaEmail']) $add($to, 'email', $d['tomaEmail']); }
   if (version_compare($d['versao'] ?? '1.01', '1.02', '>=')) $add($inf, 'indDest', '0');
   $sv = $add($inf, 'serv'); $lp = $add($sv, 'locPrest'); $add($lp, 'cLocPrestacao', $d['cLocEmi']);
-  $cs = $add($sv, 'cServ'); $add($cs, 'cTribNac', $d['cTribNac']); if ($d['cNBS']) $add($cs, 'cNBS', $d['cNBS']); $add($cs, 'xDescServ', $d['desc']);
+  $cs = $add($sv, 'cServ'); $add($cs, 'cTribNac', $d['cTribNac']);
+  if ($nova) { if ($d['cNBS']) $add($cs, 'cNBS', $d['cNBS']); $add($cs, 'xDescServ', $d['desc']); }
+  else { $add($cs, 'xDescServ', $d['desc']); if ($d['cNBS']) $add($cs, 'cNBS', $d['cNBS']); }
   $va = $add($inf, 'valores'); $vp = $add($va, 'vServPrest'); $add($vp, 'vServ', number_format($d['valor'], 2, '.', ''));
   $tr = $add($va, 'trib'); $tm = $add($tr, 'tribMun'); $add($tm, 'tribISSQN', '1'); $add($tm, 'tpRetISSQN', '1');
   $tt = $add($tr, 'totTrib'); $add($tt, 'pTotTribSN', number_format($d['pSN'], 2, '.', ''));
