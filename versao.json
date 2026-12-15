@@ -1,8 +1,8 @@
 {
- "versao": "1.22.1",
+ "versao": "1.23.0",
  "data": "2026-12-14",
  "novidades": [
-  "Status “Aguardando Retirada” passa a se chamar “Pronto” (O.S. antigas são renomeadas automaticamente)"
+  "Notas fiscais: envio do certificado digital A1 (guardado cifrado no servidor), primeiro passo da emissão direta da NFS-e"
  ],
  "arquivos": [
   "index.html",

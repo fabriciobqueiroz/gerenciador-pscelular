@@ -56,6 +56,43 @@ function graph(string $method, string $path, string $token, array $params = []):
   $j = json_decode((string)$res, true); if (!is_array($j)) $j = [];
   $j['_code'] = $code; return $j;
 }
+/* ---------- certificado digital A1 (guardado cifrado; a chave fica no banco e o arquivo no disco) ---------- */
+function certDir(): string {
+  $fora = dirname(__DIR__) . '/gf_privado';
+  if (is_dir($fora) || @mkdir($fora, 0700, true)) { if (is_writable($fora)) return $fora; }
+  $d = __DIR__ . '/privado';
+  if (!is_dir($d)) @mkdir($d, 0700, true);
+  if (!is_file($d . '/.htaccess')) @file_put_contents($d . '/.htaccess', "Require all denied\nDeny from all\n");
+  if (!is_file($d . '/index.html')) @file_put_contents($d . '/index.html', '');
+  return $d;
+}
+function certKey(PDO $pdo): string {
+  if (defined('CERT_KEY') && CERT_KEY !== '') return hash('sha256', (string)CERT_KEY, true);
+  $k = kvGet($pdo, 'cert_k'); if ($k === '') { $k = base64_encode(random_bytes(32)); kvSet($pdo, 'cert_k', $k); }
+  return base64_decode($k);
+}
+function certSalvar(PDO $pdo, string $pfx, string $senha): void {
+  $iv = random_bytes(12); $tag = '';
+  $plain = json_encode(['pfx' => base64_encode($pfx), 'senha' => $senha]);
+  $ct = openssl_encrypt($plain, 'aes-256-gcm', certKey($pdo), OPENSSL_RAW_DATA, $iv, $tag);
+  if ($ct === false || file_put_contents(certDir() . '/certificado.bin', base64_encode($iv . $tag . $ct)) === false) throw new RuntimeException('Não foi possível guardar o certificado no servidor');
+  @chmod(certDir() . '/certificado.bin', 0600);
+}
+function certCarregar(PDO $pdo): ?array {
+  $f = certDir() . '/certificado.bin'; if (!is_file($f)) return null;
+  $raw = base64_decode((string)file_get_contents($f)); if (strlen($raw) < 29) return null;
+  $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', certKey($pdo), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+  if ($plain === false) return null; $j = json_decode($plain, true);
+  return is_array($j) ? ['pfx' => base64_decode($j['pfx']), 'senha' => (string)$j['senha']] : null;
+}
+function certLer(string $pfx, string $senha): ?array {
+  $c = []; if (!@openssl_pkcs12_read($pfx, $c, $senha)) return null;
+  $x = openssl_x509_parse($c['cert']); if (!$x) return null;
+  $cn = (string)($x['subject']['CN'] ?? ''); $cnpj = '';
+  if (preg_match('/:(\d{14})$/', $cn, $m)) $cnpj = $m[1];
+  if ($cnpj === '' && !empty($x['extensions']['subjectAltName']) && preg_match('/(\d{14})/', $x['extensions']['subjectAltName'], $m)) $cnpj = $m[1];
+  return ['titular' => preg_replace('/:\d{11,14}$/', '', $cn), 'cnpj' => $cnpj, 'validade' => date('Y-m-d', (int)$x['validTo_time_t']), 'inicio' => date('Y-m-d', (int)$x['validFrom_time_t']), 'emissor' => (string)($x['issuer']['CN'] ?? $x['issuer']['O'] ?? '')];
+}
 function gErr(array $j): string { return (string)($j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação com a Meta (' . ($j['_code'] ?? 0) . ')')); }
 function userRow(array $r): array { return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo']]; }
 
@@ -203,6 +240,29 @@ switch ($a) {
       $j = graph('GET', $q[0], (string)WA_TOKEN, $q[1]); $r[] = ['path' => preg_replace('/^\d+/', 'WABA', $q[0]), 'ok' => empty($j['error']), 'code' => $j['_code'], 'erro' => $j['error']['message'] ?? ''];
     }
     out(['ok' => true, 'chamadas' => $r]);
+  }
+  case 'cert_info': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $info = json_decode(kvGet($pdo, 'cert_info'), true);
+    out(['ok' => true, 'openssl' => function_exists('openssl_pkcs12_read'), 'cert' => is_array($info) && is_file(certDir() . '/certificado.bin') ? $info : null]);
+  }
+  case 'cert_enviar': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!function_exists('openssl_pkcs12_read')) out(['erro' => 'O servidor não tem a extensão OpenSSL do PHP'], 500);
+    $pfx = base64_decode((string)($in['arquivo'] ?? ''), true); $senha = (string)($in['senha'] ?? '');
+    if ($pfx === false || strlen($pfx) < 500 || strlen($pfx) > 60000) out(['erro' => 'Arquivo inválido: envie o certificado A1 (.pfx ou .p12)'], 400);
+    $info = certLer($pfx, $senha);
+    if (!$info) out(['erro' => 'Não consegui abrir o certificado. Confira a senha e se o arquivo é o .pfx/.p12 do certificado A1.'], 400);
+    if ($info['validade'] < date('Y-m-d')) out(['erro' => 'Este certificado venceu em ' . date('d/m/Y', strtotime($info['validade'])) . '.'], 400);
+    try { certSalvar($pdo, $pfx, $senha); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 500); }
+    $info['enviadoEm'] = date('c'); $info['por'] = $me['id'];
+    kvSet($pdo, 'cert_info', json_encode($info, JSON_UNESCAPED_UNICODE));
+    out(['ok' => true, 'cert' => $info]);
+  }
+  case 'cert_remover': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $f = certDir() . '/certificado.bin'; if (is_file($f)) @unlink($f);
+    kvSet($pdo, 'cert_info', ''); out(['ok' => true]);
   }
   case 'forn_busca': {
     $q = trim(preg_replace('/\s+/', ' ', (string)($in['q'] ?? '')));

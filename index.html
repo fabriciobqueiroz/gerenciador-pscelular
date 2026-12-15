@@ -166,7 +166,7 @@ const ST_COR0={'Reparado Entregue':'#1a8fb0','Pronto':'#e07b2a'};
 const stCor=st=>{const m=(S.cfg&&S.cfg.stCores)||{};return st in m?m[st]:(ST_COR0[st]||'')};
 const stStyle=st=>{const c=stCor(st);return c?'background:color-mix(in srgb,'+c+' 38%,var(--card,#16283f));border:2px solid '+c+';font-weight:700;':''};
 const stOpts=st=>OS_ST.includes(st)||!st?OS_ST:[...OS_ST,st];
-const stCls=s=>['Reparado Entregue','Finalizado','Em Garantia'].includes(s)?'ok':['Cancelado','Não Aprovado','Condenado','Sem Resultado','Entregue sem Reparo','Arquivo Morto'].includes(s)?'neu':s.startsWith('Aguardando')||s==='Retorno'?'wait':'open';
+const stCls=s=>['Reparado Entregue','Finalizado','Em Garantia'].includes(s)?'ok':['Cancelado','Não Aprovado','Condenado','Sem Resultado','Entregue sem Reparo','Arquivo Morto'].includes(s)?'neu':String(s||'').startsWith('Aguardando')||s==='Retorno'||s==='Pronto'?'wait':'open';
 const FORMAS=['PIX','Dinheiro','Cartão de Débito','Crédito à vista','Crédito 2x','Crédito 3x','Cartão de Crédito','Boleto','Transferência','A prazo'];
 const CAT_D=['DAS (Simples Nacional)','Aluguel','Fornecedores / peças','Salários','Energia/Água','Internet/Telefone','Combustível','Manutenção','Marketing','Outros'];
 const CAT_R=['Serviços avulsos','Outras receitas'];
@@ -1032,6 +1032,22 @@ function waAutoOS(o,prev){if(prev&&prev.status===o.status)return;const k=waKeyFo
   if(!prev){wafAdd(o,'entrada');return}
   if(k&&waOn&&waEvOn(k)){waSend(k,o,false);return}
   if(k)wafAdd(o,k)}
+/* certificado digital A1 (para a emissão direta de NFS-e) */
+const CERT={st:null};
+function certCard(){if(!(me&&me.admin&&mode==='api'))return '';const j=CERT.st;if(!j||j==='...')return '<div class="card" style="margin-bottom:12px"><b>Certificado digital A1</b> <span class="small muted">verificando…</span></div>';
+  if(j.erro)return '<div class="card" style="margin-bottom:12px"><b>Certificado digital A1</b> <span class="small" style="color:var(--warn)">'+esc(j.erro)+'</span></div>';
+  const c=j.cert,dias=c?Math.round((new Date(c.validade+'T12:00')-new Date())/864e5):0,cnpjOk=c&&String(c.cnpj).replace(/\D/g,'')===String(S.cfg.cnpj||'').replace(/\D/g,'');
+  return '<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>🔐 Certificado digital A1</b> <span class="small muted">usado para o sistema emitir a NFS-e direto no Emissor Nacional</span>'+
+   (c?'<div class="small" style="margin-top:4px"><span class="chip ok">Instalado</span> '+esc(c.titular)+(c.cnpj?' · CNPJ '+esc(c.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5')):'')+' · válido até <b'+(dias<30?' style="color:var(--warn)"':'')+'>'+esc(fdate(c.validade))+'</b>'+(dias<30?' (vence em '+dias+' dias)':'')+'</div>'+(c.cnpj&&S.cfg.cnpj&&!cnpjOk?'<div class="small" style="color:var(--warn)">Atenção: o CNPJ do certificado é diferente do CNPJ cadastrado em Empresa.</div>':''):'<div class="small" style="margin-top:4px"><span class="chip">Não instalado</span> '+(j.openssl===false?'<span style="color:var(--warn)">o servidor está sem OpenSSL no PHP</span>':'envie o arquivo .pfx do certificado A1 da empresa')+'</div>')+
+   '</div><div class="tools"><button class="'+(c?'ghost':'pri')+'" data-act="certEnviar">'+(c?'Trocar certificado':'Enviar certificado')+'</button>'+(c?'<button class="ghost" data-act="certRemover" style="color:var(--danger,#d64545)">Remover</button>':'')+'</div></div></div>'}
+function certForm(){openModal('<form id="f"><h3>Enviar certificado digital A1</h3><p class="small muted">Use o arquivo do certificado <b>A1</b> da empresa (termina em <b>.pfx</b> ou <b>.p12</b>) e a senha dele. O arquivo e a senha vão direto para o servidor do sistema, guardados cifrados, e a senha não aparece mais em nenhuma tela. Não envie o certificado nem a senha por WhatsApp ou e-mail.</p>'+
+  '<div class="grid"><label class="full">Arquivo do certificado<input type="file" name="arq" accept=".pfx,.p12,application/x-pkcs12" required></label><label class="full">Senha do certificado<input type="password" name="senha" autocomplete="new-password" required></label></div>'+
+  '<div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Enviar e conferir</button></div></form>',
+  async f=>{const file=f.elements.arq.files[0],senha=f.elements.senha.value;if(!file){toast('Escolha o arquivo');return}if(file.size>60000){toast('Arquivo grande demais para um certificado A1');return}
+    const b64=await new Promise((ok,er)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=er;r.readAsDataURL(file)});
+    const btn=f.querySelector('button.pri');btn.disabled=true;btn.textContent='Conferindo…';
+    try{const j=await apiCall('cert_enviar',{arquivo:b64,senha});f.elements.senha.value='';CERT.st={ok:true,openssl:true,cert:j.cert};closeModal();toast('Certificado instalado: '+j.cert.titular+' · válido até '+fdate(j.cert.validade))}
+    catch(e){f.elements.senha.value='';btn.disabled=false;btn.textContent='Enviar e conferir';toast((e&&e.message)||'Não foi possível enviar')}})}
 /* consulta de preços nos fornecedores */
 const FB={q:'',res:null,busca:'',erro:'',load:false};
 async function fbBuscar(q){q=String(q||'').trim();if(q.length<2){toast('Digite pelo menos 2 letras');return}FB.q=q;FB.load=true;FB.erro='';FB.res=null;render();
@@ -1180,7 +1196,8 @@ function lancForm(l,tipo){const isNew=!l;l=l||{tipo,venc:today(),forma:'PIX',cat
 const tipoNF=d=>{const t=new Set((d.linhas||[]).map(l=>l.tipo||'produto'));return t.has('produto')&&t.has('servico')?'NF-e + NFS-e':t.has('servico')?'NFS-e':'NF-e'};
 V.notas={page(){const pend=[...VS().map(v=>({c:'vendas',d:v,ref:'Venda nº '+v.num,dt:v.data})),...S.os.filter(o=>osFat(o)&&['Reparado Entregue','Entregue sem Reparo','Finalizado','Em Garantia','Pronto','Aguardando Pagamento'].includes(o.status)).map(o=>({c:'os',d:o,ref:'OS '+o.num,dt:o.conclusao||o.abertura}))];
   const p=pend.filter(x=>!(x.d.nf&&x.d.nf.num)).sort((a,b)=>String(b.dt).localeCompare(String(a.dt))),e=pend.filter(x=>x.d.nf&&x.d.nf.num).sort((a,b)=>String(b.d.nf.data).localeCompare(String(a.d.nf.data)));
-  return '<div class="bar"><div><h2>Notas fiscais</h2><p class="sub">Dados prontos para emitir no emissor oficial e controle das notas emitidas.</p></div></div>'+
+  if(me&&me.admin&&mode==='api'&&CERT.st==null){CERT.st='...';apiCall('cert_info',{}).then(j=>{CERT.st=j;render()}).catch(e=>{CERT.st={erro:(e&&e.message)||'falha'};render()})}
+  return '<div class="bar"><div><h2>Notas fiscais</h2><p class="sub">Dados prontos para emitir no emissor oficial e controle das notas emitidas.</p></div></div>'+certCard()+
   '<div class="note"><b>Como funciona:</b> o sistema monta os dados da nota a partir da venda ou da O.S. Você copia, emite no emissor oficial gratuito e registra aqui o número da nota.<br>'+
   (isMEI()?'<b>MEI:</b> a NFS-e de serviços é emitida no Emissor Nacional (gov.br). Em geral, o MEI é obrigado a emitir nota para clientes com CNPJ; para pessoa física, quando o cliente pede. Confirme com seu contador.<br>':'<b>Empresa no '+esc(reg())+':</b> a regra geral é emitir nota em todas as vendas e serviços, inclusive para pessoa física. Para peças e acessórios vendidos no balcão pode ser NF-e ou NFC-e, conforme o seu estado. Confirme com seu contador.<br>')+
   '<b>Serviços (NFS-e):</b> <a href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener">Emissor Nacional da NFS-e</a>. <b>Produtos (NF-e):</b> emissor indicado pela SEFAZ do seu estado ou pelo contador (<a href="https://www.nfe.fazenda.gov.br/portal" target="_blank" rel="noopener">Portal da NF-e</a>).</div>'+
@@ -1728,6 +1745,8 @@ document.addEventListener('click',async ev=>{
     openModal('<form id="f"><h3>Consulta automática do rastreio</h3><p>Situação: '+(st.ligado?'<b style="color:var(--ok,#1aa34a)">ligada</b>'+(st.final?' (chave terminando em …'+esc(st.final)+')':''):'<b>desligada</b>')+'</p><p class="small muted">Crie uma conta grátis em 17track.net, abra a área de API, copie a <b>Security Key</b> e cole abaixo. A chave fica guardada só no servidor e não aparece de novo.</p><label>Security Key do 17TRACK<input name="chave" type="password" autocomplete="off" placeholder="'+(st.ligado?'deixe em branco para manter':'cole aqui')+'"></label><div class="foot">'+(st.final?'<button type="button" data-act="rasChaveDel">Remover chave</button>':'')+'<button type="button" data-act="close">Cancelar</button><button class="pri">Salvar</button></div></form>',
       async f=>{const k=f.elements.chave.value.trim();if(!k){closeModal();return}await apiCall('rastreio_chave',{chave:k});closeModal();toast('Chave salva. Consultando as peças…');rasAuto=0;for(const r of (S.rastreios||[]).filter(rasAtivo))await rasAtualiza(r,true);toast('Rastreios atualizados')});break}
   case 'rasChaveDel':{if(confirm('Remover a chave do 17TRACK?')){await apiCall('rastreio_chave',{chave:''});closeModal();toast('Chave removida')}break}
+  case 'certEnviar':certForm();break;
+  case 'certRemover':confirmBox('Remover o certificado digital do servidor? A emissão direta de notas deixa de funcionar até enviar outro.',async()=>{await apiCall('cert_remover',{});CERT.st=null;toast('Certificado removido');render()});break;
   case 'fbGo':fbBuscar(($('#fbQ')||{}).value);break;
   case 'fbMax':{const q=(($('#fbQ')||{}).value||'').trim();if(q){FB.q=q;try{await navigator.clipboard.writeText(q);toast('“'+q+'” copiado: cole na busca da Maxcell (Ctrl+V)')}catch(e){}}window.open('https://www.maxcell.app.br/','psMaxcell');break}
   case 'rasNovo':rasForm(null);break;
