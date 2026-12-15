@@ -1,8 +1,8 @@
 {
- "versao": "1.22.0",
+ "versao": "1.22.1",
  "data": "2026-12-14",
  "novidades": [
-  "Estoque → Consulta fornecedores: preços da Zakka Cell dentro do sistema e atalho para a Maxcell"
+  "Status “Aguardando Retirada” passa a se chamar “Pronto” (O.S. antigas são renomeadas automaticamente)"
  ],
  "arquivos": [
   "index.html",

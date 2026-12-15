@@ -157,12 +157,12 @@ const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').
 const dec=v=>v===''||v==null?'':String(+num(v).toFixed(2)).replace('.',',');
 const COLS=['clientes','fornecedores','itens','vendas','os','lancs','walog','caixas','estmov','notif','acertos','compras','rastreios'];
 const S={clientes:[],fornecedores:[],itens:[],vendas:[],os:[],lancs:[],walog:[],rastreios:[],caixas:[],estmov:[],notif:[],acertos:[],compras:[],cfg:{}};
-const OS_ST=['Aberto','Orçamento','Aprovado','Não Aprovado','Em Andamento','Aguardando Cliente','Aguardando Peças','Aguardando Pagamento','Aguardando Retirada','Laudo Técnico','Sem Resultado','Retorno','Reparado Entregue','Entregue sem Reparo','Finalizado','Arquivo Morto','Cancelado'];
+const OS_ST=['Aberto','Orçamento','Aprovado','Não Aprovado','Em Andamento','Aguardando Cliente','Aguardando Peças','Aguardando Pagamento','Pronto','Laudo Técnico','Sem Resultado','Retorno','Reparado Entregue','Entregue sem Reparo','Finalizado','Arquivo Morto','Cancelado'];
 let osAfter=null;const OS_ENTREGUE=['Reparado Entregue','Entregue sem Reparo','Finalizado'];
-const ST_MIGRA={'Em Garantia':'Reparado Entregue','Condenado':'Sem Resultado'};
+const ST_MIGRA={'Em Garantia':'Reparado Entregue','Condenado':'Sem Resultado','Aguardando Retirada':'Pronto'};
 const OS_CLOSED=['Reparado Entregue','Entregue sem Reparo','Finalizado','Arquivo Morto','Não Aprovado','Cancelado','Em Garantia','Condenado'];
 const OS_NOFAT=['Orçamento','Não Aprovado','Sem Resultado','Arquivo Morto','Cancelado','Condenado'];
-const ST_COR0={'Reparado Entregue':'#1a8fb0','Aguardando Retirada':'#e07b2a'};
+const ST_COR0={'Reparado Entregue':'#1a8fb0','Pronto':'#e07b2a'};
 const stCor=st=>{const m=(S.cfg&&S.cfg.stCores)||{};return st in m?m[st]:(ST_COR0[st]||'')};
 const stStyle=st=>{const c=stCor(st);return c?'background:color-mix(in srgb,'+c+' 38%,var(--card,#16283f));border:2px solid '+c+';font-weight:700;':''};
 const stOpts=st=>OS_ST.includes(st)||!st?OS_ST:[...OS_ST,st];
@@ -614,7 +614,7 @@ function encOS(id){const o=byId('os',id);if(!o)return;const c=byId('clientes',o.
     $('#ecWarn').textContent=como==='Entregue sem Reparo'&&temItens?'Atenção: os itens lançados na O.S. serão cobrados ('+money(k.tot)+'). Se não houve conserto, edite a O.S. e deixe só a taxa (se cobrar), ou nenhum item.':como==='Arquivo Morto'&&osPago(o)>0?'Esta O.S. tem '+money(osPago(o))+' recebido. Confira se precisa devolver ao cliente.':''};
   $('#modal').addEventListener('input',up);$('#modal').addEventListener('change',up);up()}
 async function migrarStatus(){if(!cxAdm())return;const L=S.os.filter(o=>ST_MIGRA[o.status]);if(!L.length)return;let n=0;
-  for(const o of L){const x={...o,status:ST_MIGRA[o.status]};hist(x,'Status renomeado: '+o.status+' → '+x.status);try{await save('os',x);n++}catch(e){break}}if(n)toast(n+' O.S. com status renomeado (Sem Resultado / Reparado Entregue)')}
+  for(const o of L){const x={...o,status:ST_MIGRA[o.status]};hist(x,'Status renomeado: '+o.status+' → '+x.status);try{await save('os',x);n++}catch(e){break}}if(n)toast(n+' O.S. com status renomeado (ex.: Aguardando Retirada → Pronto)');if(S.cfg.stCores&&'Aguardando Retirada' in S.cfg.stCores&&!('Pronto' in S.cfg.stCores)){const c={...S.cfg,stCores:{...S.cfg.stCores,Pronto:S.cfg.stCores['Aguardando Retirada']}};delete c.stCores['Aguardando Retirada'];try{await saveCfg(c)}catch(e){}}}
 const vPago=v=>(v.pagamentos||[]).reduce((a,p)=>a+num(p.valor),0);
 const vAberto=v=>v.pago&&!(v.pagamentos||[]).length?0:Math.max(0,r2(total(v)-vPago(v)));
 function recVenda(id){const v=byId('vendas',id);if(!v)return;const due=vAberto(v);if(due<=0.004){toast('Esta venda já está paga.');return}
@@ -715,7 +715,7 @@ V.painel={page(){
 function periodOK(d,p){if(p==='todos')return true;const t=today();d=String(d||'').slice(0,10);
   if(p==='hoje')return d===t;if(p==='mes')return ym(d)===ym(t);if(p==='ano')return d.slice(0,4)===t.slice(0,4);
   if(p==='semana'){const dt=new Date(t+'T12:00:00');const wd=(dt.getDay()+6)%7;return d>=addDays(t,-wd)&&d<=t}return true}
-const REP_OK=['Aguardando Retirada','Aguardando Pagamento','Reparado Entregue','Finalizado'];
+const REP_OK=['Pronto','Aguardando Retirada','Aguardando Pagamento','Reparado Entregue','Finalizado'];
 const dLocal=iso=>{try{const d=new Date(iso);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}catch(e){return ''}};
 function reparoHoje(o,t){const H=(o.historico||[]).filter(h=>dLocal(h.em)===t);for(const h of H){const m=/^Status: (.+?) → (.+)$/.exec(h.txt||'');if(m&&REP_OK.includes(m[2].trim())&&!REP_OK.includes(m[1].trim()))return h}
   if(REP_OK.includes(o.status)&&String(o.conclusao||'').slice(0,10)===t&&!(o.historico||[]).some(h=>/^Status: .+ → /.test(h.txt||'')&&REP_OK.includes(String(h.txt).split('→')[1].trim())))return {por:''};return null}
@@ -895,7 +895,7 @@ async function waConectar(){const w=waInfo||{};if(!confirm('ATENÇÃO: na janela
     toast('Finalizando a conexão…');try{const r=await apiCall('wa_onboard',{code,waba_id:ses.waba_id,phone_number_id:ses.phone_number_id});await waCheck();render();alert('WhatsApp da loja conectado'+(r.numero?': '+r.numero:'')+'.\n\nAgora clique em “Copiar modelos de mensagem para o número da loja” e aguarde a Meta aprovar os modelos.')}catch(e){toast(e.message||'Falha ao conectar')}},400)},
    {config_id:w.esConfig,response_type:'code',override_default_response_type:true,extras:{setup:{business:{id:'1152889630799760'}},version:'v5',featureType:'whatsapp_business_app_onboarding',sessionInfoVersion:'3'}})}
 function osMsg(o){const c=byId('clientes',o.clienteId)||{},e=S.cfg,nome=(c.nome||'').split(' ')[0];
-  const st={'Orçamento':'o orçamento do seu aparelho está pronto: '+money(total(o))+'. Podemos aprovar o serviço?','Aguardando Retirada':'seu aparelho está pronto para retirada! Total: '+money(total(o))+'.','Finalizado':'seu atendimento foi finalizado. Obrigado pela confiança!','Reparado Entregue':'seu aparelho foi entregue. Obrigado pela confiança!','Aguardando Peças':'estamos aguardando a chegada da peça para o seu aparelho. Avisaremos assim que chegar.','Aguardando Cliente':'precisamos de um retorno seu sobre o seu aparelho.'}[o.status]||'o status do seu aparelho agora é: '+o.status+'.';
+  const st={'Orçamento':'o orçamento do seu aparelho está pronto: '+money(total(o))+'. Podemos aprovar o serviço?','Pronto':'seu aparelho está pronto para retirada! Total: '+money(total(o))+'.','Finalizado':'seu atendimento foi finalizado. Obrigado pela confiança!','Reparado Entregue':'seu aparelho foi entregue. Obrigado pela confiança!','Aguardando Peças':'estamos aguardando a chegada da peça para o seu aparelho. Avisaremos assim que chegar.','Aguardando Cliente':'precisamos de um retorno seu sobre o seu aparelho.'}[o.status]||'o status do seu aparelho agora é: '+o.status+'.';
   return 'Olá'+(nome?' '+nome:'')+'! Aqui é da '+(e.fantasia||e.razao||'assistência')+'.\nO.S. nº '+o.num+' — '+equip(o)+'\n'+st.charAt(0).toUpperCase()+st.slice(1)+(o.previsao&&!OS_CLOSED.includes(o.status)?'\nPrevisão: '+fdate(o.previsao):'')}
 function osPrint(o){const e=S.cfg,c=byId('clientes',o.clienteId)||{},ck=o.check||{},L=o.linhas||[],P=parc(o);
   const row=(a,b)=>b?'<tr><th>'+esc(a)+'</th><td>'+esc(b)+'</td></tr>':'';
@@ -1010,7 +1010,7 @@ let waOn=false;
 const WA_DEF={orcamento:'os_orcamento',aprovado:'os_aprovado',pronto:'os_pronto',finalizado:'os_finalizada',atualizacao:'os_atualizacao',orcvenda:'orcamento_venda'};
 const waTpl=k=>String(cfg('wa_tpl_'+k)||WA_DEF[k]).trim();
 const waEvOn=k=>cfg('wa_auto')==='1'&&cfg('wa_ev_'+k)!=='0';
-const waKeyFor=st=>st==='Orçamento'?'orcamento':st==='Aprovado'?'aprovado':st==='Aguardando Retirada'?'pronto':(st==='Finalizado'||st==='Reparado Entregue')?'finalizado':['Em Andamento','Aguardando Peças','Aguardando Cliente','Retorno','Sem Resultado','Entregue sem Reparo'].includes(st)?'atualizacao':'';
+const waKeyFor=st=>st==='Orçamento'?'orcamento':st==='Aprovado'?'aprovado':(st==='Pronto'||st==='Aguardando Retirada')?'pronto':(st==='Finalizado'||st==='Reparado Entregue')?'finalizado':['Em Andamento','Aguardando Peças','Aguardando Cliente','Retorno','Sem Resultado','Entregue sem Reparo'].includes(st)?'atualizacao':'';
 let waInfo={};async function waCheck(){if(!api)return;try{const j=await apiCall('wa_status');waOn=!!j.configured;waInfo=j}catch(e){waOn=false}}
 function waParams(key,o){const c=byId('clientes',o.clienteId)||{},nome=(c.nome||'cliente').split(' ')[0];
   const emp=cfg('fantasia')||cfg('razao')||'PS Celular';
@@ -1178,7 +1178,7 @@ function lancForm(l,tipo){const isNew=!l;l=l||{tipo,venc:today(),forma:'PIX',cat
 
 /* ----- Notas ----- */
 const tipoNF=d=>{const t=new Set((d.linhas||[]).map(l=>l.tipo||'produto'));return t.has('produto')&&t.has('servico')?'NF-e + NFS-e':t.has('servico')?'NFS-e':'NF-e'};
-V.notas={page(){const pend=[...VS().map(v=>({c:'vendas',d:v,ref:'Venda nº '+v.num,dt:v.data})),...S.os.filter(o=>osFat(o)&&['Reparado Entregue','Entregue sem Reparo','Finalizado','Em Garantia','Aguardando Retirada','Aguardando Pagamento'].includes(o.status)).map(o=>({c:'os',d:o,ref:'OS '+o.num,dt:o.conclusao||o.abertura}))];
+V.notas={page(){const pend=[...VS().map(v=>({c:'vendas',d:v,ref:'Venda nº '+v.num,dt:v.data})),...S.os.filter(o=>osFat(o)&&['Reparado Entregue','Entregue sem Reparo','Finalizado','Em Garantia','Pronto','Aguardando Pagamento'].includes(o.status)).map(o=>({c:'os',d:o,ref:'OS '+o.num,dt:o.conclusao||o.abertura}))];
   const p=pend.filter(x=>!(x.d.nf&&x.d.nf.num)).sort((a,b)=>String(b.dt).localeCompare(String(a.dt))),e=pend.filter(x=>x.d.nf&&x.d.nf.num).sort((a,b)=>String(b.d.nf.data).localeCompare(String(a.d.nf.data)));
   return '<div class="bar"><div><h2>Notas fiscais</h2><p class="sub">Dados prontos para emitir no emissor oficial e controle das notas emitidas.</p></div></div>'+
   '<div class="note"><b>Como funciona:</b> o sistema monta os dados da nota a partir da venda ou da O.S. Você copia, emite no emissor oficial gratuito e registra aqui o número da nota.<br>'+
@@ -1580,7 +1580,7 @@ let waRetry=0;V.empresa={page(){if(api&&!waInfo.appId&&Date.now()-waRetry>5000){
   '<label class="full">Termo de garantia (sai na O.S. impressa)<textarea name="garantia" placeholder="Em branco = usa o termo padrão do sistema. Use {dias} para o número de dias.">'+esc(e.garantia||GAR_PADRAO)+'</textarea><span class="small muted">Este texto sai impresso no recibo de entrega. {dias} vira a quantidade de dias de garantia.</span></label></div>'+
   (api?'<h4>WhatsApp automático (API oficial da Meta)</h4>'+(me&&me.admin?waLojaBlock():'')+'<p class="small" style="margin-top:0">'+(waOn?'<span class="chip ok">Conectado</span> '+(waInfo.loja?'Os avisos saem pelo número da loja'+(waInfo.numero?' ('+esc(waInfo.numero)+')':'')+'.':'Os avisos saem pelo número de teste da Meta.'):'<span class="chip neu">Não configurado</span> Falta colocar a chave e o ID do número no config.php do servidor.')+'</p>'+(waInfo.webhook?'<details class="small" style="margin:6px 0 10px"><summary>Dados do webhook (para configurar na Meta)</summary><div style="margin-top:6px">URL de retorno: <code>'+esc(waInfo.webhook)+'</code><br>Token de verificação: <code>'+esc(waInfo.verify||'')+'</code><br>Avisos recebidos até agora: '+esc(waInfo.recebidos||0)+'</div></details>':'')+'<div class="grid">'+
   '<label>Envio automático<select name="wa_auto">'+opt('0','Desligado',e.wa_auto||'0')+opt('1','Ligado',e.wa_auto||'0')+'</select></label>'+
-  [['orcamento','OS em Orçamento'],['aprovado','OS Aprovada'],['pronto','OS Aguardando Retirada'],['finalizado','OS Finalizada'],['atualizacao','Outras mudanças de status'],['orcvenda','Novo orçamento de venda']].map(([k,t])=>'<label>'+t+'<select name="wa_ev_'+k+'">'+opt('1','Enviar',e['wa_ev_'+k]||'1')+opt('0','Não enviar',e['wa_ev_'+k]||'1')+'</select></label>').join('')+
+  [['orcamento','OS em Orçamento'],['aprovado','OS Aprovada'],['pronto','OS Pronta (aguardando retirada)'],['finalizado','OS Finalizada'],['atualizacao','Outras mudanças de status'],['orcvenda','Novo orçamento de venda']].map(([k,t])=>'<label>'+t+'<select name="wa_ev_'+k+'">'+opt('1','Enviar',e['wa_ev_'+k]||'1')+opt('0','Não enviar',e['wa_ev_'+k]||'1')+'</select></label>').join('')+
   '</div>'+
   '<details style="margin-bottom:12px"><summary class="small">Nomes dos modelos aprovados na Meta (avançado)</summary><div class="grid" style="margin-top:8px">'+Object.keys(WA_DEF).map(k=>fld('wa_tpl_'+k,'Modelo: '+k,'',WA_DEF[k])).join('')+'</div></details>'+
   (waOn?'<div class="tools" style="margin-bottom:12px"><label style="width:220px">Testar envio para (com DDD)<input id="waTestTel" type="tel" placeholder="17 99999-9999"></label><button type="button" data-act="waTest">Enviar teste</button></div>':'')+

@@ -105,7 +105,7 @@ function dt($iso, bool $hora = true): string {
 $st = (string)($o['status'] ?? 'Aberto');
 $ETAPA = ['Aberto' => 0, 'Orçamento' => 1, 'Aguardando Cliente' => 1, 'Laudo Técnico' => 1, 'Não Aprovado' => 1,
   'Aprovado' => 2, 'Em Andamento' => 2, 'Aguardando Peças' => 2, 'Retorno' => 2,
-  'Aguardando Pagamento' => 3, 'Aguardando Retirada' => 3, 'Sem Resultado' => 3,
+  'Aguardando Pagamento' => 3, 'Pronto' => 3, 'Aguardando Retirada' => 3, 'Sem Resultado' => 3,
   'Reparado Entregue' => 4, 'Entregue sem Reparo' => 4, 'Finalizado' => 4, 'Arquivo Morto' => 4, 'Cancelado' => -1];
 $MSG = [
   'Aberto' => ['Equipamento recebido', 'Recebemos o seu aparelho. Em breve faremos a avaliação.'],
@@ -118,7 +118,8 @@ $MSG = [
   'Aguardando Peças' => ['Aguardando peças', 'Estamos aguardando a chegada da peça para continuar o reparo.'],
   'Retorno' => ['Retorno em análise', 'Seu aparelho voltou e está sendo analisado.'],
   'Aguardando Pagamento' => ['Pronto', 'Seu aparelho está pronto. Falta apenas o pagamento para a retirada.'],
-  'Aguardando Retirada' => ['Pronto para retirada', 'Seu aparelho está pronto e pode ser retirado na loja.'],
+  'Pronto' => ['Pronto', 'Seu aparelho está pronto: o serviço foi finalizado e ele já pode ser retirado na loja.'],
+  'Aguardando Retirada' => ['Pronto', 'Seu aparelho está pronto: o serviço foi finalizado e ele já pode ser retirado na loja.'],
   'Sem Resultado' => ['Sem resultado', 'Não foi possível realizar o reparo. O aparelho pode ser retirado na loja.'],
   'Reparado Entregue' => ['Entregue', 'Aparelho reparado e entregue.'],
   'Entregue sem Reparo' => ['Entregue sem reparo', 'Aparelho entregue sem reparo.'],
