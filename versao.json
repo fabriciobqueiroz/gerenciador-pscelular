@@ -1,8 +1,8 @@
 {
- "versao": "1.25.0",
+ "versao": "1.25.1",
  "data": "2026-12-14",
  "novidades": [
-  "NFS-e: emissão direta pelo sistema no ambiente de TESTE do governo (Preparar nota → Emitir NFS-e de teste) e PDF do DANFSe"
+  "NFS-e de teste: emissão funcionando no ambiente de teste do governo; DANFSe gerado pelo sistema"
  ],
  "arquivos": [
   "index.html",

@@ -299,6 +299,18 @@ switch ($a) {
     kvSet($pdo, 'nfse_os_' . preg_replace('/[^A-Za-z0-9_-]/', '', (string)($in['osId'] ?? '')), json_encode(['amb' => $amb, 'chave' => $chave, 'num' => $num, 'dps' => $d['id'], 'em' => date('c')]));
     out(['ok' => true, 'amb' => $amb, 'chave' => $chave, 'num' => $num, 'dps' => $d['id'], 'nDPS' => $n, 'serie' => $serie, 'alertas' => isset($j['alertas']) ? nfseErros(['erros' => $j['alertas']]) : '']);
   }
+  case 'nfse_xml': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste'; $ch = strtoupper(preg_replace('/[^0-9A-Za-z]/', '', (string)($in['chave'] ?? '')));
+    if (strlen($ch) !== 50) out(['erro' => 'Chave inválida'], 400);
+    $f = certDir() . '/nfse/' . $amb . '-' . $ch . '.xml';
+    if (!is_file($f) && function_exists('nfseHttp')) {
+      try { [$code, $r] = nfseHttp($pdo, 'GET', nfseUrls($amb)['sefin'] . '/nfse/' . $ch, null); $j = json_decode($r, true);
+        if (!empty($j['nfseXmlGZipB64'])) { $x = gzdecode(base64_decode($j['nfseXmlGZipB64'])); if ($x) { @mkdir(dirname($f), 0700, true); @file_put_contents($f, $x); } } } catch (Throwable $e) {}
+    }
+    if (!is_file($f)) out(['erro' => 'XML da nota não encontrado'], 404);
+    out(['ok' => true, 'xml' => (string)file_get_contents($f)]);
+  }
   case 'nfse_danfse': {
     if (!function_exists('nfseHttp')) out(['erro' => 'Atualize o sistema mais uma vez (falta o arquivo nfse_lib.php).'], 500);
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
