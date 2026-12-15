@@ -1,8 +1,8 @@
 {
- "versao": "1.21.2",
+ "versao": "1.21.3",
  "data": "2026-12-14",
  "novidades": [
-  "Peças a caminho: campo para ligar a consulta automática (chave 17TRACK) pelo próprio sistema"
+  "Itens da O.S./venda: a busca continua aberta depois de adicionar, para lançar vários itens seguidos; Enter na quantidade não salva a O.S."
  ],
  "arquivos": [
   "index.html",
