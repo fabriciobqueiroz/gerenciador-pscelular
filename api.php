@@ -204,6 +204,28 @@ switch ($a) {
     }
     out(['ok' => true, 'chamadas' => $r]);
   }
+  case 'forn_busca': {
+    $q = trim(preg_replace('/\s+/', ' ', (string)($in['q'] ?? '')));
+    if (mb_strlen($q) < 2 || mb_strlen($q) > 80) out(['erro' => 'Digite de 2 a 80 letras'], 400);
+    if (!function_exists('curl_init')) out(['erro' => 'Servidor sem cURL'], 500);
+    $busca = function (string $t) {
+      $c = curl_init('https://zakkacell.com/wp-json/wc/store/v1/products?' . http_build_query(['search' => $t, 'per_page' => 40]));
+      curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => true, CURLOPT_HTTPHEADER => ['Accept: application/json'], CURLOPT_USERAGENT => 'Mozilla/5.0 (PS Celular Gerenciador)']);
+      $r = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
+      $j = json_decode((string)$r, true); return [$code, is_array($j) ? $j : null];
+    };
+    [$code, $j] = $busca($q); $usado = $q;
+    if (is_array($j) && !$j && preg_match('/\b(display|tela|lcd)\b/iu', $q)) { $usado = trim(preg_replace('/\b(display|tela|lcd)\b/iu', 'frontal', $q)); [$code, $j] = $busca($usado); }
+    if (!is_array($j)) out(['erro' => 'Zakka não respondeu (' . $code . ')'], 502);
+    $res = [];
+    foreach ($j as $p) {
+      $m = (int)($p['prices']['currency_minor_unit'] ?? 2); $div = $m > 0 ? 10 ** $m : 1;
+      $res[] = ['nome' => html_entity_decode(strip_tags((string)($p['name'] ?? '')), ENT_QUOTES, 'UTF-8'), 'preco' => ((int)($p['prices']['price'] ?? 0)) / $div,
+        'de' => ((int)($p['prices']['regular_price'] ?? 0)) / $div, 'estoque' => !empty($p['is_in_stock']), 'link' => (string)($p['permalink'] ?? ''),
+        'foto' => (string)($p['images'][0]['thumbnail'] ?? $p['images'][0]['src'] ?? ''), 'sku' => (string)($p['sku'] ?? '')];
+    }
+    out(['ok' => true, 'fornecedor' => 'Zakka Cell', 'busca' => $usado, 'itens' => $res]);
+  }
   case 'rastreio_chave': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     if (array_key_exists('chave', $in)) { $k = trim((string)$in['chave']); if (strlen($k) > 200 || preg_match('/\s/', $k)) out(['erro' => 'Chave inválida'], 400); kvSet($pdo, 'r17_key', $k); }

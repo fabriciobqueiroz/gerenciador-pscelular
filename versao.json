@@ -1,8 +1,8 @@
 {
- "versao": "1.21.3",
+ "versao": "1.22.0",
  "data": "2026-12-14",
  "novidades": [
-  "Itens da O.S./venda: a busca continua aberta depois de adicionar, para lançar vários itens seguidos; Enter na quantidade não salva a O.S."
+  "Estoque → Consulta fornecedores: preços da Zakka Cell dentro do sistema e atalho para a Maxcell"
  ],
  "arquivos": [
   "index.html",
