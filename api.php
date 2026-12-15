@@ -281,6 +281,7 @@ switch ($a) {
       'tomaDoc' => $doc, 'tomaNome' => mb_substr(trim((string)($in['tomaNome'] ?? '')) ?: 'CONSUMIDOR', 0, 300),
       'tomaFone' => strlen(preg_replace('/\D/', '', (string)($in['tomaFone'] ?? ''))) >= 10 ? substr(preg_replace('/\D/', '', (string)$in['tomaFone']), 0, 20) : '', 'tomaEmail' => '',
       'cTribNac' => '140101', 'cNBS' => '120011000', 'desc' => mb_substr($desc, 0, 2000), 'valor' => $valor, 'pSN' => (float)($in['pSN'] ?? 6)];
+    $ver = (string)($in['versao'] ?? ''); if (!in_array($ver, ['1.00', '1.01', '1.02'], true)) $ver = kvGet($pdo, 'nfse_versao') ?: '1.01'; $d['versao'] = $ver;
     $d['id'] = 'DPS' . $mun . '2' . $cnpj . str_pad((string)$serie, 5, '0', STR_PAD_LEFT) . str_pad((string)$n, 15, '0', STR_PAD_LEFT);
     try {
       $p = nfseCertPem($pdo); $xml = nfseAssinar(nfseDps($d), $p);
@@ -291,7 +292,7 @@ switch ($a) {
       $m = is_array($j) ? nfseErros($j) : ''; if (preg_match('/E0014|duplic/i', $m)) kvSet($pdo, $kn, (string)$n);
       out(['erro' => 'Nota recusada pelo Sistema Nacional' . ($m ? ': ' . $m : ' (HTTP ' . $code . ')'), 'http' => $code, 'dps' => $d['id']], 422);
     }
-    kvSet($pdo, $kn, (string)$n);
+    kvSet($pdo, $kn, (string)$n); if ($ver !== (kvGet($pdo, 'nfse_versao') ?: '1.01')) kvSet($pdo, 'nfse_versao', $ver);
     $nx = gzdecode(base64_decode($j['nfseXmlGZipB64'])); $chave = (string)($j['chaveAcesso'] ?? ''); $num = '';
     $dn = new DOMDocument(); if ($nx && @$dn->loadXML($nx)) { $q = $dn->getElementsByTagName('nNFSe')->item(0); if ($q) $num = $q->textContent; if ($chave === '') { $ii = $dn->getElementsByTagName('infNFSe')->item(0); if ($ii) $chave = preg_replace('/^NFS/', '', $ii->getAttribute('Id')); } }
     $dir = certDir() . '/nfse'; if (!is_dir($dir)) @mkdir($dir, 0700, true); if ($chave !== '' && $nx) @file_put_contents($dir . '/' . $amb . '-' . $chave . '.xml', $nx);

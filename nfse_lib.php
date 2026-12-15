@@ -40,7 +40,7 @@ function nfseErros($j): string {
 }
 function nfseDps(array $d): DOMDocument {
   $x = new DOMDocument('1.0', 'UTF-8'); $x->preserveWhiteSpace = false; $x->formatOutput = false;
-  $root = $x->createElementNS(NFSE_NS, 'DPS'); $root->setAttribute('versao', '1.01'); $x->appendChild($root);
+  $root = $x->createElementNS(NFSE_NS, 'DPS'); $root->setAttribute('versao', $d['versao'] ?? '1.01'); $x->appendChild($root);
   $add = function (DOMElement $pai, string $n, $v = null) use ($x) { $e = $x->createElementNS(NFSE_NS, $n); if ($v !== null) $e->appendChild($x->createTextNode((string)$v)); $pai->appendChild($e); return $e; };
   $inf = $add($root, 'infDPS'); $inf->setAttribute('Id', $d['id']);
   foreach (['tpAmb', 'dhEmi', 'verAplic', 'serie', 'nDPS', 'dCompet', 'tpEmit'] as $k) $add($inf, $k, $d[$k]);
