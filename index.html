@@ -129,7 +129,7 @@ document.getElementById('gfRb').onclick=function(){var m=document.getElementById
 <small>Principal</small><a href="#painel"><i></i>Painel</a>
 <small>Serviços</small><a href="#os"><i></i>Ordens de serviço</a><a href="#wafila"><i></i>Fila do WhatsApp <b id="wafN" style="display:none;background:#25d366;color:#05371b;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px"></b></a>
 <small>Vendas</small><a href="#vendas"><i></i>Vendas</a><a href="#orcamentos"><i></i>Orçamentos</a><a href="#pdv"><i></i>PDV</a>
-<small>Financeiro</small><a href="#caixa"><i></i>Meu caixa</a><a href="#financeiro"><i></i>Financeiro</a><a href="#notas"><i></i>Notas fiscais</a>
+<small>Financeiro</small><a href="#caixa"><i></i>Meu caixa</a><a href="#extrato"><i></i>Extrato do dia</a><a href="#financeiro"><i></i>Financeiro</a><a href="#notas"><i></i>Notas fiscais</a>
 <small>Estoque</small><a href="#estoque"><i></i>Visão geral</a><a href="#itens"><i></i>Produtos</a><a href="#estatual"><i></i>Estoque atual</a><a href="#estmov"><i></i>Movimentações</a><a href="#xmlnfe"><i></i>Importar XML NF-e</a><a href="#fornbusca"><i></i>Consulta fornecedores</a><a href="#etiquetas"><i></i>Etiquetas</a><a href="#compras"><i></i>Compras de peças</a><a href="#rastreios"><i></i>Peças a caminho <b id="rasN" style="display:none;background:var(--acc,#d6127e);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px"></b></a><a href="#consig"><i></i>Consignados</a><a href="#fornecedores"><i></i>Fornecedores</a><small>Cadastros</small><a href="#clientes"><i></i>Clientes</a><a href="#servicos"><i></i>Serviços</a>
 <small>Configurações</small><a href="#empresa"><i></i>Empresa e backup</a>
 </nav>
@@ -1032,6 +1032,37 @@ function waAutoOS(o,prev){if(prev&&prev.status===o.status)return;const k=waKeyFo
   if(!prev){wafAdd(o,'entrada');return}
   if(k&&waOn&&waEvOn(k)){waSend(k,o,false);return}
   if(k)wafAdd(o,k)}
+/* extrato diário: tudo que entrou e saiu, por dia */
+const XT={dia:'',mes:''};
+const xtDia=iso=>{if(!iso)return '';const t=String(iso);return t.length<=10?t.slice(0,10):dLocal(t)};
+const FORMA_CURTA={'Dinheiro':'Dinh.','PIX':'PIX','Cartão de Débito':'C. Déb.','Crédito à vista':'C. Créd.','Crédito 2x':'C. Créd. 2x','Crédito 3x':'C. Créd. 3x'};
+function xtMovs(ini,fim){const R=[],dentro=d=>d&&d>=ini&&d<=fim;
+  S.os.forEach(o=>(o.parcelas||[]).forEach(p=>{if(!p.pago&&!p.caixaId)return;const d=xtDia(p.em||p.dataPag);if(!dentro(d))return;const eq=[o.modelo||o.equipamento,o.imei].filter(Boolean).join(', ');
+    R.push({d,em:p.em||p.dataPag,tipo:'r',desc:'Pgto OS nº '+o.num+(eq?' ('+eq+')':'')+' · '+cliNome(o.clienteId)+(p.adiant?' · adiantamento':''),valor:num(p.valor),forma:p.forma||'',quem:p.usuario||p.por||'',ref:{c:'os',id:o.id}})}));
+  S.vendas.forEach(v=>(v.pagamentos||[]).forEach(p=>{const d=xtDia(p.em);if(!dentro(d))return;
+    R.push({d,em:p.em,tipo:'r',desc:'Pgto Venda nº '+v.num+(v.canal==='PDV'?' (PDV)':'')+' · '+cliNome(v.clienteId),valor:num(p.valor),forma:p.forma||'',quem:p.usuario||'',ref:{c:'vendas',id:v.id}})}));
+  S.vendas.forEach(v=>{if((v.pagamentos||[]).length||!v.pago)return;const d=xtDia(v.dataPag||v.data);if(!dentro(d))return;R.push({d,em:v.dataPag||v.data,tipo:'r',desc:'Pgto Venda nº '+v.num+' · '+cliNome(v.clienteId),valor:total(v),forma:v.forma||'',ref:{c:'vendas',id:v.id}})});
+  S.lancs.forEach(l=>{if(!l.pago)return;const d=xtDia(l.dataPag);if(!dentro(d))return;R.push({d,em:l.pagoEm||l.dataPag,tipo:l.tipo==='despesa'?'d':'r',desc:l.desc||(l.tipo==='despesa'?'Despesa':'Receita'),valor:num(l.valor),forma:l.forma||'',ref:{c:'lancs',id:l.id}})});
+  (S.caixas||[]).forEach(c=>(c.movs||[]).forEach(m=>{if(m.tipo!=='sangria')return;const d=xtDia(m.em);if(!dentro(d))return;R.push({d,em:m.em,tipo:'d',desc:'Saída do caixa · '+(m.obs||'retirada')+(m.usuario?' ('+m.usuario+')':''),valor:num(m.valor),forma:'Dinheiro',caixa:1})}));
+  const k=x=>String(x.em||'').length>10?new Date(x.em).toISOString():x.d+'T23:59:59';return R.sort((a,b)=>k(a).localeCompare(k(b)))}
+function xtResumo(L){const r=L.filter(x=>x.tipo==='r'),d=L.filter(x=>x.tipo==='d'),por={};FORMAS_CX.forEach(f=>por[f]=0);r.forEach(x=>por[x.forma||'Outra']=r2((por[x.forma||'Outra']||0)+x.valor));
+  const rec=r2(r.reduce((a,x)=>a+x.valor,0)),des=r2(d.reduce((a,x)=>a+x.valor,0));return {rec,des,saldo:r2(rec-des),por}}
+function xtLinhas(L){let sd=0;return L.map(x=>{sd=r2(sd+(x.tipo==='r'?x.valor:-x.valor));return {...x,saldo:sd}})}
+V.extrato={page(){const hoje=today();if(!XT.dia)XT.dia=hoje;const mes=XT.dia.slice(0,7),ini=mes+'-01',ult=new Date(+mes.slice(0,4),+mes.slice(5,7),0).getDate(),fim=mes+'-'+String(ult).padStart(2,'0');
+  const M=xtMovs(ini,fim),porDia={};M.forEach(x=>{const k=x.d;porDia[k]=porDia[k]||{r:0,d:0};porDia[k][x.tipo]=r2(porDia[k][x.tipo]+x.valor)});
+  const L=xtLinhas(M.filter(x=>x.d===XT.dia)),R=xtResumo(L),tm=xtResumo(M),SEM=['dom','seg','ter','qua','qui','sex','sáb'];
+  const dias=[];for(let i=1;i<=ult;i++){const k=mes+'-'+String(i).padStart(2,'0'),dt=new Date(k+'T12:00'),v=porDia[k];if(k>hoje&&!v)continue;dias.push('<button type="button" data-act="xtDia" data-v="'+k+'" class="'+(k===XT.dia?'pri':'ghost')+'" style="display:flex;justify-content:space-between;width:100%;min-height:30px;padding:3px 8px;margin:1px 0;font-size:13px'+(dt.getDay()===0?';opacity:.7':'')+'"><span>'+String(i).padStart(2,'0')+'/'+mes.slice(5)+' · '+SEM[dt.getDay()]+'</span><span>'+(v?money(r2(v.r-v.d)):'')+'</span></button>')}
+  let mesNome=new Date(ini+'T12:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});mesNome=mesNome.charAt(0).toUpperCase()+mesNome.slice(1);
+  return '<div class="bar"><div><h2>Extrato do dia</h2><p class="sub">Tudo que entrou e saiu no dia — O.S., vendas, despesas pagas e saídas do caixa — com o saldo e o total por forma de pagamento, para conferir o fechamento.</p></div><div class="tools"><button data-act="xtPrint">🖨 Imprimir</button><button data-act="xtXls">⬇ Excel</button></div></div>'+
+  '<div style="display:grid;grid-template-columns:minmax(190px,230px) 1fr;gap:12px;align-items:start" class="xtGrid">'+
+  '<div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><button class="ghost" data-act="xtMes" data-v="-1" style="min-height:30px;padding:2px 8px">◀</button><b>'+esc(mesNome)+'</b><button class="ghost" data-act="xtMes" data-v="1" style="min-height:30px;padding:2px 8px">▶</button></div>'+dias.join('')+
+   '<div class="small" style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px">Mês: receitas <b>'+money(tm.rec)+'</b><br>despesas <b>'+money(tm.des)+'</b><br>saldo <b>'+money(tm.saldo)+'</b></div><input type="date" id="xtIr" value="'+esc(XT.dia)+'" style="margin-top:8px;width:100%"></div>'+
+  '<div class="card"><h3 style="margin-top:0">Movimentação de '+esc(new Date(XT.dia+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'}))+' · '+esc(fdate(XT.dia))+'</h3>'+
+   (L.length?'<table class="stack"><thead><tr><th>Hora</th><th>Descrição</th><th class="n">Receita</th><th class="n">Despesa</th><th class="n">Saldo</th><th>Forma</th></tr></thead><tbody>'+L.map(x=>'<tr style="background:'+(x.tipo==='r'?'color-mix(in srgb,#1aa34a 9%,transparent)':'color-mix(in srgb,#d64545 10%,transparent)')+'"><td>'+esc(String(x.em||'').length>10?hhmm(x.em):'—')+'</td><td>'+(x.ref&&x.ref.c!=='lancs'?'<a href="#" data-act="'+(x.ref.c==='os'?'editOS':'editVenda')+'" data-id="'+esc(x.ref.id)+'">'+esc(x.desc)+'</a>':esc(x.desc))+'</td><td class="n">'+(x.tipo==='r'?money(x.valor):'')+'</td><td class="n">'+(x.tipo==='d'?money(x.valor):'')+'</td><td class="n">'+money(x.saldo)+'</td><td>'+esc(FORMA_CURTA[x.forma]||x.forma||'')+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">Nenhuma movimentação neste dia.</p>')+
+   '<div style="display:flex;justify-content:flex-end;margin-top:12px"><table style="width:auto;min-width:280px"><tbody><tr><td><b style="color:#1aa34a">Receitas</b></td><td class="n"><b style="color:#1aa34a">'+money(R.rec)+'</b></td></tr>'+Object.keys(R.por).filter(f=>R.por[f]||FORMAS_CX.includes(f)).map(f=>'<tr class="small"><td style="padding-left:16px">'+esc(f)+'</td><td class="n">'+money(R.por[f])+'</td></tr>').join('')+'<tr><td><b style="color:#d64545">Despesas</b></td><td class="n"><b style="color:#d64545">'+money(R.des)+'</b></td></tr><tr class="t"><td><b>Saldo do dia</b></td><td class="n" style="font-size:18px"><b>'+money(R.saldo)+'</b></td></tr></tbody></table></div></div></div>'+
+  '<style>@media(max-width:760px){.xtGrid{grid-template-columns:1fr!important}}</style>'}};
+function xtRel(){const L=xtLinhas(xtMovs(XT.dia,XT.dia)),R=xtResumo(L);return {L,R,cols:[{t:'Hora'},{t:'Descrição'},{t:'Receita',n:1,m:1},{t:'Despesa',n:1,m:1},{t:'Saldo',n:1,m:1},{t:'Forma'}],
+  rows:L.map(x=>[String(x.em||'').length>10?hhmm(x.em):'',x.desc,x.tipo==='r'?x.valor:'',x.tipo==='d'?x.valor:'',x.saldo,FORMA_CURTA[x.forma]||x.forma||'']),foot:['','Totais',R.rec,R.des,R.saldo,'']}}
 /* certificado digital A1 (para a emissão direta de NFS-e) */
 const CERT={st:null};
 function certCard(){if(!(me&&me.admin&&mode==='api'))return '';const j=CERT.st;if(!j||j==='...')return '<div class="card" style="margin-bottom:12px"><b>Certificado digital A1</b> <span class="small muted">verificando…</span></div>';
@@ -1745,6 +1776,10 @@ document.addEventListener('click',async ev=>{
     openModal('<form id="f"><h3>Consulta automática do rastreio</h3><p>Situação: '+(st.ligado?'<b style="color:var(--ok,#1aa34a)">ligada</b>'+(st.final?' (chave terminando em …'+esc(st.final)+')':''):'<b>desligada</b>')+'</p><p class="small muted">Crie uma conta grátis em 17track.net, abra a área de API, copie a <b>Security Key</b> e cole abaixo. A chave fica guardada só no servidor e não aparece de novo.</p><label>Security Key do 17TRACK<input name="chave" type="password" autocomplete="off" placeholder="'+(st.ligado?'deixe em branco para manter':'cole aqui')+'"></label><div class="foot">'+(st.final?'<button type="button" data-act="rasChaveDel">Remover chave</button>':'')+'<button type="button" data-act="close">Cancelar</button><button class="pri">Salvar</button></div></form>',
       async f=>{const k=f.elements.chave.value.trim();if(!k){closeModal();return}await apiCall('rastreio_chave',{chave:k});closeModal();toast('Chave salva. Consultando as peças…');rasAuto=0;for(const r of (S.rastreios||[]).filter(rasAtivo))await rasAtualiza(r,true);toast('Rastreios atualizados')});break}
   case 'rasChaveDel':{if(confirm('Remover a chave do 17TRACK?')){await apiCall('rastreio_chave',{chave:''});closeModal();toast('Chave removida')}break}
+  case 'xtDia':XT.dia=b.dataset.v;render();break;
+  case 'xtMes':{const d=new Date(XT.dia.slice(0,7)+'-01T12:00');d.setMonth(d.getMonth()+ +b.dataset.v);const k=d.toISOString().slice(0,7);XT.dia=k===today().slice(0,7)?today():k+'-01';render();break}
+  case 'xtPrint':{const x=xtRel();const por=Object.keys(x.R.por).filter(f=>x.R.por[f]).map(f=>esc(f)+': <b>'+money(x.R.por[f])+'</b>').join(' · ');await printDoc('extrato-'+XT.dia+'.html',relHTML('Extrato do dia '+fdate(XT.dia),'Receitas <b>'+money(x.R.rec)+'</b> ('+(por||'—')+') · Despesas <b>'+money(x.R.des)+'</b> · Saldo do dia <b>'+money(x.R.saldo)+'</b>',x.cols,x.rows,x.foot));break}
+  case 'xtXls':{const x=xtRel();relXLS('extrato-'+XT.dia,x.cols,x.rows,x.foot);break}
   case 'certEnviar':certForm();break;
   case 'certRemover':confirmBox('Remover o certificado digital do servidor? A emissão direta de notas deixa de funcionar até enviar outro.',async()=>{await apiCall('cert_remover',{});CERT.st=null;toast('Certificado removido');render()});break;
   case 'fbGo':fbBuscar(($('#fbQ')||{}).value);break;
@@ -1829,6 +1864,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset&&t.
   if(t.id==='lnCat'){lnSearch();$('#lnQ').focus();return}
   if(t.name==='descTipo'){recalc();return}
   if(t.name==='status'&&t.tagName==='SELECT'&&t.closest('#f')){t.style.cssText=stStyle(t.value);const w=$('#cobSRw');if(w)w.style.display=t.value==='Entregue sem Reparo'?'flex':'none'}
+  if(t.id==='xtIr'&&t.value){XT.dia=t.value;render();return}
   if(t.dataset.act==='wafModo'){localStorage.setItem('gf_wamodo',t.value);return}
   if(t.id==='semAcess'){const i=t.closest('div').querySelector('[name=acessorios]');if(i){if(t.checked){i.value='Sem acessórios';i.readOnly=true}else{i.value='';i.readOnly=false;i.focus()}}return}
   if(t.dataset.act==='osStatus'){t.style.cssText='min-height:34px;padding:2px 6px;font-size:14px;margin-top:2px;max-width:190px;'+stStyle(t.value);const o=byId('os',t.dataset.id);if(!o)return;const n={...o,status:t.value};
