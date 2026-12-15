@@ -1,8 +1,8 @@
 {
- "versao": "1.24.0",
+ "versao": "1.25.0",
  "data": "2026-12-14",
  "novidades": [
-  "Financeiro → Extrato do dia: tudo que entrou e saiu no dia, com saldo, total por forma de pagamento, impressão e Excel"
+  "NFS-e: emissão direta pelo sistema no ambiente de TESTE do governo (Preparar nota → Emitir NFS-e de teste) e PDF do DANFSe"
  ],
  "arquivos": [
   "index.html",
@@ -10,6 +10,7 @@
   "atualizar.php",
   "webhook.php",
   "privacidade.html",
-  "acompanhar.php"
+  "acompanhar.php",
+  "nfse_lib.php"
  ]
 }

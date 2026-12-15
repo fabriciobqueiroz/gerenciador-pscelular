@@ -93,6 +93,7 @@ function certLer(string $pfx, string $senha): ?array {
   if ($cnpj === '' && !empty($x['extensions']['subjectAltName']) && preg_match('/(\d{14})/', $x['extensions']['subjectAltName'], $m)) $cnpj = $m[1];
   return ['titular' => preg_replace('/:\d{11,14}$/', '', $cn), 'cnpj' => $cnpj, 'validade' => date('Y-m-d', (int)$x['validTo_time_t']), 'inicio' => date('Y-m-d', (int)$x['validFrom_time_t']), 'emissor' => (string)($x['issuer']['CN'] ?? $x['issuer']['O'] ?? '')];
 }
+if (is_file(__DIR__ . '/nfse_lib.php')) require_once __DIR__ . '/nfse_lib.php';
 function gErr(array $j): string { return (string)($j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação com a Meta (' . ($j['_code'] ?? 0) . ')')); }
 function userRow(array $r): array { return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo']]; }
 
@@ -258,6 +259,53 @@ switch ($a) {
     $info['enviadoEm'] = date('c'); $info['por'] = $me['id'];
     kvSet($pdo, 'cert_info', json_encode($info, JSON_UNESCAPED_UNICODE));
     out(['ok' => true, 'cert' => $info]);
+  }
+  case 'nfse_emitir': {
+    if (!function_exists('nfseDps')) out(['erro' => 'Atualize o sistema mais uma vez (falta o arquivo nfse_lib.php).'], 500);
+    if (!$isAdmin) out(['erro' => 'Somente o administrador emite notas'], 403);
+    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste';
+    if ($amb === 'producao' && kvGet($pdo, 'nfse_prod') !== '1') out(['erro' => 'A emissão de verdade ainda não foi liberada. Use o ambiente de teste.'], 400);
+    $info = json_decode(kvGet($pdo, 'cert_info'), true); $cnpj = preg_replace('/\D/', '', (string)($info['cnpj'] ?? ''));
+    if (strlen($cnpj) !== 14) out(['erro' => 'Certificado sem CNPJ. Envie o certificado A1 da empresa.'], 400);
+    $valor = round((float)($in['valor'] ?? 0), 2); $desc = trim(preg_replace('/\s+/', ' ', (string)($in['desc'] ?? '')));
+    if ($valor <= 0) out(['erro' => 'Valor do serviço inválido'], 400);
+    if (mb_strlen($desc) < 3) out(['erro' => 'Descreva o serviço'], 400);
+    $doc = preg_replace('/\D/', '', (string)($in['tomaDoc'] ?? '')); if ($doc !== '' && strlen($doc) !== 11 && strlen($doc) !== 14) out(['erro' => 'CPF/CNPJ do cliente inválido'], 400);
+    $serie = max(1, min(49999, (int)($in['serie'] ?? 1)));
+    $kn = 'nfse_n_' . $amb . '_' . $serie; $n = ((int)kvGet($pdo, $kn)) + 1;
+    $tz = new DateTimeZone('America/Sao_Paulo'); $agora = (new DateTime('now', $tz))->modify('-1 minute');
+    $mun = '3549805';
+    $d = ['tpAmb' => $amb === 'producao' ? '1' : '2', 'dhEmi' => $agora->format('Y-m-d\TH:i:sP'), 'verAplic' => 'PSCelular-GF1', 'serie' => (string)$serie, 'nDPS' => (string)$n,
+      'dCompet' => $agora->format('Y-m-d'), 'tpEmit' => '1', 'cLocEmi' => $mun, 'prestCNPJ' => $cnpj,
+      'prestFone' => substr(preg_replace('/\D/', '', (string)($in['fone'] ?? '')), 0, 20), 'prestEmail' => mb_substr(trim((string)($in['email'] ?? '')), 0, 80),
+      'tomaDoc' => $doc, 'tomaNome' => mb_substr(trim((string)($in['tomaNome'] ?? '')) ?: 'CONSUMIDOR', 0, 300),
+      'tomaFone' => strlen(preg_replace('/\D/', '', (string)($in['tomaFone'] ?? ''))) >= 10 ? substr(preg_replace('/\D/', '', (string)$in['tomaFone']), 0, 20) : '', 'tomaEmail' => '',
+      'cTribNac' => '140101', 'cNBS' => '120011000', 'desc' => mb_substr($desc, 0, 2000), 'valor' => $valor, 'pSN' => (float)($in['pSN'] ?? 6)];
+    $d['id'] = 'DPS' . $mun . '2' . $cnpj . str_pad((string)$serie, 5, '0', STR_PAD_LEFT) . str_pad((string)$n, 15, '0', STR_PAD_LEFT);
+    try {
+      $p = nfseCertPem($pdo); $xml = nfseAssinar(nfseDps($d), $p);
+      [$code, $r] = nfseHttp($pdo, 'POST', nfseUrls($amb)['sefin'] . '/nfse', ['dpsXmlGZipB64' => base64_encode(gzencode($xml))]);
+    } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
+    $j = json_decode($r, true);
+    if (!is_array($j) || empty($j['nfseXmlGZipB64'])) {
+      $m = is_array($j) ? nfseErros($j) : ''; if (preg_match('/E0014|duplic/i', $m)) kvSet($pdo, $kn, (string)$n);
+      out(['erro' => 'Nota recusada pelo Sistema Nacional' . ($m ? ': ' . $m : ' (HTTP ' . $code . ')'), 'http' => $code, 'dps' => $d['id']], 422);
+    }
+    kvSet($pdo, $kn, (string)$n);
+    $nx = gzdecode(base64_decode($j['nfseXmlGZipB64'])); $chave = (string)($j['chaveAcesso'] ?? ''); $num = '';
+    $dn = new DOMDocument(); if ($nx && @$dn->loadXML($nx)) { $q = $dn->getElementsByTagName('nNFSe')->item(0); if ($q) $num = $q->textContent; if ($chave === '') { $ii = $dn->getElementsByTagName('infNFSe')->item(0); if ($ii) $chave = preg_replace('/^NFS/', '', $ii->getAttribute('Id')); } }
+    $dir = certDir() . '/nfse'; if (!is_dir($dir)) @mkdir($dir, 0700, true); if ($chave !== '' && $nx) @file_put_contents($dir . '/' . $amb . '-' . $chave . '.xml', $nx);
+    kvSet($pdo, 'nfse_os_' . preg_replace('/[^A-Za-z0-9_-]/', '', (string)($in['osId'] ?? '')), json_encode(['amb' => $amb, 'chave' => $chave, 'num' => $num, 'dps' => $d['id'], 'em' => date('c')]));
+    out(['ok' => true, 'amb' => $amb, 'chave' => $chave, 'num' => $num, 'dps' => $d['id'], 'nDPS' => $n, 'serie' => $serie, 'alertas' => isset($j['alertas']) ? nfseErros(['erros' => $j['alertas']]) : '']);
+  }
+  case 'nfse_danfse': {
+    if (!function_exists('nfseHttp')) out(['erro' => 'Atualize o sistema mais uma vez (falta o arquivo nfse_lib.php).'], 500);
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste'; $ch = preg_replace('/\D/', '', (string)($in['chave'] ?? ''));
+    if (strlen($ch) !== 50) out(['erro' => 'Chave inválida'], 400);
+    try { [$code, $r] = nfseHttp($pdo, 'GET', nfseUrls($amb)['adn'] . '/danfse/' . $ch, null, 'application/pdf'); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
+    if ($code !== 200 || substr($r, 0, 4) !== '%PDF') out(['erro' => 'O DANFSe ainda não está disponível (HTTP ' . $code . '). Tente de novo em alguns minutos.'], 502);
+    out(['ok' => true, 'pdf' => base64_encode($r)]);
   }
   case 'cert_remover': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);

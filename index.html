@@ -1032,6 +1032,22 @@ function waAutoOS(o,prev){if(prev&&prev.status===o.status)return;const k=waKeyFo
   if(!prev){wafAdd(o,'entrada');return}
   if(k&&waOn&&waEvOn(k)){waSend(k,o,false);return}
   if(k)wafAdd(o,k)}
+/* emissão direta da NFS-e (Sistema Nacional) */
+function nfseSugestao(o){const L=(o.linhas||[]),sv=L.filter(l=>l.tipo==='servico'),v=sv.length?r2(sv.reduce((a,l)=>a+num(l.qtd||1)*num(l.preco),0)):total(o);
+  const desc=(sv.length?sv.map(l=>l.desc).filter(Boolean).join(', '):(o.servico||o.defeito||'Serviço de conserto'))+' — '+(equip(o)||'aparelho')+(o.imei?' IMEI '+o.imei:'')+' — O.S. '+o.num;return {v,desc:desc.toUpperCase()}}
+function nfseBloco(o){if(!(me&&me.admin&&mode==='api'))return '';const c=byId('clientes',o.clienteId)||{},doc=String(c.doc||c.cpf||'').replace(/\D/g,''),sg=nfseSugestao(o),T=o.nfseTeste||[];
+  return '<div class="card" style="margin:0 0 18px;border:2px dashed var(--line)"><h3 style="margin-top:0">Emitir direto pelo sistema <span class="chip" style="background:#e07b2a33;border:1px solid #e07b2a">AMBIENTE DE TESTE</span></h3><p class="small muted">A nota vai para o ambiente de teste do governo (produção restrita): <b>não tem valor fiscal</b>. Serve para conferir se tudo sai certo antes de liberar a emissão de verdade.</p>'+
+   '<div class="grid"><label class="full">Descrição do serviço<input id="nfsDesc" value="'+esc(sg.desc)+'" maxlength="2000"></label><label>Valor do serviço (R$)<input id="nfsVal" inputmode="decimal" value="'+esc(dec(sg.v))+'"></label><label>Cliente (tomador)<input value="'+esc((c.nome||'Consumidor')+(doc?' · '+(doc.length===14?'CNPJ ':'CPF ')+doc:' · sem CPF'))+'" disabled></label></div>'+
+   (doc?'':'<p class="small" style="color:var(--warn)">Cliente sem CPF/CNPJ no cadastro: a nota sai sem tomador identificado.</p>')+
+   '<div class="tools"><button type="button" class="pri" data-act="nfseEmitir" data-id="'+esc(o.id)+'">Emitir NFS-e de teste</button></div>'+
+   (T.length?'<table class="small" style="margin-top:10px"><thead><tr><th>Teste</th><th>Nº</th><th>Chave</th><th></th></tr></thead><tbody>'+T.map(t=>'<tr><td>'+esc(fdt(t.em))+'</td><td>'+esc(t.num)+'</td><td style="word-break:break-all">'+esc(t.chave)+'</td><td><button type="button" class="ghost" data-act="nfsePdf" data-v="'+esc(t.chave)+'" data-amb="'+esc(t.amb||'teste')+'">PDF</button></td></tr>').join('')+'</tbody></table>':'')+'</div>'}
+async function nfseEmitir(id,b){const o=byId('os',id);if(!o)return;const c=byId('clientes',o.clienteId)||{},desc=($('#nfsDesc')||{}).value||'',v=num(($('#nfsVal')||{}).value);
+  if(!(v>0)){toast('Informe o valor do serviço');return}b.disabled=true;const tx=b.textContent;b.textContent='Enviando ao governo…';
+  try{const j=await apiCall('nfse_emitir',{amb:'teste',osId:o.id,valor:v,desc,tomaDoc:String(c.doc||c.cpf||'').replace(/\D/g,''),tomaNome:c.nome||'',tomaFone:c.telefone||'',fone:S.cfg.telefone||'',email:S.cfg.email||'',pSN:num(S.cfg.aliq)||6});
+    const cur=byId('os',id)||o,n={...cur,nfseTeste:[...(cur.nfseTeste||[]),{amb:j.amb,num:j.num,chave:j.chave,dps:j.dps,valor:v,em:nowISO()}]};hist(n,'NFS-e de TESTE emitida nº '+j.num+' (sem valor fiscal)');await save('os',n);
+    toast('NFS-e de teste nº '+j.num+' emitida'+(j.alertas?' · aviso: '+j.alertas:''));nfForm('os',id)}
+  catch(e){b.disabled=false;b.textContent=tx;openModal('<h3>A nota não foi emitida</h3><p>'+esc((e&&e.message)||'Falha')+'</p><p class="small muted">Mande um print desta mensagem para ajustarmos.</p><div class="foot"><button class="pri" data-act="close">Fechar</button></div>')}}
+async function nfsePdf(ch,amb,b){b.disabled=true;try{const j=await apiCall('nfse_danfse',{chave:ch,amb});const bin=atob(j.pdf),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);window.open(URL.createObjectURL(new Blob([u],{type:'application/pdf'})),'_blank')}catch(e){toast((e&&e.message)||'PDF indisponível')}b.disabled=false}
 /* extrato diário: tudo que entrou e saiu, por dia */
 const XT={dia:'',mes:''};
 const xtDia=iso=>{if(!iso)return '';const t=String(iso);return t.length<=10?t.slice(0,10):dLocal(t)};
@@ -1260,7 +1276,7 @@ function nfForm(c,id){const d=byId(c,id);if(!d)return;const nf=d.nf||{},def=tipo
   openModal('<form id="f"><h3>Dados para a nota — '+(c==='os'?'OS ':'Venda nº ')+esc(d.num)+'</h3>'+
   '<p class="small muted">Copie os dados e preencha no emissor oficial. Itens marcados como “informar” precisam ser completados no cadastro.</p>'+
   '<textarea class="mirror" id="mir" readonly>'+esc(nfMirror(c,d))+'</textarea>'+
-  '<div class="tools" style="margin:10px 0 18px"><button type="button" data-act="copy" data-src="mir">Copiar dados</button><a class="btn" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener">Abrir Emissor NFS-e</a></div>'+
+  '<div class="tools" style="margin:10px 0 18px"><button type="button" data-act="copy" data-src="mir">Copiar dados</button><a class="btn" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener">Abrir Emissor NFS-e</a></div>'+(c==='os'?nfseBloco(d):'')+
   '<h3>Depois de emitir, registre a nota</h3><div class="grid">'+
   '<label>Tipo<select name="tipo">'+['NFS-e','NF-e','NFC-e','NF-e + NFS-e'].map(x=>opt(x,x,nf.tipo||def)).join('')+'</select></label>'+
   '<label>Número da nota<input name="num" value="'+esc(nf.num)+'"></label>'+
@@ -1776,6 +1792,8 @@ document.addEventListener('click',async ev=>{
     openModal('<form id="f"><h3>Consulta automática do rastreio</h3><p>Situação: '+(st.ligado?'<b style="color:var(--ok,#1aa34a)">ligada</b>'+(st.final?' (chave terminando em …'+esc(st.final)+')':''):'<b>desligada</b>')+'</p><p class="small muted">Crie uma conta grátis em 17track.net, abra a área de API, copie a <b>Security Key</b> e cole abaixo. A chave fica guardada só no servidor e não aparece de novo.</p><label>Security Key do 17TRACK<input name="chave" type="password" autocomplete="off" placeholder="'+(st.ligado?'deixe em branco para manter':'cole aqui')+'"></label><div class="foot">'+(st.final?'<button type="button" data-act="rasChaveDel">Remover chave</button>':'')+'<button type="button" data-act="close">Cancelar</button><button class="pri">Salvar</button></div></form>',
       async f=>{const k=f.elements.chave.value.trim();if(!k){closeModal();return}await apiCall('rastreio_chave',{chave:k});closeModal();toast('Chave salva. Consultando as peças…');rasAuto=0;for(const r of (S.rastreios||[]).filter(rasAtivo))await rasAtualiza(r,true);toast('Rastreios atualizados')});break}
   case 'rasChaveDel':{if(confirm('Remover a chave do 17TRACK?')){await apiCall('rastreio_chave',{chave:''});closeModal();toast('Chave removida')}break}
+  case 'nfseEmitir':await nfseEmitir(id,b);break;
+  case 'nfsePdf':await nfsePdf(b.dataset.v,b.dataset.amb,b);break;
   case 'xtDia':XT.dia=b.dataset.v;render();break;
   case 'xtMes':{const d=new Date(XT.dia.slice(0,7)+'-01T12:00');d.setMonth(d.getMonth()+ +b.dataset.v);const k=d.toISOString().slice(0,7);XT.dia=k===today().slice(0,7)?today():k+'-01';render();break}
   case 'xtPrint':{const x=xtRel();const por=Object.keys(x.R.por).filter(f=>x.R.por[f]).map(f=>esc(f)+': <b>'+money(x.R.por[f])+'</b>').join(' · ');await printDoc('extrato-'+XT.dia+'.html',relHTML('Extrato do dia '+fdate(XT.dia),'Receitas <b>'+money(x.R.rec)+'</b> ('+(por||'—')+') · Despesas <b>'+money(x.R.des)+'</b> · Saldo do dia <b>'+money(x.R.saldo)+'</b>',x.cols,x.rows,x.foot));break}
