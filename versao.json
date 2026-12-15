@@ -1,8 +1,8 @@
 {
- "versao": "1.26.0",
+ "versao": "1.26.1",
  "data": "2026-12-14",
  "novidades": [
-  "NFS-e: chave para ligar a emissão de verdade (Notas fiscais) e botão \"Emitir NFS-e\" na O.S., com a nota registrada automaticamente"
+  "NFS-e: botões para baixar o XML e copiar a chave da nota"
  ],
  "arquivos": [
   "index.html",
