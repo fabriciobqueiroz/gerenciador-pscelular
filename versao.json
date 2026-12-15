@@ -1,8 +1,8 @@
 {
- "versao": "1.26.1",
+ "versao": "1.26.2",
  "data": "2026-12-14",
  "novidades": [
-  "NFS-e: botões para baixar o XML e copiar a chave da nota"
+  "Notas registradas com botões PDF e XML; \"Nota fiscal\" no menu ⋯ da O.S."
  ],
  "arquivos": [
   "index.html",
