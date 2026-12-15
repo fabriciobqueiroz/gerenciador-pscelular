@@ -209,7 +209,7 @@ switch ($a) {
     if (mb_strlen($q) < 2 || mb_strlen($q) > 80) out(['erro' => 'Digite de 2 a 80 letras'], 400);
     if (!function_exists('curl_init')) out(['erro' => 'Servidor sem cURL'], 500);
     $busca = function (string $t) {
-      $c = curl_init('https://zakkacell.com/wp-json/wc/store/v1/products?' . http_build_query(['search' => $t, 'per_page' => 40]));
+      $c = curl_init('https://zakkacell.com/wp-json/wc/store/v1/products?' . http_build_query(['search' => $t, 'per_page' => 100]));
       curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => true, CURLOPT_HTTPHEADER => ['Accept: application/json'], CURLOPT_USERAGENT => 'Mozilla/5.0 (PS Celular Gerenciador)']);
       $r = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
       $j = json_decode((string)$r, true); return [$code, is_array($j) ? $j : null];
@@ -217,6 +217,16 @@ switch ($a) {
     [$code, $j] = $busca($q); $usado = $q;
     if (is_array($j) && !$j && preg_match('/\b(display|tela|lcd)\b/iu', $q)) { $usado = trim(preg_replace('/\b(display|tela|lcd)\b/iu', 'frontal', $q)); [$code, $j] = $busca($usado); }
     if (!is_array($j)) out(['erro' => 'Zakka não respondeu (' . $code . ')'], 502);
+    if (!$j) {
+      $nz = function ($t) { $t = mb_strtolower($t, 'UTF-8'); $t = strtr($t, ['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','é'=>'e','ê'=>'e','í'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ç'=>'c']); return $t; };
+      $tk = array_values(array_filter(explode(' ', $nz(preg_replace('/\b(display|tela|lcd)\b/iu', 'frontal', $q))), fn($w) => $w !== ''));
+      $cand = $tk; usort($cand, fn($a, $b) => (preg_match('/\d/', $b) <=> preg_match('/\d/', $a)) ?: (mb_strlen($b) <=> mb_strlen($a)));
+      foreach (array_slice($cand, 0, 2) as $w) {
+        [$code, $k] = $busca($w); if (!is_array($k)) continue;
+        $f = array_values(array_filter($k, function ($p) use ($tk, $nz) { $n = $nz(html_entity_decode((string)($p['name'] ?? ''), ENT_QUOTES, 'UTF-8')); foreach ($tk as $x) if (mb_strpos($n, $x) === false) return false; return true; }));
+        if ($f) { $j = $f; $usado = implode(' ', $tk); break; }
+      }
+    }
     $res = [];
     foreach ($j as $p) {
       $m = (int)($p['prices']['currency_minor_unit'] ?? 2); $div = $m > 0 ? 10 ** $m : 1;
