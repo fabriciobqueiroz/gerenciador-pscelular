@@ -311,7 +311,7 @@ let mDirty=false,downOv=false;
 function tryClose(){if(mDirty&&$('#modal form')&&!confirm('Fechar sem salvar? O que você preencheu nesta tela será perdido.'))return;closeModal()}
 document.addEventListener('mousedown',e=>{downOv=e.target===$('#ov')},true);
 document.addEventListener('input',e=>{if(e.target&&e.target.closest&&e.target.closest('#modal'))mDirty=true},true);
-function openModal(html,submit){mDirty=false;$('#modal').innerHTML=html;onSubmit=submit;$('#ov').classList.add('on');$('#ov').scrollTop=0;const f=$('#modal input:not([type=checkbox]),#modal select,#modal textarea');if(f)f.focus({preventScroll:true});fillNames()}
+function openModal(html,submit){mDirty=false;{const o=$('#modal'),n=o.cloneNode(false);o.replaceWith(n);n.innerHTML=html}onSubmit=submit;$('#ov').classList.add('on');$('#ov').scrollTop=0;const f=$('#modal input:not([type=checkbox]),#modal select,#modal textarea');if(f)f.focus({preventScroll:true});fillNames()}
 function closeModal(){$('#ov').classList.remove('on');$('#modal').innerHTML='';onSubmit=null}
 function confirmBox(msg,fn,lbl){openModal('<h3>Confirmar</h3><p>'+esc(msg)+'</p><div class="foot"><button type="button" data-act="close">Cancelar</button><button type="button" class="pri" id="okc">'+esc(lbl||'Excluir')+'</button></div>');
   $('#okc').onclick=async()=>{closeModal();try{await fn()}catch(e){}}}
