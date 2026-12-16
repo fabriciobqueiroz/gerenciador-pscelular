@@ -1,8 +1,8 @@
 {
- "versao": "1.29.1",
- "data": "2026-12-14",
+ "versao": "1.29.2",
+ "data": "2026-12-16",
  "novidades": [
-  "Registro manual de nota fica recolhido (\"emitida fora do sistema\") e não aceita chave de nota de teste"
+  "Peças a caminho: o botão Atualizar consulta os Correios em tempo real"
  ],
  "arquivos": [
   "index.html",
