@@ -489,10 +489,11 @@ switch ($a) {
     };
     $reg = kvGet($pdo, 'r17_' . $cod);
     if ($reg === '') { $rr = $t17('register', [['number' => $cod, 'lang' => 'pt']]); kvSet($pdo, 'r17_' . $cod, '1'); }
-    $j = null; $rt = false;
+    $j = null; $rt = false; $rtErro = '';
     if (!empty($in['tempoReal'])) {
       $jr = $t17('getRealTimeTrackInfo', [['number' => $cod, 'cacheLevel' => 2]]);
       if (!empty($jr['data']['accepted'][0]['track_info'])) { $j = $jr; $rt = true; }
+      else $rtErro = (string)($jr['data']['rejected'][0]['error']['message'] ?? $jr['data']['errors'][0]['message'] ?? ('HTTP ' . ($jr['_http'] ?? 0) . ' ' . substr(json_encode(array_diff_key($jr, ['_http' => 1])), 0, 300)));
     }
     if (!$j) $j = $t17('gettrackinfo', [['number' => $cod]]);
     $acc = $j['data']['accepted'][0] ?? null;
@@ -507,7 +508,7 @@ switch ($a) {
       $ev[] = ['em' => (string)($x['time_iso'] ?? $x['time_utc'] ?? ''), 'desc' => (string)($x['description'] ?? ''), 'local' => (string)($x['location'] ?? '')];
       if (count($ev) >= 30) break 2;
     }
-    out(['ok' => true, 'status' => (string)($ti['latest_status']['status'] ?? ''), 'sub' => (string)($ti['latest_status']['sub_status'] ?? ''), 'eventos' => $ev, 'tempoReal' => $rt]);
+    out(['ok' => true, 'status' => (string)($ti['latest_status']['status'] ?? ''), 'sub' => (string)($ti['latest_status']['sub_status'] ?? ''), 'eventos' => $ev, 'tempoReal' => $rt, 'rtErro' => $rtErro]);
   }
   case 'wa_desconectar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
