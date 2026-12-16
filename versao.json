@@ -1,8 +1,8 @@
 {
- "versao": "1.29.3",
+ "versao": "1.29.4",
  "data": "2026-12-16",
  "novidades": [
-  "Peças a caminho: o botão Atualizar consulta os Correios em tempo real"
+  "Peças a caminho: botão “Ver nos Correios” (copia o código e abre o site dos Correios)"
  ],
  "arquivos": [
   "index.html",
