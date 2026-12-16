@@ -94,6 +94,7 @@ function certLer(string $pfx, string $senha): ?array {
   return ['titular' => preg_replace('/:\d{11,14}$/', '', $cn), 'cnpj' => $cnpj, 'validade' => date('Y-m-d', (int)$x['validTo_time_t']), 'inicio' => date('Y-m-d', (int)$x['validFrom_time_t']), 'emissor' => (string)($x['issuer']['CN'] ?? $x['issuer']['O'] ?? '')];
 }
 if (is_file(__DIR__ . '/nfse_lib.php')) require_once __DIR__ . '/nfse_lib.php';
+if (is_file(__DIR__ . '/nfce_lib.php')) require_once __DIR__ . '/nfce_lib.php';
 function gErr(array $j): string { return (string)($j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação com a Meta (' . ($j['_code'] ?? 0) . ')')); }
 function userRow(array $r): array { return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo']]; }
 
@@ -305,6 +306,76 @@ switch ($a) {
     $dir = certDir() . '/nfse'; if (!is_dir($dir)) @mkdir($dir, 0700, true); if ($chave !== '' && $nx) @file_put_contents($dir . '/' . $amb . '-' . $chave . '.xml', $nx);
     kvSet($pdo, 'nfse_os_' . preg_replace('/[^A-Za-z0-9_-]/', '', (string)($in['osId'] ?? '')), json_encode(['amb' => $amb, 'chave' => $chave, 'num' => $num, 'dps' => $d['id'], 'em' => date('c')]));
     out(['ok' => true, 'amb' => $amb, 'chave' => $chave, 'num' => $num, 'dps' => $d['id'], 'nDPS' => $n, 'serie' => $serie, 'alertas' => isset($j['alertas']) ? nfseErros(['erros' => $j['alertas']]) : '']);
+  }
+  case 'nfce_status': {
+    if (!function_exists('nfceMonta') || !function_exists('nfseCertPem')) out(['erro' => 'Atualize o sistema mais uma vez (faltam arquivos de nota).'], 500);
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste';
+    $corpo = '<consStatServ xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><tpAmb>' . ($amb === 'producao' ? '1' : '2') . '</tpAmb><cUF>35</cUF><xServ>STATUS</xServ></consStatServ>';
+    try { [$code, $r] = nfceSoap($pdo, nfceUrls($amb)['status'], 'NFeStatusServico4', 'nfeStatusServicoNF', $corpo); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
+    $d = new DOMDocument(); $cs = ''; $mo = '';
+    if (@$d->loadXML($r)) { $q = $d->getElementsByTagName('cStat')->item(0); $cs = $q ? $q->textContent : ''; $q = $d->getElementsByTagName('xMotivo')->item(0); $mo = $q ? $q->textContent : ''; }
+    out(['ok' => $cs === '107', 'cStat' => $cs, 'motivo' => $mo ?: ('HTTP ' . $code)]);
+  }
+  case 'nfce_emitir': {
+    if (!function_exists('nfceMonta') || !function_exists('nfseCertPem')) out(['erro' => 'Atualize o sistema mais uma vez (faltam arquivos de nota).'], 500);
+    if (!$isAdmin) out(['erro' => 'Somente o administrador emite notas'], 403);
+    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste';
+    if ($amb === 'producao' && kvGet($pdo, 'nfce_prod') !== '1') out(['erro' => 'A NFC-e de verdade ainda não foi liberada. Use a homologação (teste).'], 400);
+    $info = json_decode(kvGet($pdo, 'cert_info'), true); $cnpj = preg_replace('/\D/', '', (string)($info['cnpj'] ?? ''));
+    if (strlen($cnpj) !== 14) out(['erro' => 'Certificado sem CNPJ.'], 400);
+    $itens = [];
+    foreach ((array)($in['itens'] ?? []) as $i => $it) {
+      $ncm = preg_replace('/\D/', '', (string)($it['ncm'] ?? '')); $q = round((float)($it['qtd'] ?? 0), 4); $vu = round((float)($it['vUn'] ?? 0), 2);
+      $nm = trim(mb_substr(preg_replace('/\s+/', ' ', (string)($it['xProd'] ?? '')), 0, 120));
+      if (strlen($ncm) !== 8) out(['erro' => 'O item "' . $nm . '" está sem NCM (8 dígitos). Complete no cadastro do produto.'], 400);
+      if ($q <= 0 || $vu <= 0 || $nm === '') out(['erro' => 'Item inválido: ' . $nm], 400);
+      $cfop = preg_replace('/\D/', '', (string)($it['cfop'] ?? '')); if (!preg_match('/^5\d{3}$/', $cfop)) $cfop = '5102';
+      $ean = preg_replace('/\D/', '', (string)($it['ean'] ?? '')); if (!preg_match('/^(\d{8}|\d{12,14})$/', $ean)) $ean = '';
+      $itens[] = ['cProd' => mb_substr(trim((string)($it['cProd'] ?? '')) ?: (string)($i + 1), 0, 60), 'ean' => $ean, 'xProd' => $nm, 'ncm' => $ncm, 'cfop' => $cfop,
+        'cest' => preg_replace('/\D/', '', (string)($it['cest'] ?? '')), 'qtd' => $q, 'vUn' => $vu, 'desc' => max(0, round((float)($it['desc'] ?? 0), 2))];
+    }
+    if (!$itens) out(['erro' => 'A venda não tem itens'], 400);
+    $vNF = 0; foreach ($itens as $it) $vNF += round($it['qtd'] * $it['vUn'], 2) - $it['desc']; $vNF = round($vNF, 2);
+    $tp = ['Dinheiro' => '01', 'PIX' => '17', 'Cartão de Débito' => '04', 'Crédito à vista' => '03', 'Crédito 2x' => '03', 'Crédito 3x' => '03'];
+    $pags = []; foreach ((array)($in['pags'] ?? []) as $pg) { $v = round((float)($pg['v'] ?? 0), 2); if ($v > 0) $pags[] = ['tPag' => $tp[(string)($pg['forma'] ?? '')] ?? '01', 'v' => $v]; }
+    $sp = array_sum(array_column($pags, 'v')); if ($sp + 0.004 < $vNF) { if ($pags) $pags[count($pags) - 1]['v'] = round($pags[count($pags) - 1]['v'] + $vNF - $sp, 2); else $pags = [['tPag' => '01', 'v' => $vNF]]; }
+    $doc = preg_replace('/\D/', '', (string)($in['destDoc'] ?? '')); if ($doc !== '' && strlen($doc) !== 11 && strlen($doc) !== 14) $doc = '';
+    $serie = max(1, min(999, (int)($in['serie'] ?? 2))); $kn = 'nfce_n_' . $amb . '_' . $serie; $n = ((int)kvGet($pdo, $kn)) + 1;
+    $tz = new DateTimeZone('America/Sao_Paulo'); $ag = (new DateTime('now', $tz))->modify('-30 seconds');
+    $cNF = str_pad((string)random_int(1, 99999999), 8, '0', STR_PAD_LEFT); if ($cNF === str_pad((string)$n, 8, '0', STR_PAD_LEFT)) $cNF = '13579246';
+    $c43 = '35' . $ag->format('ym') . $cnpj . '65' . str_pad((string)$serie, 3, '0', STR_PAD_LEFT) . str_pad((string)$n, 9, '0', STR_PAD_LEFT) . '1' . $cNF; $ch = $c43 . nfceDV($c43);
+    $e = (array)($in['emit'] ?? []); $t = fn($k, $def, $len) => mb_substr(trim((string)($e[$k] ?? '')) ?: $def, 0, $len);
+    $d = ['chave' => $ch, 'cNF' => $cNF, 'serie' => (string)$serie, 'nNF' => (string)$n, 'dhEmi' => $ag->format('Y-m-d\TH:i:sP'), 'cMun' => '3549805', 'tpAmb' => $amb === 'producao' ? '1' : '2', 'cnpj' => $cnpj,
+      'xNome' => $t('razao', 'F & R COMERCIO DE APARELHOS DE TELECOMUNICACOES LTDA', 60), 'xFant' => $t('fantasia', 'PS CELULAR', 60), 'xLgr' => $t('xLgr', 'RUA JOSE BONIFACIO', 60), 'nro' => $t('nro', '469', 60),
+      'xBairro' => $t('xBairro', 'VILA ERCILIA', 60), 'xMun' => 'SAO JOSE DO RIO PRETO', 'cep' => preg_replace('/\D/', '', $t('cep', '15013150', 9)) ?: '15013150', 'fone' => substr(preg_replace('/\D/', '', (string)($e['fone'] ?? '1733530880')), 0, 14),
+      'ie' => preg_replace('/\D/', '', $t('ie', '647411980114', 14)), 'email' => $t('email', 'contato@pscelular.com.br', 60), 'destDoc' => $doc, 'destNome' => mb_substr(trim((string)($in['destNome'] ?? '')) ?: 'CONSUMIDOR', 0, 60),
+      'pTrib' => max(0, min(50, (float)($in['pTrib'] ?? 0))), 'infCpl' => mb_substr(trim((string)($in['infCpl'] ?? '')), 0, 500), 'itens' => $itens, 'pags' => $pags];
+    try {
+      $p = nfseCertPem($pdo); $urls = nfceUrls($amb);
+      $xml = nfceAssina(nfceMonta($d), $p, $urls, $d['tpAmb'], kvGet($pdo, 'nfce_csc'), kvGet($pdo, 'nfce_cscid'));
+      $lote = '<enviNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><idLote>' . substr((string)time(), -9) . '</idLote><indSinc>1</indSinc>' . $xml . '</enviNFe>';
+      [$code, $r] = nfceSoap($pdo, $urls['aut'], 'NFeAutorizacao4', 'nfeAutorizacaoLote', $lote);
+    } catch (Throwable $ex) { out(['erro' => $ex->getMessage()], 502); }
+    $rd = new DOMDocument(); if (!@$rd->loadXML($r)) out(['erro' => 'Resposta inválida da Sefaz (HTTP ' . $code . ')'], 502);
+    $g = function ($root, $tag) { $q = $root->getElementsByTagName($tag)->item(0); return $q ? trim($q->textContent) : ''; };
+    $prot = $rd->getElementsByTagNameNS(NFE_NS, 'protNFe')->item(0);
+    $csL = $g($rd, 'cStat'); $moL = $g($rd, 'xMotivo');
+    if (!$prot) { if (in_array($csL, ['204', '539'], true)) kvSet($pdo, $kn, (string)$n); out(['erro' => 'Sefaz recusou o lote: ' . $csL . ' ' . $moL], 422); }
+    $cs = $g($prot, 'cStat'); $mo = $g($prot, 'xMotivo'); $np = $g($prot, 'nProt');
+    if (!in_array($cs, ['100', '150'], true)) { if (in_array($cs, ['204', '539'], true)) kvSet($pdo, $kn, (string)$n); out(['erro' => 'NFC-e rejeitada: ' . $cs . ' ' . $mo, 'cStat' => $cs], 422); }
+    kvSet($pdo, $kn, (string)$n);
+    $proc = '<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">' . $xml . $rd->saveXML($prot) . '</nfeProc>';
+    $dir = certDir() . '/nfce'; if (!is_dir($dir)) @mkdir($dir, 0700, true); @file_put_contents($dir . '/' . $amb . '-' . $ch . '.xml', $proc);
+    preg_match('/<qrCode>(.*?)<\/qrCode>/s', $xml, $mq);
+    out(['ok' => true, 'amb' => $amb, 'chave' => $ch, 'num' => (string)$n, 'serie' => (string)$serie, 'prot' => $np, 'dhEmi' => $d['dhEmi'], 'vNF' => $vNF, 'qr' => html_entity_decode($mq[1] ?? '', ENT_XML1), 'urlChave' => $urls['urlChave']]);
+  }
+  case 'nfce_xml': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste'; $ch = preg_replace('/\D/', '', (string)($in['chave'] ?? ''));
+    if (strlen($ch) !== 44) out(['erro' => 'Chave inválida'], 400);
+    $f = certDir() . '/nfce/' . $amb . '-' . $ch . '.xml'; if (!is_file($f)) out(['erro' => 'XML da NFC-e não encontrado'], 404);
+    out(['ok' => true, 'xml' => (string)file_get_contents($f)]);
   }
   case 'nfse_consulta': {
     if (!function_exists('nfseHttp')) out(['erro' => 'Atualize o sistema mais uma vez'], 500);

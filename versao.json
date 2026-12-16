@@ -1,8 +1,8 @@
 {
- "versao": "1.27.1",
+ "versao": "1.28.0",
  "data": "2026-12-14",
  "novidades": [
-  "Impressões (DANFSe, recibos, etiquetas) com botões \"Voltar ao sistema\" e \"Imprimir / Salvar PDF\" — útil no iPhone"
+  "NFC-e: emissão em homologação (teste) na Sefaz-SP pela tela da venda, com cupom DANFE NFC-e e QR Code"
  ],
  "arquivos": [
   "index.html",
@@ -11,6 +11,7 @@
   "webhook.php",
   "privacidade.html",
   "acompanhar.php",
-  "nfse_lib.php"
+  "nfse_lib.php",
+  "nfce_lib.php"
  ]
 }
