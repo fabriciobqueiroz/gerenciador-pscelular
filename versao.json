@@ -1,8 +1,9 @@
 {
- "versao": "1.29.4",
+ "versao": "1.30.0",
  "data": "2026-12-16",
  "novidades": [
-  "Peças a caminho: botão “Ver nos Correios” (copia o código e abre o site dos Correios)"
+  "Notas fiscais: filtros por data, forma de pagamento e tipo em “Aguardando emissão”",
+  "Notas emitidas: filtro por período e botão para baixar todos os XML em um .zip (com planilha resumo) para o contador"
  ],
  "arquivos": [
   "index.html",
