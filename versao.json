@@ -1,9 +1,9 @@
 {
- "versao": "1.28.1",
+ "versao": "1.28.2",
  "data": "2026-12-14",
  "novidades": [
-  "NFC-e em homologação (teste) na Sefaz-SP pela tela da venda, com cupom e QR Code",
-  "Botão \"Reinstalar esta versão\" em Atualizações"
+  "O.S. com peças e serviço: NFS-e para a mão de obra e NFC-e para as peças, na mesma tela",
+  "Cliente com CNPJ: aviso de NF-e"
  ],
  "arquivos": [
   "index.html",

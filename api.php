@@ -338,7 +338,7 @@ switch ($a) {
     if (!$itens) out(['erro' => 'A venda não tem itens'], 400);
     $vNF = 0; foreach ($itens as $it) $vNF += round($it['qtd'] * $it['vUn'], 2) - $it['desc']; $vNF = round($vNF, 2);
     $tp = ['Dinheiro' => '01', 'PIX' => '17', 'Cartão de Débito' => '04', 'Crédito à vista' => '03', 'Crédito 2x' => '03', 'Crédito 3x' => '03'];
-    $pags = []; foreach ((array)($in['pags'] ?? []) as $pg) { $v = round((float)($pg['v'] ?? 0), 2); if ($v > 0) $pags[] = ['tPag' => $tp[(string)($pg['forma'] ?? '')] ?? '01', 'v' => $v]; }
+    $pags = []; $pin = (array)($in['pags'] ?? []); foreach ($pin as $pg) { $v = round((float)($pg['v'] ?? 0), 2); if ($v <= 0 && count($pin) === 1) $v = $vNF; if ($v > 0) $pags[] = ['tPag' => $tp[(string)($pg['forma'] ?? '')] ?? '01', 'v' => $v]; }
     $sp = array_sum(array_column($pags, 'v')); if ($sp + 0.004 < $vNF) { if ($pags) $pags[count($pags) - 1]['v'] = round($pags[count($pags) - 1]['v'] + $vNF - $sp, 2); else $pags = [['tPag' => '01', 'v' => $vNF]]; }
     $doc = preg_replace('/\D/', '', (string)($in['destDoc'] ?? '')); if ($doc !== '' && strlen($doc) !== 11 && strlen($doc) !== 14) $doc = '';
     $serie = max(1, min(999, (int)($in['serie'] ?? 2))); $kn = 'nfce_n_' . $amb . '_' . $serie; $n = ((int)kvGet($pdo, $kn)) + 1;
