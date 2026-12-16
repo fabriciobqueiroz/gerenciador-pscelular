@@ -1,8 +1,9 @@
 {
- "versao": "1.28.0",
+ "versao": "1.28.1",
  "data": "2026-12-14",
  "novidades": [
-  "NFC-e: emissão em homologação (teste) na Sefaz-SP pela tela da venda, com cupom DANFE NFC-e e QR Code"
+  "NFC-e em homologação (teste) na Sefaz-SP pela tela da venda, com cupom e QR Code",
+  "Botão \"Reinstalar esta versão\" em Atualizações"
  ],
  "arquivos": [
   "index.html",
