@@ -58,7 +58,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     foreach (docs($pdo, 'itens') as $it) {
       if (($it['tipo'] ?? 'produto') === 'servico' || !empty($it['inativo']) || !empty($it['ocultarTotem'])) continue;
       $p = n($it['preco'] ?? 0); if ($p <= 0) continue; $cat = trim((string)($it['categoria'] ?? '')) ?: 'Outros';
-      if (in_array(mb_strtolower($cat), $ocultas, true)) continue; $est = n($it['estoque'] ?? 0); if (!$semEst && $est <= 0) continue;
+      if (in_array(mb_strtolower($cat), $ocultas, true)) continue;
+      if ($cat === 'Outros' || mb_strtolower($cat) === 'outros') { $nm = ' ' . mb_strtolower((string)($it['nome'] ?? '')) . ' '; $esc = false; foreach ($ocultas as $oc) if ($oc !== '' && preg_match('/[^\\p{L}]' . preg_quote($oc, '/') . '[^\\p{L}]/u', $nm)) $esc = true; if ($esc) continue; } $est = n($it['estoque'] ?? 0); if (!$semEst && $est <= 0) continue;
       $L[] = ['n' => (string)($it['nome'] ?? ''), 'p' => round($p, 2), 'c' => $cat, 'm' => (string)($it['marca'] ?? ''), 'd' => $est > 0];
     }
     usort($L, fn($a, $b) => strcmp($a['n'], $b['n']));
