@@ -446,6 +446,34 @@ switch ($a) {
     $sk = kvGet($pdo, $pre . '_serie_' . $amb); $se = $sk !== '' ? (int)$sk : 2;
     out(['ok' => true, 'serie' => $se, 'proximo' => ((int)kvGet($pdo, $pre . '_n_' . $amb . '_' . $se)) + 1]);
   }
+  case 'ia_info': out(['ok' => true, 'on' => kvGet($pdo, 'ia_key') !== '']);
+  case 'ia_chave': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $k = trim((string)($in['chave'] ?? ''));
+    if (!empty($in['remover'])) { kvSet($pdo, 'ia_key', ''); out(['ok' => true, 'on' => false]); }
+    if (!preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,200}$/', $k)) out(['erro' => 'Chave inválida: ela começa com sk-ant-'], 400);
+    kvSet($pdo, 'ia_key', $k); out(['ok' => true, 'on' => true]);
+  }
+  case 'ia_laudo': {
+    $key = kvGet($pdo, 'ia_key'); if ($key === '') out(['erro' => 'A IA ainda não foi configurada (Empresa e backup → Inteligência artificial).'], 400);
+    $txt = trim(mb_substr((string)($in['texto'] ?? ''), 0, 4000)); if (mb_strlen($txt) < 5) out(['erro' => 'Escreva o laudo primeiro; a IA melhora o texto que o técnico escreveu.'], 400);
+    $ctx = trim(mb_substr('Aparelho: ' . (string)($in['aparelho'] ?? '') . "\nDefeito relatado pelo cliente: " . (string)($in['defeito'] ?? ''), 0, 1000));
+    $sys = 'Você revisa laudos técnicos de uma assistência técnica de celulares (PS Celular). Reescreva o laudo escrito pelo técnico para ser entregue ao cliente: português correto, tom profissional, claro e educado, fácil de entender por quem não é técnico. '
+      . 'Regras: mantenha TODOS os fatos, defeitos, peças, testes e conclusões do texto original; NÃO invente defeitos, causas, valores, prazos, garantias ou procedimentos que não estejam no texto; se houver valores ou prazos, mantenha exatamente. '
+      . 'Organize em: diagnóstico (o que foi constatado) e, se o texto tiver, solução recomendada e observações. Pode usar listas com "- ". Sem markdown (nada de #, ** ou tabelas), sem saudação nem assinatura. Seja conciso. Responda somente com o laudo reescrito.';
+    $body = ['model' => 'claude-haiku-5-5', 'max_tokens' => 1200, 'system' => $sys, 'messages' => [['role' => 'user', 'content' => $ctx . "\n\nLaudo escrito pelo técnico:\n" . $txt]]];
+    $call = function (array $b) use ($key) { $h = curl_init('https://api.anthropic.com/v1/messages');
+      curl_setopt_array($h, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-api-key: ' . $key, 'anthropic-version: 2023-06-01'], CURLOPT_POSTFIELDS => json_encode($b, JSON_UNESCAPED_UNICODE)]);
+      $r = curl_exec($h); $c = (int)curl_getinfo($h, CURLINFO_HTTP_CODE); $e = curl_error($h); curl_close($h); return [$c, json_decode((string)$r, true), $e]; };
+    [$c, $j, $e] = $call($body);
+    if ($c === 404 || ($c === 400 && stripos(json_encode($j), 'model') !== false)) { $body['model'] = 'claude-sonnet-5-5'; [$c, $j, $e] = $call($body); }
+    if ($c !== 200) { $m = (string)($j['error']['message'] ?? $e ?: ('HTTP ' . $c));
+      if ($c === 401) $m = 'A chave da IA não foi aceita. Confira em Empresa e backup → Inteligência artificial.'; elseif (stripos($m, 'credit') !== false) $m = 'Sem créditos na conta da Anthropic. Adicione créditos em console.anthropic.com.';
+      out(['erro' => 'IA: ' . $m], 502); }
+    $out = ''; foreach (($j['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $out .= $b['text'];
+    $out = trim(preg_replace('/\*\*|^#+\s*/m', '', $out)); if ($out === '') out(['erro' => 'A IA não devolveu texto. Tente de novo.'], 502);
+    out(['ok' => true, 'texto' => $out]);
+  }
   case 'totem_cfg': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $op = (string)($in['op'] ?? '');

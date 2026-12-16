@@ -785,7 +785,7 @@ function osForm(o,orc){const isNew=!o;const t=today();LN.ctx={tipo:'os',id:o&&o.
   '<label>Data inicial<input type="date" name="abertura" required value="'+esc(o.abertura)+'"></label><label>Previsão de entrega<input type="date" name="previsao" value="'+esc(o.previsao)+'"></label><label>Data de conclusão<input type="date" name="conclusao" value="'+esc(o.conclusao)+'"></label></div>'+
   '<div class="grid" style="margin-bottom:6px"><label>Técnico responsável<select name="tecResp">'+opt('','— A definir depois —',(o.tecnicos||[])[0]||'')+techs.map(n=>opt(n,n,(o.tecnicos||[])[0]||'')).join('')+'</select></label>'+(techs.length>1?'<div><span class="small muted">Técnicos auxiliares (opcional)</span><div class="techs">'+techs.map(n=>'<label class="chk"><input type="checkbox" name="tec" value="'+esc(n)+'"'+((o.tecnicos||[]).slice(1).includes(n)?' checked':'')+'> '+esc(n)+'</label>').join('')+'</div></div>':'')+'</div>'+
   '<h4>Relato e diagnóstico</h4><div class="grid"><label class="full">Defeito relatado pelo cliente<textarea name="defeito">'+esc(o.defeito)+'</textarea></label></div>'+preBlock(o)+'<div class="grid">'+
-  '<label class="full">Laudo técnico<textarea name="laudo">'+esc(o.laudo)+'</textarea></label><label class="full">Observações internas (não saem na impressão)<textarea name="obsInt" style="min-height:60px">'+esc(o.obsInt)+'</textarea></label></div>'+
+  '<label class="full">Laudo técnico<textarea name="laudo">'+esc(o.laudo)+'</textarea></label>'+(mode==='api'?'<div class="full tools" style="margin-top:-6px;align-items:center"><button type="button" class="ghost" data-act="iaLaudo">✨ Melhorar laudo com IA</button><button type="button" class="ghost" data-act="iaDesfaz" id="iaDesfaz" style="display:none">↩ Voltar ao texto do técnico</button><span class="small muted" id="iaMsg"></span></div>':'')+'<label class="full">Observações internas (não saem na impressão)<textarea name="obsInt" style="min-height:60px">'+esc(o.obsInt)+'</textarea></label></div>'+
   '<h4>Checklist de entrada</h4><div class="ck">'+ckList().map((c,i)=>'<label>'+esc(c)+'<select data-ck="'+esc(c)+'" aria-label="'+esc(c)+'">'+['','OK','Com defeito','Não testado'].map(v=>opt(v,v||'—',ck[c])).join('')+'</select></label>').join('')+'</div>'+
   osFotosBlock(o)+
   linesBlock(o.linhas,'Produtos e serviços',consumes(o)&&!isNew?o.linhas:[])+
@@ -1826,6 +1826,11 @@ function itemForm(i,k){const isNew=!i;i=i||{tipo:k||'produto',unidade:'UN'};cons
 
 /* ----- Empresa ----- */
 
+
+let IA=null;
+function iaCard(){if(!(me&&me.admin&&mode==='api'))return '';if(IA==null){IA='...';apiCall('ia_info',{}).then(j=>{IA=j;if(view==='empresa')render()}).catch(()=>{IA={on:false}})}
+  const on=IA&&IA.on;return '<div class="card" style="margin-bottom:16px"><h3>✨ Inteligência artificial (laudo técnico)</h3><p class="small muted">O botão “Melhorar laudo com IA” na O.S. reescreve o laudo do técnico de forma profissional, sem inventar nada. Usa a IA Claude, da Anthropic: crie uma chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (a conta é paga por uso; cada laudo custa centavos) e cole aqui. A chave fica guardada só no servidor.</p>'+
+   (on?'<p><span class="chip ok">Ligada</span></p><div class="tools"><button type="button" class="ghost del" data-act="iaChave" data-v="remover">Remover chave</button></div>':'<div class="tools" style="align-items:flex-end"><label style="flex:1;min-width:260px">Chave da API (começa com sk-ant-)<input type="password" id="iaKey" autocomplete="off" placeholder="sk-ant-..."></label><button type="button" class="pri" data-act="iaChave" data-v="salvar">Salvar chave</button></div>')+'</div>'}
 let TOT=null;
 function totemCard(){if(!(me&&me.admin&&mode==='api'))return '';if(TOT==null){TOT='...';apiCall('totem_cfg',{}).then(j=>{TOT=j;if(view==='empresa')render()}).catch(e=>{TOT={erro:e.message}})}
   if(TOT==='...')return '<div class="card" style="margin-bottom:16px"><h3>📱 Totem para clientes</h3><p class="small muted">Carregando…</p></div>';if(TOT.erro)return '<div class="card" style="margin-bottom:16px"><h3>📱 Totem para clientes</h3><p class="small">'+esc(TOT.erro)+'</p></div>';
@@ -1838,7 +1843,7 @@ function totemCard(){if(!(me&&me.admin&&mode==='api'))return '';if(TOT==null){TO
    '<label class="chk small" style="margin-top:8px"><input type="checkbox" id="totSemEst"'+(TOT.semEstoque?' checked':'')+'> Mostrar também produtos sem estoque (aparecem como “consulte disponibilidade”)</label><div class="tools" style="margin-top:8px"><button type="button" class="pri" data-act="totemOp" data-v="salvar">Salvar opções do totem</button></div>'
    :'<button type="button" class="pri" data-act="totemOp" data-v="ligar">Ligar totem e gerar link</button>')+'</div>'}
 let waRetry=0;V.empresa={page(){if(api&&!waInfo.appId&&Date.now()-waRetry>5000){waRetry=Date.now();waCheck().then(()=>{if(view==='empresa'&&waInfo.appId)render()})}const e=S.cfg,fld=(n,l,cls,ph)=>'<label'+(cls?' class="'+cls+'"':'')+'>'+l+'<input name="'+n+'" value="'+esc(e[n])+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></label>';
-  return '<div class="bar"><h2>Empresa e backup</h2></div>'+totemCard()+'<form id="cfg" class="card" style="margin-bottom:16px"><h3>Dados da empresa</h3><div class="grid">'+
+  return '<div class="bar"><h2>Empresa e backup</h2></div>'+totemCard()+iaCard()+'<form id="cfg" class="card" style="margin-bottom:16px"><h3>Dados da empresa</h3><div class="grid">'+
   fld('razao','Razão social','full')+fld('fantasia','Nome fantasia')+fld('cnpj','CNPJ')+fld('ie','Inscrição estadual')+fld('im','Inscrição municipal')+
   '<label>Regime tributário<select name="regime">'+['Simples Nacional','MEI','Lucro Presumido','Lucro Real'].map(x=>opt(x,x,e.regime||'Simples Nacional')).join('')+'</select></label>'+
   fld('endereco','Endereço','full')+fld('cidade','Cidade / UF')+fld('telefone','Telefone / WhatsApp')+fld('email','E-mail')+'</div>'+
@@ -2001,6 +2006,14 @@ document.addEventListener('click',async ev=>{
   case 'nfseProd':{const on=b.dataset.v==='1';if(on&&!confirm('Ligar a emissão de NFS-e DE VERDADE?\n\nA partir de agora o botão "Emitir NFS-e" das O.S. envia notas com valor fiscal ao Sistema Nacional, no nome da empresa.\n\nConfirme que o contador aprovou o código 14.01.01 e o Simples Nacional.'))break;try{const j=await apiCall('nfse_liberar',{ligar:on});CERT.st=null;toast(j.prod?'Emissão de verdade LIGADA':'Emissão de verdade desligada');render()}catch(e){toast((e&&e.message)||'Falha')}break}
   case 'nfsePdf':await nfsePdf(b.dataset.v,b.dataset.amb,b);break;
   case 'nfceEmitir':await nfceEmitir(id,b,b.dataset.c,b.dataset.amb);break;
+  case 'iaChave':{const rem=b.dataset.v==='remover';if(rem&&!confirm('Remover a chave da IA? O botão de melhorar laudo para de funcionar.'))break;const k=rem?'':(($('#iaKey')||{}).value||'').trim();if(!rem&&!k){toast('Cole a chave da API');break}
+    try{IA=await apiCall('ia_chave',rem?{remover:1}:{chave:k});toast(rem?'Chave removida':'IA ligada');render()}catch(e){toast((e&&e.message)||'Falha')}break}
+  case 'iaLaudo':{const f=$('#f'),ta=f&&f.elements.laudo;if(!ta)break;const txt=ta.value.trim();if(txt.length<5){toast('Escreva o laudo primeiro: a IA melhora o texto do técnico.');ta.focus();break}
+    const msg=$('#iaMsg');b.disabled=true;if(msg)msg.textContent='A IA está revisando o laudo…';
+    try{const j=await apiCall('ia_laudo',{texto:txt,aparelho:[f.elements.tipoEq&&f.elements.tipoEq.value!=='Celular'?f.elements.tipoEq.value:'',f.elements.marca&&f.elements.marca.value,f.elements.modelo&&f.elements.modelo.value].filter(Boolean).join(' '),defeito:f.elements.defeito?f.elements.defeito.value:''});
+      ta.dataset.orig=txt;ta.value=j.texto;ta.dispatchEvent(new Event('input',{bubbles:true}));const u=$('#iaDesfaz');if(u)u.style.display='';if(msg)msg.textContent='Pronto: confira o texto antes de salvar.'}
+    catch(e){if(msg)msg.textContent='';toast((e&&e.message)||'Falha na IA')}b.disabled=false;break}
+  case 'iaDesfaz':{const ta=$('#f')&&$('#f').elements.laudo;if(ta&&ta.dataset.orig!=null){ta.value=ta.dataset.orig;b.style.display='none';const msg=$('#iaMsg');if(msg)msg.textContent='Texto do técnico restaurado.'}break}
   case 'totemOp':{const op=b.dataset.v;if(op==='desligar'&&!confirm('Desligar o totem? O link atual para de funcionar.'))break;if(op==='novo'&&!confirm('Gerar link novo? O link antigo para de funcionar e você terá de abrir o novo no tablet.'))break;
     const body={op};if(op==='salvar'){body.ocultar=[...document.querySelectorAll('[data-totc]:checked')].map(x=>x.dataset.totc);body.semEstoque=!!($('#totSemEst')||{}).checked}
     try{TOT=await apiCall('totem_cfg',body);toast(op==='salvar'?'Opções do totem salvas':op==='desligar'?'Totem desligado':'Link do totem pronto');render()}catch(e){toast((e&&e.message)||'Falha')}break}
