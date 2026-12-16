@@ -1,8 +1,8 @@
 {
- "versao": "1.29.0",
+ "versao": "1.29.1",
  "data": "2026-12-14",
  "novidades": [
-  "NFC-e de verdade: configuração do CSC, botão \"Emitir NFC-e\" nas vendas e O.S. e cupom/XML na lista de notas emitidas"
+  "Registro manual de nota fica recolhido (\"emitida fora do sistema\") e não aceita chave de nota de teste"
  ],
  "arquivos": [
   "index.html",

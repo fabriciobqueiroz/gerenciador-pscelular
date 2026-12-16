@@ -1342,13 +1342,13 @@ function nfForm(c,id){const d=byId(c,id);if(!d)return;const nf=d.nf||{},def=tipo
   '<p class="small muted">Copie os dados e preencha no emissor oficial. Itens marcados como “informar” precisam ser completados no cadastro.</p>'+
   '<textarea class="mirror" id="mir" readonly>'+esc(nfMirror(c,d))+'</textarea>'+
   '<div class="tools" style="margin:10px 0 18px"><button type="button" data-act="copy" data-src="mir">Copiar dados</button><a class="btn" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener">Abrir Emissor NFS-e</a></div>'+(c==='os'?nfseBloco(d)+nfceBloco(d,'os'):c==='vendas'?nfceBloco(d,'vendas'):'')+
-  '<h3>Depois de emitir, registre a nota</h3><div class="grid">'+
+  '<details'+((me&&me.admin&&mode==='api')&&!(nf.num&&!(d.nfse&&d.nfse.chave)&&!(d.nfce&&d.nfce.chave))?'':' open')+' style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">Registrar nota emitida FORA do sistema (Sinfone ou site do governo)</summary><p class="small muted">Use só para anotar uma nota que você emitiu em outro lugar. As notas emitidas pelos botões acima já ficam registradas sozinhas. Notas de teste/homologação não devem ser registradas aqui.</p><div class="grid">'+
   '<label>Tipo<select name="tipo">'+['NFS-e','NF-e','NFC-e','NF-e + NFS-e'].map(x=>opt(x,x,nf.tipo||def)).join('')+'</select></label>'+
   '<label>Número da nota<input name="num" value="'+esc(nf.num)+'"></label>'+
   '<label>Data de emissão<input type="date" name="data" value="'+esc(nf.data||today())+'"></label>'+
-  '<label class="full">Chave de acesso / código de verificação<input name="chave" value="'+esc(nf.chave)+'"></label></div>'+
+  '<label class="full">Chave de acesso / código de verificação<input name="chave" value="'+esc(nf.chave)+'"></label></div><p class="small muted">Para apagar um registro errado, deixe o número em branco e clique em Registrar.</p></details>'+
   '<div class="foot"><button type="button" data-act="close">Fechar</button><button class="pri">Registrar nota</button></div></form>',
-  async f=>{const x=fd(f),n={...d,nf:{tipo:x.tipo,num:x.num.trim(),data:x.data,chave:x.chave.trim()}};if(c==='os'&&x.num.trim())hist(n,'Nota registrada: '+x.tipo+' '+x.num.trim());await save(c,n);closeModal();toast(x.num.trim()?'Nota registrada':'Registro removido')})}
+  async f=>{const x=fd(f),ck=String(x.chave||'').replace(/\s/g,'');if(ck&&[...(d.nfseTeste||[]),...(d.nfceTeste||[])].some(t=>String(t.chave)===ck)){toast('Essa chave é de uma nota de TESTE (sem valor fiscal): não registre como nota de verdade.');return}const n={...d,nf:{tipo:x.tipo,num:x.num.trim(),data:x.data,chave:x.chave.trim()}};if(c==='os'&&x.num.trim())hist(n,'Nota registrada: '+x.tipo+' '+x.num.trim());await save(c,n);closeModal();toast(x.num.trim()?'Nota registrada':'Registro removido')})}
 
 /* ----- Cadastros ----- */
 V.clientes={page(){return '<div class="bar"><h2>Clientes</h2><div class="tools">'+searchBox('clientes')+'<button class="pri" data-act="newCli">Novo cliente</button></div></div><div class="card" id="list">'+this.list()+'</div>'},
