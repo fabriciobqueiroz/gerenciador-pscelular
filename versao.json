@@ -1,9 +1,10 @@
 {
- "versao": "1.30.0",
+ "versao": "1.30.1",
  "data": "2026-12-16",
  "novidades": [
   "Notas fiscais: filtros por data, forma de pagamento e tipo em “Aguardando emissão”",
-  "Notas emitidas: filtro por período e botão para baixar todos os XML em um .zip (com planilha resumo) para o contador"
+  "Notas emitidas: filtro por período e botão para baixar todos os XML em um .zip (com planilha resumo) para o contador",
+  "Atualizador continua funcionando quando o GitHub limita as consultas"
  ],
  "arquivos": [
   "index.html",

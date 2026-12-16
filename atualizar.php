@@ -28,9 +28,13 @@ try {
 session_write_close();
 
 function gh(string $path): array {
-  $url = GH_API . '/repos/' . GH_REPO . '/contents/' . rawurlencode($path) . '?ref=' . rawurlencode(GH_BRANCH);
+  [$code, $body] = ghReq(GH_API . '/repos/' . GH_REPO . '/contents/' . rawurlencode($path) . '?ref=' . rawurlencode(GH_BRANCH), true);
+  if ($code === 403 || $code === 429 || $code === 0) [$code, $body] = ghReq('https://raw.githubusercontent.com/' . GH_REPO . '/' . rawurlencode(GH_BRANCH) . '/' . rawurlencode($path) . '?t=' . time(), false);
+  return [$code, $body];
+}
+function ghReq(string $url, bool $api): array {
   $h = ['User-Agent: gerenciador-updater', 'Accept: application/vnd.github.raw'];
-  if (defined('GH_TOKEN') && GH_TOKEN !== '') $h[] = 'Authorization: Bearer ' . GH_TOKEN;
+  if ($api && defined('GH_TOKEN') && GH_TOKEN !== '') $h[] = 'Authorization: Bearer ' . GH_TOKEN;
   if (function_exists('curl_init')) {
     $c = curl_init($url);
     curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 30, CURLOPT_FOLLOWLOCATION => true]);
