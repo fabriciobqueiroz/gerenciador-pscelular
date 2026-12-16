@@ -246,7 +246,7 @@ switch ($a) {
   case 'cert_info': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $info = json_decode(kvGet($pdo, 'cert_info'), true);
-    out(['ok' => true, 'prod' => kvGet($pdo, 'nfse_prod') === '1', 'openssl' => function_exists('openssl_pkcs12_read'), 'cert' => is_array($info) && is_file(certDir() . '/certificado.bin') ? $info : null]);
+    out(['ok' => true, 'prod' => kvGet($pdo, 'nfse_prod') === '1', 'nfceProd' => kvGet($pdo, 'nfce_prod') === '1', 'nfceCsc' => kvGet($pdo, 'nfce_csc') !== '', 'nfceCscId' => kvGet($pdo, 'nfce_cscid'), 'openssl' => function_exists('openssl_pkcs12_read'), 'cert' => is_array($info) && is_file(certDir() . '/certificado.bin') ? $info : null]);
   }
   case 'cert_enviar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
@@ -412,6 +412,17 @@ switch ($a) {
     try { [$code, $r] = nfseHttp($pdo, 'GET', nfseUrls($amb)['adn'] . '/danfse/' . $ch, null, 'application/pdf'); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
     if ($code !== 200 || substr($r, 0, 4) !== '%PDF') out(['erro' => 'O DANFSe ainda não está disponível (HTTP ' . $code . '). Tente de novo em alguns minutos.'], 502);
     out(['ok' => true, 'pdf' => base64_encode($r)]);
+  }
+  case 'nfce_config': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $csc = trim((string)($in['csc'] ?? '')); $id = preg_replace('/\D/', '', (string)($in['cscId'] ?? ''));
+    if ($csc !== '') { if (strlen($csc) < 16 || strlen($csc) > 36 || preg_match('/\s/', $csc)) out(['erro' => 'CSC inválido (confira o código de 16 a 36 caracteres)'], 400); kvSet($pdo, 'nfce_csc', $csc); }
+    if ($id !== '') kvSet($pdo, 'nfce_cscid', (string)(int)$id);
+    $on = !empty($in['ligar']);
+    if ($on && (kvGet($pdo, 'nfce_csc') === '' || kvGet($pdo, 'nfce_cscid') === '')) out(['erro' => 'Informe o CSC e o ID do CSC antes de ligar a NFC-e de verdade'], 400);
+    if ($on && !is_file(certDir() . '/certificado.bin')) out(['erro' => 'Instale o certificado antes'], 400);
+    kvSet($pdo, 'nfce_prod', $on ? '1' : ''); kvSet($pdo, 'nfce_prod_log', json_encode(['on' => $on, 'por' => $me['id'], 'em' => date('c')]));
+    out(['ok' => true, 'prod' => $on]);
   }
   case 'nfse_liberar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
