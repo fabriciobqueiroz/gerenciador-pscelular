@@ -1,10 +1,10 @@
 {
- "versao": "1.33.1",
+ "versao": "1.33.2",
  "data": "2026-12-16",
  "novidades": [
+  "Totem: tela sempre acesa e preços separados por tipo de acessório (capas, películas, carregadores, cabos, fones…)",
   "Totem: pode ser instalado como aplicativo no Android (tela cheia, sem barras)",
-  "Totem para clientes (tablet na loja): consulta de preços e da O.S. Ative em Empresa e backup → Totem",
-  "Estoque → Aparelhos para peças: arquive aparelhos danificados, liste as peças aproveitáveis e marque onde cada uma foi usada"
+  "Totem para clientes (tablet na loja): consulta de preços e da O.S. Ative em Empresa e backup → Totem"
  ],
  "arquivos": [
   "index.html",

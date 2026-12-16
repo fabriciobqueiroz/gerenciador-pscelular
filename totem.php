@@ -105,6 +105,7 @@ main{position:absolute;top:74px;left:0;right:0;bottom:0;overflow:auto;padding:22
 .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:1100px;margin:0 auto 14px}.bar h2{margin:0;font-size:26px;flex:1}
 .srch{width:100%;max-width:1100px;margin:0 auto 12px;display:block;font:inherit;font-size:22px;padding:16px 20px;border-radius:16px;border:2px solid #c9d6df;background:#fff}
 .cats{display:flex;gap:10px;overflow-x:auto;max-width:1100px;margin:0 auto 14px;padding-bottom:4px}.cats button{flex:none;border:0;border-radius:99px;padding:10px 18px;font:inherit;font-size:17px;background:#fff;box-shadow:0 1px 4px #0002;cursor:pointer}.cats button.on{background:#0f1d2b;color:#fff}
+.gt{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;max-width:1100px;margin:6px auto 0}.gtile{border:0;border-radius:22px;background:#fff;box-shadow:0 4px 16px #0f1d2b1a;padding:26px 14px;display:flex;flex-direction:column;align-items:center;gap:6px;font:inherit;color:inherit;cursor:pointer}.gtile:active{transform:scale(.97)}.gtile .gi{font-size:56px;line-height:1.1}.gtile b{font-size:21px;text-align:center}.gtile small{color:#6b7b89;font-size:15px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;max-width:1100px;margin:0 auto}.it{background:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 2px 10px #0f1d2b14;display:flex;flex-direction:column;gap:6px}.it .nm{font-weight:700;font-size:18px}.it .ct{font-size:14px;color:#6b7b89}.it .pr{font-size:26px;font-weight:800;color:#d6127e;margin-top:auto}.it .sx{font-size:13px;color:#9a6b00}
 .empty{text-align:center;color:#5b6b7a;padding:40px}
 .card{max-width:720px;margin:0 auto;background:#fff;border-radius:22px;padding:26px;box-shadow:0 6px 24px #0f1d2b1f}
@@ -129,13 +130,23 @@ const fd=s=>s?s.split('-').reverse().join('/'):'';
 const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 async function api(b){const r=await fetch(location.pathname+'?k='+encodeURIComponent(K),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({erro:'Sem conexão'}));if(!r.ok||j.erro)throw new Error(j.erro||'Falha');return j}
 function home(){q='';cat='';M.innerHTML='<div class="hello"><h1>Olá! Como podemos ajudar?</h1><p>Toque em uma opção</p></div><div class="big"><button class="tile a" data-go="precos"><div class="ic">🏷️</div><h2>Consultar preços</h2><p>Capas, películas, carregadores, fones e mais</p></button><button class="tile b" data-go="os"><div class="ic">🔧</div><h2>Meu aparelho no conserto</h2><p>Veja a situação da sua ordem de serviço</p></button></div>'}
-async function precos(){M.innerHTML='<div class="bar"><button class="back" data-go="home">← Início</button><h2>Consultar preços</h2></div><input class="srch" id="q" placeholder="🔎 Digite o que procura (ex.: capa iphone 13)" autocomplete="off"><div class="cats" id="cats"></div><div class="grid" id="g"><div class="empty">Carregando…</div></div>';
-  $('#q').addEventListener('input',e=>{q=e.target.value;lista()});
-  try{if(!P||Date.now()-P.t>120000){const j=await api({acao:'produtos'});P={t:Date.now(),itens:j.itens}}}catch(e){$('#g').innerHTML='<div class="empty">'+esc(e.message)+'</div>';return}
-  const cs=[...new Set(P.itens.map(i=>i.c))].sort();$('#cats').innerHTML=['', ...cs].map(c=>'<button data-cat="'+esc(c)+'" class="'+(c===cat?'on':'')+'">'+esc(c||'Todos')+'</button>').join('');lista()}
-function lista(){if(!P)return;const ws=nrm(q).split(/\s+/).filter(Boolean),L=P.itens.filter(i=>(!cat||i.c===cat)&&ws.every(w=>nrm(i.n+' '+i.c+' '+i.m).includes(w)));
-  document.querySelectorAll('#cats button').forEach(b=>b.classList.toggle('on',b.dataset.cat===cat));
-  $('#g').innerHTML=L.length?L.slice(0,200).map(i=>'<div class="it"><div class="nm">'+esc(i.n)+'</div><div class="ct">'+esc(i.c)+(i.m?' · '+esc(i.m):'')+'</div>'+(i.d?'':'<div class="sx">Consulte disponibilidade</div>')+'<div class="pr">'+money(i.p)+'</div></div>').join('')+(L.length>200?'<div class="empty">Mostrando 200 de '+L.length+'. Refine a busca.</div>':''):'<div class="empty">Nada encontrado. Pergunte ao atendente 😊</div>'}
+const GRUPOS=[['capas','Capas','📱'],['peliculas','Películas','🛡️'],['carregadores','Carregadores e fontes','🔌'],['cabos','Cabos','🔗'],['fones','Fones de ouvido','🎧'],['powerbank','Power bank','🔋'],['adaptadores','Adaptadores','🔁'],['outros','Outros acessórios','✨']];
+function grupoDe(i){const r=t=>/\bcapa|\bcase\b|capinha/.test(t)?'capas':/pelicula|vidro 3d|hidrogel/.test(t)?'peliculas':/\bfones?\b|headset|airpod|earbud/.test(t)?'fones':/carregador|\bfonte\b|veicular/.test(t)?'carregadores':/power ?bank|bateria externa/.test(t)?'powerbank':/adaptador|otg/.test(t)?'adaptadores':/\bcabo\b/.test(t)?'cabos':'';return r(nrm(i.c))||r(nrm(i.n))||'outros'}
+function marcaDe(i){const t=nrm(i.n+' '+i.m);return /iphone|apple|ipad/.test(t)?'Apple':/samsung|galaxy/.test(t)?'Samsung':/motorola|\bmoto\b/.test(t)?'Motorola':/xiaomi|redmi|poco/.test(t)?'Xiaomi':/\blg\b/.test(t)?'LG':/realme/.test(t)?'Realme':/\bjbl\b/.test(t)?'JBL':/usb-?c|tipo c|type-?c/.test(t)?'USB-C':/lightning/.test(t)?'Lightning':/micro ?usb|\bv8\b/.test(t)?'Micro USB':''}
+let grp='',mar='';
+async function carregar(){if(!P||Date.now()-P.t>120000){const j=await api({acao:'produtos'});j.itens.forEach(i=>{i.g=grupoDe(i);i.b=marcaDe(i)});P={t:Date.now(),itens:j.itens}}}
+async function precos(){grp='';mar='';q='';M.innerHTML='<div class="bar"><button class="back" data-go="home">← Início</button><h2>Consultar preços</h2></div><input class="srch" id="q" placeholder="🔎 Ou digite o que procura (ex.: capa iphone 13)" autocomplete="off"><div id="g"><div class="empty">Carregando…</div></div>';
+  $('#q').addEventListener('input',e=>{q=e.target.value;q.trim()?lista():tiles()});
+  try{await carregar()}catch(e){$('#g').innerHTML='<div class="empty">'+esc(e.message)+'</div>';return}tiles()}
+function tiles(){const n={};P.itens.forEach(i=>n[i.g]=(n[i.g]||0)+1);
+  $('#g').innerHTML='<div class="gt">'+GRUPOS.filter(g=>n[g[0]]).map(g=>'<button class="gtile" data-grp="'+g[0]+'"><span class="gi">'+g[2]+'</span><b>'+esc(g[1])+'</b><small>'+n[g[0]]+' opç'+(n[g[0]]>1?'ões':'ão')+'</small></button>').join('')+'</div>'}
+function grupo(g){grp=g;mar='';q='';const G=GRUPOS.find(x=>x[0]===g),L=P.itens.filter(i=>i.g===g),ms=[...new Set(L.map(i=>i.b).filter(Boolean))].sort();
+  M.innerHTML='<div class="bar"><button class="back" data-go="precos">← Voltar</button><h2>'+G[2]+' '+esc(G[1])+'</h2></div><input class="srch" id="q" placeholder="🔎 Digite o modelo do aparelho (ex.: a54, iphone 13, g84)" autocomplete="off">'+(ms.length>1?'<div class="cats" id="cats">'+['',...ms].map(m=>'<button data-mar="'+esc(m)+'"'+(m===''?' class="on"':'')+'>'+esc(m||'Todas')+'</button>').join('')+'</div>':'')+'<div class="grid" id="g2"></div>';
+  $('#q').addEventListener('input',e=>{q=e.target.value;lista()});lista()}
+function lista(){if(!P)return;const ws=nrm(q).split(/\s+/).filter(Boolean),L=P.itens.filter(i=>(!grp||i.g===grp)&&(!mar||i.b===mar)&&ws.every(w=>nrm(i.n+' '+i.c+' '+i.m+' '+i.b).includes(w)));
+  document.querySelectorAll('#cats button').forEach(b=>b.classList.toggle('on',b.dataset.mar===mar));
+  const box=$('#g2')||$('#g');box.className='grid';
+  box.innerHTML=L.length?L.slice(0,200).map(i=>'<div class="it"><div class="nm">'+esc(i.n)+'</div><div class="ct">'+esc(i.c)+(i.m?' · '+esc(i.m):'')+'</div>'+(i.d?'':'<div class="sx">Consulte disponibilidade</div>')+'<div class="pr">'+money(i.p)+'</div></div>').join('')+(L.length>200?'<div class="empty">Mostrando 200 de '+L.length+'. Digite o modelo para encontrar mais rápido.</div>':''):'<div class="empty">Nada encontrado. Pergunte ao atendente 😊</div>'}
 function osTela(){M.innerHTML='<div class="bar"><button class="back" data-go="home">← Início</button><h2>Meu aparelho no conserto</h2></div><div class="card"><label>Número da ordem de serviço</label><input class="inp" id="n" inputmode="numeric" readonly placeholder="ex.: 105300"><label>4 últimos números do seu telefone</label><input class="inp" id="t" inputmode="numeric" readonly placeholder="____"><div class="pad">'+[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k=>'<button data-k="'+k+'">'+k+'</button>').join('')+'</div><div class="err" id="e"></div><p style="text-align:center;color:#6b7b89;font-size:15px">O número da O.S. está no comprovante que você recebeu na entrega do aparelho.</p></div>';fld='n';foco()}
 let fld='n';function foco(){['n','t'].forEach(i=>$('#'+i).style.borderColor=i===fld?'#d6127e':'#c9d6df')}
 async function consultar(){const n=$('#n').value,t=$('#t').value;if(!n){fld='n';foco();return}if(t.length!==4){fld='t';foco();$('#e').textContent='Digite os 4 últimos números do telefone';return}$('#e').textContent='Consultando…';
@@ -149,7 +160,8 @@ function resultado(j){const et=['Recebido','Orçamento','Reparo','Pronto','Entre
   clearTimeout(window._r);window._r=setTimeout(home,60000)}
 document.addEventListener('click',e=>{idle=0;const b=e.target.closest('button,[data-go],input');if(!b)return;
   if(b.dataset.go){({home,precos,os:osTela})[b.dataset.go]();M.scrollTop=0;return}
-  if(b.dataset.cat!=null){cat=b.dataset.cat;lista();return}
+  if(b.dataset.grp){grupo(b.dataset.grp);M.scrollTop=0;return}
+  if(b.dataset.mar!=null){mar=b.dataset.mar;lista();return}
   if(b.id==='n'||b.id==='t'){fld=b.id;foco();return}
   if(b.dataset.k!=null){const k=b.dataset.k,el=$('#'+fld);$('#e').textContent='';if(k==='OK'){if(fld==='n'&&el.value){fld='t';foco()}else consultar();return}if(k==='⌫'){el.value=el.value.slice(0,-1);return}const max=fld==='t'?4:9;if(el.value.length<max)el.value+=k;if(fld==='t'&&el.value.length===4)consultar()}});
 document.addEventListener('input',()=>idle=0);
@@ -158,6 +170,9 @@ setInterval(()=>{const d=new Date();$('#clock').textContent=d.toLocaleDateString
 document.addEventListener('contextmenu',e=>e.preventDefault());
 home();
 const app=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+/* mantém a tela sempre acesa enquanto o totem estiver aberto */
+let wl=null;async function acordar(){try{if('wakeLock' in navigator&&!wl&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+acordar();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')acordar()});document.addEventListener('pointerdown',acordar,{passive:true});setInterval(acordar,30000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/totem.php?sw=1',{scope:'/totem.php'}).catch(()=>{});
 /* aberto no navegador: entra em tela cheia no primeiro toque */
 if(!app)document.addEventListener('pointerdown',function fs(){const el=document.documentElement;if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},{passive:true});
