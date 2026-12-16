@@ -1,9 +1,8 @@
 {
- "versao": "1.28.2",
+ "versao": "1.28.3",
  "data": "2026-12-14",
  "novidades": [
-  "O.S. com peças e serviço: NFS-e para a mão de obra e NFC-e para as peças, na mesma tela",
-  "Cliente com CNPJ: aviso de NF-e"
+  "NFC-e: conexão com a Sefaz-SP usando a cadeia de certificados ICP-Brasil"
  ],
  "arquivos": [
   "index.html",

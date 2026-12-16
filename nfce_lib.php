@@ -17,6 +17,30 @@ function nfceDV(string $c43): string {
   $r = $s % 11; return (string)(($r === 0 || $r === 1) ? 0 : 11 - $r);
 }
 
+/* Cadeia ICP-Brasil: a Sefaz-SP usa certificado de servidor ICP-Brasil, que não vem no pacote padrão do servidor.
+   Baixa uma vez o pacote oficial do ITI (por HTTPS verificado) e junta com as autoridades padrão. */
+function icpCaFile(): string {
+  $f = certDir() . '/cacert-icp.pem';
+  if (is_file($f) && filesize($f) > 5000 && filemtime($f) > time() - 180 * 86400) return $f;
+  if (!class_exists('ZipArchive')) throw new RuntimeException('O servidor não tem a extensão Zip do PHP para baixar a cadeia ICP-Brasil.');
+  $url = 'https://acraiz.icpbrasil.gov.br/credenciadas/CertificadosAC-ICP-Brasil/ACcompactado.zip';
+  $c = curl_init($url); curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 60, CURLOPT_USERAGENT => 'Mozilla/5.0 (PS Celular Gerenciador)']);
+  $zip = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); $err = curl_error($c); curl_close($c);
+  if ($zip === false || $code !== 200 || substr($zip, 0, 2) !== 'PK') throw new RuntimeException('Não consegui baixar a cadeia ICP-Brasil do ITI (' . ($err ?: 'HTTP ' . $code) . ').');
+  $tmp = tempnam(certDir(), 'z'); file_put_contents($tmp, $zip); $pem = ''; $n = 0;
+  $z = new ZipArchive(); if ($z->open($tmp) === true) {
+    for ($i = 0; $i < $z->numFiles; $i++) { $b = $z->getFromIndex($i); if (!$b) continue;
+      if (strpos($b, '-----BEGIN CERTIFICATE-----') !== false) { if (preg_match_all('/-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----/s', $b, $m)) foreach ($m[0] as $one) { $pem .= $one . "\n"; $n++; } }
+      else { $p = "-----BEGIN CERTIFICATE-----\n" . chunk_split(base64_encode($b), 64, "\n") . "-----END CERTIFICATE-----\n"; if (@openssl_x509_read($p)) { $pem .= $p; $n++; } } }
+    $z->close(); }
+  @unlink($tmp);
+  if ($n < 3) throw new RuntimeException('O pacote da cadeia ICP-Brasil veio vazio.');
+  $sys = ''; $loc = function_exists('openssl_get_cert_locations') ? openssl_get_cert_locations() : [];
+  foreach ([ini_get('curl.cainfo'), ini_get('openssl.cafile'), $loc['default_cert_file'] ?? '', '/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt'] as $cand) if ($cand && is_readable($cand)) { $sys = (string)file_get_contents($cand); break; }
+  file_put_contents($f, $sys . "\n" . $pem); @chmod($f, 0644);
+  return $f;
+}
+
 function nfceSoap(PDO $pdo, string $url, string $op, string $metodo, string $corpo): array {
   $env = '<?xml version="1.0" encoding="utf-8"?><soap12:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap12="http://www.w3.org/2003/05/soap-envelope"><soap12:Body><nfeDadosMsg xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/' . $op . '">' . $corpo . '</nfeDadosMsg></soap12:Body></soap12:Envelope>';
   $p = nfseCertPem($pdo); $d = certDir(); $fc = tempnam($d, 'c'); $fk = tempnam($d, 'k');
@@ -24,7 +48,7 @@ function nfceSoap(PDO $pdo, string $url, string $op, string $metodo, string $cor
     file_put_contents($fc, $p['chain']); file_put_contents($fk, $p['key']); @chmod($fc, 0600); @chmod($fk, 0600);
     $c = curl_init($url);
     curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $env, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 20,
-      CURLOPT_SSLCERT => $fc, CURLOPT_SSLCERTTYPE => 'PEM', CURLOPT_SSLKEY => $fk, CURLOPT_SSLKEYTYPE => 'PEM',
+      CURLOPT_SSLCERT => $fc, CURLOPT_SSLCERTTYPE => 'PEM', CURLOPT_SSLKEY => $fk, CURLOPT_SSLKEYTYPE => 'PEM', CURLOPT_CAINFO => icpCaFile(),
       CURLOPT_HTTPHEADER => ['Content-Type: application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/' . $op . '/' . $metodo . '"']]);
     $r = curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE); $err = curl_error($c); curl_close($c);
     if ($r === false) throw new RuntimeException('Sem conexão com a Sefaz: ' . $err);
