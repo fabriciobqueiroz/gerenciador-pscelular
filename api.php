@@ -344,7 +344,7 @@ switch ($a) {
     $pags = []; $pin = (array)($in['pags'] ?? []); foreach ($pin as $pg) { $v = round((float)($pg['v'] ?? 0), 2); if ($v <= 0 && count($pin) === 1) $v = $vNF; if ($v > 0) $pags[] = ['tPag' => $tp[(string)($pg['forma'] ?? '')] ?? '01', 'v' => $v]; }
     $sp = array_sum(array_column($pags, 'v')); if ($sp + 0.004 < $vNF) { if ($pags) $pags[count($pags) - 1]['v'] = round($pags[count($pags) - 1]['v'] + $vNF - $sp, 2); else $pags = [['tPag' => '01', 'v' => $vNF]]; }
     $doc = preg_replace('/\D/', '', (string)($in['destDoc'] ?? '')); if ($doc !== '' && strlen($doc) !== 11 && strlen($doc) !== 14) $doc = '';
-    $dEnd = []; $dInd = '9'; $dIE = '';
+    $dEnd = []; $dInd = '9'; $dIE = ''; $ieAuto = '';
     if ($n55) {
       if ($doc === '') out(['erro' => 'A NF-e precisa do CNPJ ou CPF do cliente.'], 400);
       $E = (array)($in['destEnd'] ?? []); $tx = fn($k, $l) => mb_substr(trim(preg_replace('/\s+/', ' ', (string)($E[$k] ?? ''))), 0, $l);
@@ -353,7 +353,9 @@ switch ($a) {
       if ($dEnd['xLgr'] === '' || $dEnd['xBairro'] === '' || strlen($dEnd['cMun']) !== 7 || $dEnd['xMun'] === '' || strlen($dEnd['CEP']) !== 8) out(['erro' => 'Endereço do cliente incompleto (rua, bairro, cidade com código IBGE e CEP). Use “Buscar pelo CNPJ”.'], 400);
       if ($dEnd['UF'] !== 'SP') out(['erro' => 'Por enquanto o sistema emite NF-e só para clientes de SP. Para outro estado, emita pelo emissor que vocês já usam.'], 400);
       if (strlen($dEnd['fone']) < 6) $dEnd['fone'] = '';
-      $dIE = preg_replace('/\D/', '', (string)($in['destIE'] ?? '')); $dInd = $dIE !== '' ? '1' : (($in['destIndIE'] ?? '') === '2' ? '2' : '9');
+      $dIE = preg_replace('/\D/', '', (string)($in['destIE'] ?? ''));
+      if ($dIE === '' && strlen($doc) === 14 && function_exists('nfeConsCad')) { try { $cad = nfeConsCad($pdo, $doc, 'SP'); if (!empty($cad['ie']) && ($cad['sit'] ?? '') === '1') { $dIE = preg_replace('/\D/', '', $cad['ie']); $ieAuto = $dIE; } } catch (Throwable $e) {} }
+      $dInd = $dIE !== '' ? '1' : (($in['destIndIE'] ?? '') === '2' ? '2' : '9');
       if ($dInd === '1' && (strlen($dIE) < 2 || strlen($dIE) > 14)) out(['erro' => 'Inscrição estadual do cliente inválida'], 400);
     }
     $serie = max(1, min(999, (int)($in['serie'] ?? 2))); $kn = $pre . '_n_' . $amb . '_' . $serie; $n = ((int)kvGet($pdo, $kn)) + 1;
@@ -385,7 +387,7 @@ switch ($a) {
     $proc = '<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">' . $xml . $rd->saveXML($prot) . '</nfeProc>';
     $dir = certDir() . '/' . $pre; if (!is_dir($dir)) @mkdir($dir, 0700, true); @file_put_contents($dir . '/' . $amb . '-' . $ch . '.xml', $proc);
     preg_match('/<qrCode>(.*?)<\/qrCode>/s', $xml, $mq);
-    out(['ok' => true, 'amb' => $amb, 'chave' => $ch, 'num' => (string)$n, 'serie' => (string)$serie, 'prot' => $np, 'dhEmi' => $d['dhEmi'], 'vNF' => $vNF, 'qr' => html_entity_decode($mq[1] ?? '', ENT_XML1), 'urlChave' => $urls['urlChave'] ?? '']);
+    out(['ok' => true, 'amb' => $amb, 'chave' => $ch, 'num' => (string)$n, 'serie' => (string)$serie, 'prot' => $np, 'dhEmi' => $d['dhEmi'], 'vNF' => $vNF, 'qr' => html_entity_decode($mq[1] ?? '', ENT_XML1), 'urlChave' => $urls['urlChave'] ?? '', 'ieAuto' => $ieAuto]);
   }
   case 'nfe_xml':
   case 'nfce_xml': {
