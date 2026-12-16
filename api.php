@@ -246,7 +246,7 @@ switch ($a) {
   case 'cert_info': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $info = json_decode(kvGet($pdo, 'cert_info'), true);
-    out(['ok' => true, 'prod' => kvGet($pdo, 'nfse_prod') === '1', 'nfceProd' => kvGet($pdo, 'nfce_prod') === '1', 'nfceCsc' => kvGet($pdo, 'nfce_csc') !== '', 'nfceCscId' => kvGet($pdo, 'nfce_cscid'), 'openssl' => function_exists('openssl_pkcs12_read'), 'cert' => is_array($info) && is_file(certDir() . '/certificado.bin') ? $info : null]);
+    out(['ok' => true, 'prod' => kvGet($pdo, 'nfse_prod') === '1', 'nfceProd' => kvGet($pdo, 'nfce_prod') === '1', 'nfeProd' => kvGet($pdo, 'nfe_prod') === '1', 'nfceCsc' => kvGet($pdo, 'nfce_csc') !== '', 'nfceCscId' => kvGet($pdo, 'nfce_cscid'), 'openssl' => function_exists('openssl_pkcs12_read'), 'cert' => is_array($info) && is_file(certDir() . '/certificado.bin') ? $info : null]);
   }
   case 'cert_enviar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
@@ -310,18 +310,21 @@ switch ($a) {
   case 'nfce_status': {
     if (!function_exists('nfceMonta') || !function_exists('nfseCertPem')) out(['erro' => 'Atualize o sistema mais uma vez (faltam arquivos de nota).'], 500);
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
-    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste';
+    $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste'; $m55 = ($in['mod'] ?? '') === '55' && function_exists('nfeUrls');
     $corpo = '<consStatServ xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><tpAmb>' . ($amb === 'producao' ? '1' : '2') . '</tpAmb><cUF>35</cUF><xServ>STATUS</xServ></consStatServ>';
-    try { [$code, $r] = nfceSoap($pdo, nfceUrls($amb)['status'], 'NFeStatusServico4', 'nfeStatusServicoNF', $corpo); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
+    try { [$code, $r] = nfceSoap($pdo, ($m55 ? nfeUrls($amb) : nfceUrls($amb))['status'], 'NFeStatusServico4', 'nfeStatusServicoNF', $corpo); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
     $d = new DOMDocument(); $cs = ''; $mo = '';
     if (@$d->loadXML($r)) { $q = $d->getElementsByTagName('cStat')->item(0); $cs = $q ? $q->textContent : ''; $q = $d->getElementsByTagName('xMotivo')->item(0); $mo = $q ? $q->textContent : ''; }
     out(['ok' => $cs === '107', 'cStat' => $cs, 'motivo' => $mo ?: ('HTTP ' . $code)]);
   }
+  case 'nfe_emitir':
   case 'nfce_emitir': {
     if (!function_exists('nfceMonta') || !function_exists('nfseCertPem')) out(['erro' => 'Atualize o sistema mais uma vez (faltam arquivos de nota).'], 500);
     if (!$isAdmin) out(['erro' => 'Somente o administrador emite notas'], 403);
+    $n55 = $a === 'nfe_emitir'; if ($n55 && !function_exists('nfeUrls')) out(['erro' => 'Atualize o sistema mais uma vez (falta o arquivo da NF-e).'], 500);
+    $pre = $n55 ? 'nfe' : 'nfce'; $NM = $n55 ? 'NF-e' : 'NFC-e';
     $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste';
-    if ($amb === 'producao' && kvGet($pdo, 'nfce_prod') !== '1') out(['erro' => 'A NFC-e de verdade ainda não foi liberada. Use a homologação (teste).'], 400);
+    if ($amb === 'producao' && kvGet($pdo, $pre . '_prod') !== '1') out(['erro' => 'A ' . $NM . ' de verdade ainda não foi liberada. Use a homologação (teste).'], 400);
     $info = json_decode(kvGet($pdo, 'cert_info'), true); $cnpj = preg_replace('/\D/', '', (string)($info['cnpj'] ?? ''));
     if (strlen($cnpj) !== 14) out(['erro' => 'Certificado sem CNPJ.'], 400);
     $itens = [];
@@ -341,18 +344,32 @@ switch ($a) {
     $pags = []; $pin = (array)($in['pags'] ?? []); foreach ($pin as $pg) { $v = round((float)($pg['v'] ?? 0), 2); if ($v <= 0 && count($pin) === 1) $v = $vNF; if ($v > 0) $pags[] = ['tPag' => $tp[(string)($pg['forma'] ?? '')] ?? '01', 'v' => $v]; }
     $sp = array_sum(array_column($pags, 'v')); if ($sp + 0.004 < $vNF) { if ($pags) $pags[count($pags) - 1]['v'] = round($pags[count($pags) - 1]['v'] + $vNF - $sp, 2); else $pags = [['tPag' => '01', 'v' => $vNF]]; }
     $doc = preg_replace('/\D/', '', (string)($in['destDoc'] ?? '')); if ($doc !== '' && strlen($doc) !== 11 && strlen($doc) !== 14) $doc = '';
-    $serie = max(1, min(999, (int)($in['serie'] ?? 2))); $kn = 'nfce_n_' . $amb . '_' . $serie; $n = ((int)kvGet($pdo, $kn)) + 1;
+    $dEnd = []; $dInd = '9'; $dIE = '';
+    if ($n55) {
+      if ($doc === '') out(['erro' => 'A NF-e precisa do CNPJ ou CPF do cliente.'], 400);
+      $E = (array)($in['destEnd'] ?? []); $tx = fn($k, $l) => mb_substr(trim(preg_replace('/\s+/', ' ', (string)($E[$k] ?? ''))), 0, $l);
+      $dEnd = ['xLgr' => $tx('xLgr', 60), 'nro' => $tx('nro', 60) ?: 'S/N', 'xCpl' => $tx('xCpl', 60), 'xBairro' => $tx('xBairro', 60), 'cMun' => preg_replace('/\D/', '', (string)($E['cMun'] ?? '')),
+        'xMun' => $tx('xMun', 60), 'UF' => strtoupper($tx('UF', 2)), 'CEP' => preg_replace('/\D/', '', (string)($E['CEP'] ?? '')), 'fone' => substr(preg_replace('/\D/', '', (string)($E['fone'] ?? '')), 0, 14)];
+      if ($dEnd['xLgr'] === '' || $dEnd['xBairro'] === '' || strlen($dEnd['cMun']) !== 7 || $dEnd['xMun'] === '' || strlen($dEnd['CEP']) !== 8) out(['erro' => 'Endereço do cliente incompleto (rua, bairro, cidade com código IBGE e CEP). Use “Buscar pelo CNPJ”.'], 400);
+      if ($dEnd['UF'] !== 'SP') out(['erro' => 'Por enquanto o sistema emite NF-e só para clientes de SP. Para outro estado, emita pelo emissor que vocês já usam.'], 400);
+      if (strlen($dEnd['fone']) < 6) $dEnd['fone'] = '';
+      $dIE = preg_replace('/\D/', '', (string)($in['destIE'] ?? '')); $dInd = $dIE !== '' ? '1' : (($in['destIndIE'] ?? '') === '2' ? '2' : '9');
+      if ($dInd === '1' && (strlen($dIE) < 2 || strlen($dIE) > 14)) out(['erro' => 'Inscrição estadual do cliente inválida'], 400);
+    }
+    $serie = max(1, min(999, (int)($in['serie'] ?? 2))); $kn = $pre . '_n_' . $amb . '_' . $serie; $n = ((int)kvGet($pdo, $kn)) + 1;
     $tz = new DateTimeZone('America/Sao_Paulo'); $ag = (new DateTime('now', $tz))->modify('-30 seconds');
     $cNF = str_pad((string)random_int(1, 99999999), 8, '0', STR_PAD_LEFT); if ($cNF === str_pad((string)$n, 8, '0', STR_PAD_LEFT)) $cNF = '13579246';
-    $c43 = '35' . $ag->format('ym') . $cnpj . '65' . str_pad((string)$serie, 3, '0', STR_PAD_LEFT) . str_pad((string)$n, 9, '0', STR_PAD_LEFT) . '1' . $cNF; $ch = $c43 . nfceDV($c43);
+    $c43 = '35' . $ag->format('ym') . $cnpj . ($n55 ? '55' : '65') . str_pad((string)$serie, 3, '0', STR_PAD_LEFT) . str_pad((string)$n, 9, '0', STR_PAD_LEFT) . '1' . $cNF; $ch = $c43 . nfceDV($c43);
     $e = (array)($in['emit'] ?? []); $t = fn($k, $def, $len) => mb_substr(trim((string)($e[$k] ?? '')) ?: $def, 0, $len);
     $d = ['chave' => $ch, 'cNF' => $cNF, 'serie' => (string)$serie, 'nNF' => (string)$n, 'dhEmi' => $ag->format('Y-m-d\TH:i:sP'), 'cMun' => '3549805', 'tpAmb' => $amb === 'producao' ? '1' : '2', 'cnpj' => $cnpj,
       'xNome' => $t('razao', 'F & R COMERCIO DE APARELHOS DE TELECOMUNICACOES LTDA', 60), 'xFant' => $t('fantasia', 'PS CELULAR', 60), 'xLgr' => $t('xLgr', 'RUA JOSE BONIFACIO', 60), 'nro' => $t('nro', '469', 60),
       'xBairro' => $t('xBairro', 'VILA ERCILIA', 60), 'xMun' => 'SAO JOSE DO RIO PRETO', 'cep' => preg_replace('/\D/', '', $t('cep', '15013150', 9)) ?: '15013150', 'fone' => substr(preg_replace('/\D/', '', (string)($e['fone'] ?? '1733530880')), 0, 14),
       'ie' => preg_replace('/\D/', '', $t('ie', '647411980114', 14)), 'email' => $t('email', 'contato@pscelular.com.br', 60), 'destDoc' => $doc, 'destNome' => mb_substr(trim((string)($in['destNome'] ?? '')) ?: 'CONSUMIDOR', 0, 60),
-      'pTrib' => max(0, min(50, (float)($in['pTrib'] ?? 0))), 'infCpl' => mb_substr(trim((string)($in['infCpl'] ?? '')), 0, 500), 'itens' => $itens, 'pags' => $pags];
+      'pTrib' => max(0, min(50, (float)($in['pTrib'] ?? 0))), 'infCpl' => mb_substr(trim((string)($in['infCpl'] ?? '')), 0, 500), 'itens' => $itens, 'pags' => $pags,
+      'mod' => $n55 ? '55' : '65', 'destEnd' => $dEnd, 'destIndIE' => $dInd, 'destIE' => $dIE, 'destEmail' => filter_var(trim((string)($in['destEmail'] ?? '')), FILTER_VALIDATE_EMAIL) ?: ''];
+    if ($n55 && $d['destNome'] === 'CONSUMIDOR') out(['erro' => 'Informe o nome (razão social) do cliente.'], 400);
     try {
-      $p = nfseCertPem($pdo); $urls = nfceUrls($amb);
+      $p = nfseCertPem($pdo); $urls = $n55 ? nfeUrls($amb) : nfceUrls($amb);
       $xml = nfceAssina(nfceMonta($d), $p, $urls, $d['tpAmb'], kvGet($pdo, 'nfce_csc'), kvGet($pdo, 'nfce_cscid'));
       $lote = '<enviNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><idLote>' . substr((string)time(), -9) . '</idLote><indSinc>1</indSinc>' . $xml . '</enviNFe>';
       [$code, $r] = nfceSoap($pdo, $urls['aut'], 'NFeAutorizacao4', 'nfeAutorizacaoLote', $lote);
@@ -363,18 +380,19 @@ switch ($a) {
     $csL = $g($rd, 'cStat'); $moL = $g($rd, 'xMotivo');
     if (!$prot) { if (in_array($csL, ['204', '539'], true)) kvSet($pdo, $kn, (string)$n); out(['erro' => 'Sefaz recusou o lote: ' . $csL . ' ' . $moL], 422); }
     $cs = $g($prot, 'cStat'); $mo = $g($prot, 'xMotivo'); $np = $g($prot, 'nProt');
-    if (!in_array($cs, ['100', '150'], true)) { if (in_array($cs, ['204', '539'], true)) kvSet($pdo, $kn, (string)$n); out(['erro' => 'NFC-e rejeitada: ' . $cs . ' ' . $mo, 'cStat' => $cs], 422); }
+    if (!in_array($cs, ['100', '150'], true)) { if (in_array($cs, ['204', '539'], true)) kvSet($pdo, $kn, (string)$n); out(['erro' => $NM . ' rejeitada: ' . $cs . ' ' . $mo, 'cStat' => $cs], 422); }
     kvSet($pdo, $kn, (string)$n);
     $proc = '<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">' . $xml . $rd->saveXML($prot) . '</nfeProc>';
-    $dir = certDir() . '/nfce'; if (!is_dir($dir)) @mkdir($dir, 0700, true); @file_put_contents($dir . '/' . $amb . '-' . $ch . '.xml', $proc);
+    $dir = certDir() . '/' . $pre; if (!is_dir($dir)) @mkdir($dir, 0700, true); @file_put_contents($dir . '/' . $amb . '-' . $ch . '.xml', $proc);
     preg_match('/<qrCode>(.*?)<\/qrCode>/s', $xml, $mq);
-    out(['ok' => true, 'amb' => $amb, 'chave' => $ch, 'num' => (string)$n, 'serie' => (string)$serie, 'prot' => $np, 'dhEmi' => $d['dhEmi'], 'vNF' => $vNF, 'qr' => html_entity_decode($mq[1] ?? '', ENT_XML1), 'urlChave' => $urls['urlChave']]);
+    out(['ok' => true, 'amb' => $amb, 'chave' => $ch, 'num' => (string)$n, 'serie' => (string)$serie, 'prot' => $np, 'dhEmi' => $d['dhEmi'], 'vNF' => $vNF, 'qr' => html_entity_decode($mq[1] ?? '', ENT_XML1), 'urlChave' => $urls['urlChave'] ?? '']);
   }
+  case 'nfe_xml':
   case 'nfce_xml': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste'; $ch = preg_replace('/\D/', '', (string)($in['chave'] ?? ''));
     if (strlen($ch) !== 44) out(['erro' => 'Chave inválida'], 400);
-    $f = certDir() . '/nfce/' . $amb . '-' . $ch . '.xml'; if (!is_file($f)) out(['erro' => 'XML da NFC-e não encontrado'], 404);
+    $f = certDir() . '/' . ($a === 'nfe_xml' ? 'nfe' : 'nfce') . '/' . $amb . '-' . $ch . '.xml'; if (!is_file($f)) out(['erro' => 'XML da nota não encontrado'], 404);
     out(['ok' => true, 'xml' => (string)file_get_contents($f)]);
   }
   case 'nfse_consulta': {
@@ -412,6 +430,22 @@ switch ($a) {
     try { [$code, $r] = nfseHttp($pdo, 'GET', nfseUrls($amb)['adn'] . '/danfse/' . $ch, null, 'application/pdf'); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
     if ($code !== 200 || substr($r, 0, 4) !== '%PDF') out(['erro' => 'O DANFSe ainda não está disponível (HTTP ' . $code . '). Tente de novo em alguns minutos.'], 502);
     out(['ok' => true, 'pdf' => base64_encode($r)]);
+  }
+  case 'nfe_ligar': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $on = !empty($in['ligar']); if ($on && !is_file(certDir() . '/certificado.bin')) out(['erro' => 'Instale o certificado antes'], 400);
+    kvSet($pdo, 'nfe_prod', $on ? '1' : ''); kvSet($pdo, 'nfe_prod_log', json_encode(['on' => $on, 'por' => $me['id'], 'em' => date('c')]));
+    out(['ok' => true, 'prod' => $on]);
+  }
+  case 'cnpj_dados': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $c = preg_replace('/\D/', '', (string)($in['cnpj'] ?? '')); if (strlen($c) !== 14) out(['erro' => 'CNPJ inválido'], 400);
+    $h = curl_init('https://brasilapi.com.br/api/cnpj/v1/' . $c); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_USERAGENT => 'PSCelular-Gerenciador']);
+    $r = curl_exec($h); $code = (int)curl_getinfo($h, CURLINFO_HTTP_CODE); curl_close($h); $j = json_decode((string)$r, true);
+    if ($code !== 200 || !is_array($j)) out(['erro' => $code === 404 ? 'CNPJ não encontrado na Receita' : 'Consulta do CNPJ indisponível agora (' . $code . '). Preencha à mão.'], 502);
+    out(['ok' => true, 'nome' => (string)($j['razao_social'] ?? ''), 'xLgr' => (function ($t, $l) { return ($t !== '' && stripos($l, $t) !== 0) ? trim($t . ' ' . $l) : $l; })(trim((string)($j['descricao_tipo_de_logradouro'] ?? '')), trim((string)($j['logradouro'] ?? ''))), 'nro' => (string)($j['numero'] ?? ''),
+      'xCpl' => (string)($j['complemento'] ?? ''), 'xBairro' => (string)($j['bairro'] ?? ''), 'cMun' => (string)($j['codigo_municipio_ibge'] ?? ''), 'xMun' => (string)($j['municipio'] ?? ''), 'UF' => (string)($j['uf'] ?? ''),
+      'CEP' => preg_replace('/\D/', '', (string)($j['cep'] ?? '')), 'fone' => preg_replace('/\D/', '', (string)($j['ddd_telefone_1'] ?? '')), 'email' => (string)($j['email'] ?? ''), 'situacao' => (string)($j['descricao_situacao_cadastral'] ?? '')]);
   }
   case 'nfce_config': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);

@@ -11,6 +11,12 @@ function nfceUrls(string $amb): array {
        'cons' => 'https://homologacao.nfce.fazenda.sp.gov.br/ws/NFeConsultaProtocolo4.asmx', 'qr' => 'https://www.homologacao.nfce.fazenda.sp.gov.br/qrcode', 'urlChave' => 'https://www.homologacao.nfce.fazenda.sp.gov.br/NFCeConsultaPublica', 'qrv' => 300];
 }
 
+/* NF-e modelo 55 (Sefaz-SP) */
+function nfeUrls(string $amb): array {
+  $b = $amb === 'producao' ? 'https://nfe.fazenda.sp.gov.br/ws/' : 'https://homologacao.nfe.fazenda.sp.gov.br/ws/';
+  return ['aut' => $b . 'nfeautorizacao4.asmx', 'status' => $b . 'nfestatusservico4.asmx', 'cons' => $b . 'nfeconsultaprotocolo4.asmx'];
+}
+
 function nfceDV(string $c43): string {
   $s = 0; $p = 2;
   for ($i = strlen($c43) - 1; $i >= 0; $i--) { $s += (int)$c43[$i] * $p; $p = $p === 9 ? 2 : $p + 1; }
@@ -68,19 +74,27 @@ function nfceMonta(array $d): DOMDocument {
   $m = fn($v) => number_format((float)$v, 2, '.', '');
   $inf = $add($nfe, 'infNFe'); $inf->setAttribute('versao', '4.00'); $inf->setAttribute('Id', 'NFe' . $d['chave']);
   $ide = $add($inf, 'ide');
-  foreach (['cUF' => '35', 'cNF' => $d['cNF'], 'natOp' => 'VENDA', 'mod' => '65', 'serie' => $d['serie'], 'nNF' => $d['nNF'], 'dhEmi' => $d['dhEmi'], 'tpNF' => '1', 'idDest' => '1',
-    'cMunFG' => $d['cMun'], 'tpImp' => '4', 'tpEmis' => '1', 'cDV' => substr($d['chave'], -1), 'tpAmb' => $d['tpAmb'], 'finNFe' => '1', 'indFinal' => '1', 'indPres' => '1', 'procEmi' => '0', 'verProc' => 'PSCelular-GF1'] as $k => $v) $add($ide, $k, $v);
+  $mod = (string)($d['mod'] ?? '65'); $n55 = $mod === '55';
+  foreach (['cUF' => '35', 'cNF' => $d['cNF'], 'natOp' => 'VENDA', 'mod' => $mod, 'serie' => $d['serie'], 'nNF' => $d['nNF'], 'dhEmi' => $d['dhEmi'], 'tpNF' => '1', 'idDest' => '1',
+    'cMunFG' => $d['cMun'], 'tpImp' => $n55 ? '1' : '4', 'tpEmis' => '1', 'cDV' => substr($d['chave'], -1), 'tpAmb' => $d['tpAmb'], 'finNFe' => '1', 'indFinal' => '1', 'indPres' => '1', 'procEmi' => '0', 'verProc' => 'PSCelular-GF1'] as $k => $v) $add($ide, $k, $v);
   $em = $add($inf, 'emit'); $add($em, 'CNPJ', $d['cnpj']); $add($em, 'xNome', $d['xNome']); if ($d['xFant']) $add($em, 'xFant', $d['xFant']);
   $en = $add($em, 'enderEmit'); foreach (['xLgr' => $d['xLgr'], 'nro' => $d['nro'], 'xBairro' => $d['xBairro'], 'cMun' => $d['cMun'], 'xMun' => $d['xMun'], 'UF' => 'SP', 'CEP' => $d['cep'], 'cPais' => '1058', 'xPais' => 'BRASIL'] as $k => $v) $add($en, $k, $v);
   if ($d['fone']) $add($en, 'fone', $d['fone']);
   $add($em, 'IE', $d['ie']); $add($em, 'CRT', '1');
   if ($d['destDoc'] !== '') { $de = $add($inf, 'dest'); $add($de, strlen($d['destDoc']) === 14 ? 'CNPJ' : 'CPF', $d['destDoc']);
-    $add($de, 'xNome', $d['tpAmb'] === '2' ? 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL' : $d['destNome']); $add($de, 'indIEDest', '9'); }
+    $add($de, 'xNome', $d['tpAmb'] === '2' ? 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL' : $d['destNome']);
+    if ($n55) { $ed = $add($de, 'enderDest'); $E = $d['destEnd'];
+      $add($ed, 'xLgr', $E['xLgr']); $add($ed, 'nro', $E['nro']); if ($E['xCpl'] !== '') $add($ed, 'xCpl', $E['xCpl']);
+      foreach (['xBairro' => $E['xBairro'], 'cMun' => $E['cMun'], 'xMun' => $E['xMun'], 'UF' => $E['UF'], 'CEP' => $E['CEP'], 'cPais' => '1058', 'xPais' => 'BRASIL'] as $k => $v) $add($ed, $k, $v);
+      if ($E['fone'] !== '') $add($ed, 'fone', $E['fone']);
+      $add($de, 'indIEDest', $d['destIndIE']); if ($d['destIndIE'] === '1') $add($de, 'IE', $d['destIE']);
+      if (!empty($d['destEmail'])) $add($de, 'email', $d['destEmail']);
+    } else $add($de, 'indIEDest', '9'); }
   $tot = 0.0; $desc = 0.0;
   foreach ($d['itens'] as $i => $it) {
     $det = $add($inf, 'det'); $det->setAttribute('nItem', (string)($i + 1));
     $pr = $add($det, 'prod'); $vp = round($it['qtd'] * $it['vUn'], 2); $tot += $vp; $desc += $it['desc'];
-    $nome = ($i === 0 && $d['tpAmb'] === '2') ? 'NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL' : $it['xProd'];
+    $nome = ($i === 0 && $d['tpAmb'] === '2' && !$n55) ? 'NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL' : $it['xProd'];
     foreach (['cProd' => $it['cProd'], 'cEAN' => $it['ean'] ?: 'SEM GTIN', 'xProd' => $nome, 'NCM' => $it['ncm']] as $k => $v) $add($pr, $k, $v);
     if (!empty($it['cest'])) $add($pr, 'CEST', $it['cest']);
     foreach (['CFOP' => $it['cfop'], 'uCom' => 'UN', 'qCom' => number_format($it['qtd'], 4, '.', ''), 'vUnCom' => number_format($it['vUn'], 2, '.', ''), 'vProd' => $m($vp),
@@ -111,11 +125,13 @@ function nfceMonta(array $d): DOMDocument {
 function nfceAssina(DOMDocument $x, array $p, array $urls, string $tpAmb, string $csc = '', string $cscId = ''): string {
   $DS = 'http://www.w3.org/2000/09/xmldsig#'; $C14N = 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315';
   $nfe = $x->documentElement; $inf = $x->getElementsByTagNameNS(NFE_NS, 'infNFe')->item(0); $chave = substr($inf->getAttribute('Id'), 3);
+  if (empty($urls['qr'])) goto assinar;
   $url = $urls['qr'] . '?p=';
   if ($urls['qrv'] >= 300) $qr = $url . $chave . '|3|' . $tpAmb;
   else { if ($csc === '' || $cscId === '') throw new RuntimeException('Falta o CSC e o ID do CSC para a NFC-e de produção.'); $seq = $chave . '|2|' . $tpAmb . '|' . (int)$cscId; $qr = $url . $seq . '|' . strtoupper(sha1($seq . $csc)); }
   $sup = $x->createElementNS(NFE_NS, 'infNFeSupl'); $q = $x->createElementNS(NFE_NS, 'qrCode'); $q->appendChild($x->createTextNode($qr)); $sup->appendChild($q);
   $u = $x->createElementNS(NFE_NS, 'urlChave'); $u->appendChild($x->createTextNode($urls['urlChave'])); $sup->appendChild($u); $nfe->appendChild($sup);
+  assinar:
   $dig = base64_encode(hash('sha1', $inf->C14N(false, false), true));
   $sig = $x->createElementNS($DS, 'Signature'); $nfe->appendChild($sig);
   $a = function (DOMElement $pai, string $n, ?string $v = null) use ($x, $DS) { $e = $x->createElementNS($DS, $n); if ($v !== null) $e->appendChild($x->createTextNode($v)); $pai->appendChild($e); return $e; };
