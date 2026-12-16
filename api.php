@@ -446,6 +446,15 @@ switch ($a) {
     $sk = kvGet($pdo, $pre . '_serie_' . $amb); $se = $sk !== '' ? (int)$sk : 2;
     out(['ok' => true, 'serie' => $se, 'proximo' => ((int)kvGet($pdo, $pre . '_n_' . $amb . '_' . $se)) + 1]);
   }
+  case 'totem_cfg': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $op = (string)($in['op'] ?? '');
+    if ($op === 'ligar' || $op === 'novo') kvSet($pdo, 'totem_key', bin2hex(random_bytes(12)));
+    if ($op === 'desligar') kvSet($pdo, 'totem_key', '');
+    if ($op === 'salvar') { $oc = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim((string)$x), 0, 60), (array)($in['ocultar'] ?? []))))); kvSet($pdo, 'totem_cfg', json_encode(['ocultar' => array_slice($oc, 0, 100), 'semEstoque' => !empty($in['semEstoque'])], JSON_UNESCAPED_UNICODE)); }
+    $c = json_decode(kvGet($pdo, 'totem_cfg'), true); if (!is_array($c)) $c = [];
+    out(['ok' => true, 'key' => kvGet($pdo, 'totem_key'), 'ocultar' => $c['ocultar'] ?? [], 'semEstoque' => !empty($c['semEstoque']), 'arquivo' => is_file(__DIR__ . '/totem.php')]);
+  }
   case 'nfe_ligar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $on = !empty($in['ligar']); if ($on && !is_file(certDir() . '/certificado.bin')) out(['erro' => 'Instale o certificado antes'], 400);

@@ -1,10 +1,10 @@
 {
- "versao": "1.32.1",
+ "versao": "1.33.0",
  "data": "2026-12-16",
  "novidades": [
+  "Totem para clientes (tablet na loja): consulta de preços e da O.S. Ative em Empresa e backup → Totem",
   "Estoque → Aparelhos para peças: arquive aparelhos danificados, liste as peças aproveitáveis e marque onde cada uma foi usada",
-  "NF-e (modelo 55) para clientes com CNPJ: teste na homologação, DANFE em A4, XML e busca dos dados do cliente pelo CNPJ",
-  "Notas fiscais: filtros por data, forma de pagamento e tipo em “Aguardando emissão”"
+  "NF-e (modelo 55) para clientes com CNPJ: teste na homologação, DANFE em A4, XML e busca dos dados do cliente pelo CNPJ"
  ],
  "arquivos": [
   "index.html",
@@ -14,6 +14,7 @@
   "privacidade.html",
   "acompanhar.php",
   "nfse_lib.php",
-  "nfce_lib.php"
+  "nfce_lib.php",
+  "totem.php"
  ]
 }
