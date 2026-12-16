@@ -358,8 +358,12 @@ switch ($a) {
       $dInd = $dIE !== '' ? '1' : (($in['destIndIE'] ?? '') === '2' ? '2' : '9');
       if ($dInd === '1' && (strlen($dIE) < 2 || strlen($dIE) > 14)) out(['erro' => 'Inscrição estadual do cliente inválida'], 400);
     }
-    $serie = max(1, min(999, (int)($in['serie'] ?? 2))); $kn = $pre . '_n_' . $amb . '_' . $serie; $n = ((int)kvGet($pdo, $kn)) + 1;
-    $tz = new DateTimeZone('America/Sao_Paulo'); $ag = (new DateTime('now', $tz))->modify('-30 seconds');
+    $sKv = kvGet($pdo, $pre . '_serie_' . $amb); $serie = max(1, min(999, (int)($in['serie'] ?? ($sKv !== '' ? $sKv : 2)))); $kn = $pre . '_n_' . $amb . '_' . $serie; $n = ((int)kvGet($pdo, $kn)) + 1;
+    $tz = new DateTimeZone('America/Sao_Paulo'); $pulados = [];
+    try { $p = nfseCertPem($pdo); $urls = $n55 ? nfeUrls($amb) : nfceUrls($amb); } catch (Throwable $ex) { out(['erro' => $ex->getMessage()], 502); }
+    $g = function ($root, $tag) { $q = $root->getElementsByTagName($tag)->item(0); return $q ? trim($q->textContent) : ''; };
+    for ($tent = 0; ; $tent++) {
+    $ag = (new DateTime('now', $tz))->modify('-30 seconds');
     $cNF = str_pad((string)random_int(1, 99999999), 8, '0', STR_PAD_LEFT); if ($cNF === str_pad((string)$n, 8, '0', STR_PAD_LEFT)) $cNF = '13579246';
     $c43 = '35' . $ag->format('ym') . $cnpj . ($n55 ? '55' : '65') . str_pad((string)$serie, 3, '0', STR_PAD_LEFT) . str_pad((string)$n, 9, '0', STR_PAD_LEFT) . '1' . $cNF; $ch = $c43 . nfceDV($c43);
     $e = (array)($in['emit'] ?? []); $t = fn($k, $def, $len) => mb_substr(trim((string)($e[$k] ?? '')) ?: $def, 0, $len);
@@ -371,23 +375,24 @@ switch ($a) {
       'mod' => $n55 ? '55' : '65', 'destEnd' => $dEnd, 'destIndIE' => $dInd, 'destIE' => $dIE, 'destEmail' => filter_var(trim((string)($in['destEmail'] ?? '')), FILTER_VALIDATE_EMAIL) ?: ''];
     if ($n55 && $d['destNome'] === 'CONSUMIDOR') out(['erro' => 'Informe o nome (razão social) do cliente.'], 400);
     try {
-      $p = nfseCertPem($pdo); $urls = $n55 ? nfeUrls($amb) : nfceUrls($amb);
       $xml = nfceAssina(nfceMonta($d), $p, $urls, $d['tpAmb'], kvGet($pdo, 'nfce_csc'), kvGet($pdo, 'nfce_cscid'));
       $lote = '<enviNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><idLote>' . substr((string)time(), -9) . '</idLote><indSinc>1</indSinc>' . $xml . '</enviNFe>';
       [$code, $r] = nfceSoap($pdo, $urls['aut'], 'NFeAutorizacao4', 'nfeAutorizacaoLote', $lote);
     } catch (Throwable $ex) { out(['erro' => $ex->getMessage()], 502); }
     $rd = new DOMDocument(); if (!@$rd->loadXML($r)) out(['erro' => 'Resposta inválida da Sefaz (HTTP ' . $code . ')'], 502);
-    $g = function ($root, $tag) { $q = $root->getElementsByTagName($tag)->item(0); return $q ? trim($q->textContent) : ''; };
     $prot = $rd->getElementsByTagNameNS(NFE_NS, 'protNFe')->item(0);
-    $csL = $g($rd, 'cStat'); $moL = $g($rd, 'xMotivo');
-    if (!$prot) { if (in_array($csL, ['204', '539'], true)) kvSet($pdo, $kn, (string)$n); out(['erro' => 'Sefaz recusou o lote: ' . $csL . ' ' . $moL], 422); }
-    $cs = $g($prot, 'cStat'); $mo = $g($prot, 'xMotivo'); $np = $g($prot, 'nProt');
-    if (!in_array($cs, ['100', '150'], true)) { if (in_array($cs, ['204', '539'], true)) kvSet($pdo, $kn, (string)$n); out(['erro' => $NM . ' rejeitada: ' . $cs . ' ' . $mo, 'cStat' => $cs], 422); }
+    $cs = $prot ? $g($prot, 'cStat') : $g($rd, 'cStat'); $mo = $prot ? $g($prot, 'xMotivo') : $g($rd, 'xMotivo'); $np = $prot ? $g($prot, 'nProt') : '';
+    if ($prot && in_array($cs, ['100', '150'], true)) break;
+    /* número já usado (204/539) ou inutilizado (206/563): pula para o próximo e tenta de novo */
+    if (in_array($cs, ['204', '206', '539', '563'], true)) { kvSet($pdo, $kn, (string)$n); $pulados[] = $n; $n++; if ($tent < 29) continue;
+      out(['erro' => 'A Sefaz recusou ' . count($pulados) . ' números seguidos da série ' . $serie . ' (' . $cs . ' ' . $mo . '). Ajuste a série ou o próximo número em “Numeração”.', 'cStat' => $cs], 422); }
+    out(['erro' => ($prot ? $NM . ' rejeitada: ' : 'Sefaz recusou o lote: ') . $cs . ' ' . $mo . ' (série ' . $serie . ', nº ' . $n . ')', 'cStat' => $cs], 422);
+    }
     kvSet($pdo, $kn, (string)$n);
     $proc = '<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">' . $xml . $rd->saveXML($prot) . '</nfeProc>';
     $dir = certDir() . '/' . $pre; if (!is_dir($dir)) @mkdir($dir, 0700, true); @file_put_contents($dir . '/' . $amb . '-' . $ch . '.xml', $proc);
     preg_match('/<qrCode>(.*?)<\/qrCode>/s', $xml, $mq);
-    out(['ok' => true, 'amb' => $amb, 'chave' => $ch, 'num' => (string)$n, 'serie' => (string)$serie, 'prot' => $np, 'dhEmi' => $d['dhEmi'], 'vNF' => $vNF, 'qr' => html_entity_decode($mq[1] ?? '', ENT_XML1), 'urlChave' => $urls['urlChave'] ?? '', 'ieAuto' => $ieAuto]);
+    out(['ok' => true, 'amb' => $amb, 'chave' => $ch, 'num' => (string)$n, 'serie' => (string)$serie, 'prot' => $np, 'dhEmi' => $d['dhEmi'], 'vNF' => $vNF, 'qr' => html_entity_decode($mq[1] ?? '', ENT_XML1), 'urlChave' => $urls['urlChave'] ?? '', 'ieAuto' => $ieAuto, 'pulados' => $pulados]);
   }
   case 'nfe_xml':
   case 'nfce_xml': {
@@ -432,6 +437,14 @@ switch ($a) {
     try { [$code, $r] = nfseHttp($pdo, 'GET', nfseUrls($amb)['adn'] . '/danfse/' . $ch, null, 'application/pdf'); } catch (Throwable $e) { out(['erro' => $e->getMessage()], 502); }
     if ($code !== 200 || substr($r, 0, 4) !== '%PDF') out(['erro' => 'O DANFSe ainda não está disponível (HTTP ' . $code . '). Tente de novo em alguns minutos.'], 502);
     out(['ok' => true, 'pdf' => base64_encode($r)]);
+  }
+  case 'nf_numeracao': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $pre = ($in['mod'] ?? '') === '55' ? 'nfe' : 'nfce'; $amb = ($in['amb'] ?? 'producao') === 'teste' ? 'teste' : 'producao';
+    if (isset($in['serie'])) { $se = (int)$in['serie']; if ($se < 1 || $se > 889) out(['erro' => 'Série inválida (1 a 889)'], 400); kvSet($pdo, $pre . '_serie_' . $amb, (string)$se);
+      $px = (int)($in['proximo'] ?? 0); if ($px < 1 || $px > 999999999) out(['erro' => 'Próximo número inválido'], 400); kvSet($pdo, $pre . '_n_' . $amb . '_' . $se, (string)($px - 1)); }
+    $sk = kvGet($pdo, $pre . '_serie_' . $amb); $se = $sk !== '' ? (int)$sk : 2;
+    out(['ok' => true, 'serie' => $se, 'proximo' => ((int)kvGet($pdo, $pre . '_n_' . $amb . '_' . $se)) + 1]);
   }
   case 'nfe_ligar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
