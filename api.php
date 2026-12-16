@@ -443,7 +443,9 @@ switch ($a) {
     $h = curl_init('https://brasilapi.com.br/api/cnpj/v1/' . $c); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_USERAGENT => 'PSCelular-Gerenciador']);
     $r = curl_exec($h); $code = (int)curl_getinfo($h, CURLINFO_HTTP_CODE); curl_close($h); $j = json_decode((string)$r, true);
     if ($code !== 200 || !is_array($j)) out(['erro' => $code === 404 ? 'CNPJ não encontrado na Receita' : 'Consulta do CNPJ indisponível agora (' . $code . '). Preencha à mão.'], 502);
-    out(['ok' => true, 'nome' => (string)($j['razao_social'] ?? ''), 'xLgr' => (function ($t, $l) { return ($t !== '' && stripos($l, $t) !== 0) ? trim($t . ' ' . $l) : $l; })(trim((string)($j['descricao_tipo_de_logradouro'] ?? '')), trim((string)($j['logradouro'] ?? ''))), 'nro' => (string)($j['numero'] ?? ''),
+    $cad = null; $cadErro = '';
+    if (function_exists('nfeConsCad') && strtoupper((string)($j['uf'] ?? '')) === 'SP' && is_file(certDir() . '/certificado.bin')) { try { $cad = nfeConsCad($pdo, $c, 'SP'); } catch (Throwable $e) { $cadErro = $e->getMessage(); } }
+    out(['ok' => true, 'ie' => $cad['ie'] ?? '', 'ieSit' => $cad['sit'] ?? '', 'cadConsultado' => $cad !== null, 'cadErro' => $cadErro, 'nome' => (string)($j['razao_social'] ?? ''), 'xLgr' => (function ($t, $l) { return ($t !== '' && stripos($l, $t) !== 0) ? trim($t . ' ' . $l) : $l; })(trim((string)($j['descricao_tipo_de_logradouro'] ?? '')), trim((string)($j['logradouro'] ?? ''))), 'nro' => (string)($j['numero'] ?? ''),
       'xCpl' => (string)($j['complemento'] ?? ''), 'xBairro' => (string)($j['bairro'] ?? ''), 'cMun' => (string)($j['codigo_municipio_ibge'] ?? ''), 'xMun' => (string)($j['municipio'] ?? ''), 'UF' => (string)($j['uf'] ?? ''),
       'CEP' => preg_replace('/\D/', '', (string)($j['cep'] ?? '')), 'fone' => preg_replace('/\D/', '', (string)($j['ddd_telefone_1'] ?? '')), 'email' => (string)($j['email'] ?? ''), 'situacao' => (string)($j['descricao_situacao_cadastral'] ?? '')]);
   }

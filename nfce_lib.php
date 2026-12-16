@@ -14,7 +14,21 @@ function nfceUrls(string $amb): array {
 /* NF-e modelo 55 (Sefaz-SP) */
 function nfeUrls(string $amb): array {
   $b = $amb === 'producao' ? 'https://nfe.fazenda.sp.gov.br/ws/' : 'https://homologacao.nfe.fazenda.sp.gov.br/ws/';
-  return ['aut' => $b . 'nfeautorizacao4.asmx', 'status' => $b . 'nfestatusservico4.asmx', 'cons' => $b . 'nfeconsultaprotocolo4.asmx'];
+  return ['aut' => $b . 'nfeautorizacao4.asmx', 'status' => $b . 'nfestatusservico4.asmx', 'cons' => $b . 'nfeconsultaprotocolo4.asmx', 'cad' => $b . 'cadconsultacadastro4.asmx'];
+}
+
+/* Consulta o cadastro de contribuintes do ICMS (Sefaz-SP) pelo CNPJ. Devolve ['ie'=>..., 'sit'=>..., 'nome'=>...] ou [] se não for contribuinte. */
+function nfeConsCad(PDO $pdo, string $cnpj, string $uf = 'SP'): array {
+  $corpo = '<ConsCad xmlns="http://www.portalfiscal.inf.br/nfe" versao="2.00"><infCons><xServ>CONS-CAD</xServ><UF>' . $uf . '</UF><CNPJ>' . $cnpj . '</CNPJ></infCons></ConsCad>';
+  [$code, $r] = nfceSoap($pdo, nfeUrls('producao')['cad'], 'CadConsultaCadastro4', 'consultaCadastro', $corpo);
+  $d = new DOMDocument(); if (!@$d->loadXML($r)) throw new RuntimeException('Resposta inválida do cadastro da Sefaz (HTTP ' . $code . ')');
+  $cs = ($q = $d->getElementsByTagName('cStat')->item(0)) ? trim($q->textContent) : '';
+  if ($cs === '259') return [];
+  if ($cs !== '111' && $cs !== '112') { $mo = ($q = $d->getElementsByTagName('xMotivo')->item(0)) ? trim($q->textContent) : ''; throw new RuntimeException('Cadastro da Sefaz: ' . $cs . ' ' . $mo); }
+  $best = null;
+  foreach ($d->getElementsByTagName('infCad') as $ic) { $g = fn($t) => ($e = $ic->getElementsByTagName($t)->item(0)) ? trim($e->textContent) : '';
+    $it = ['ie' => $g('IE'), 'sit' => $g('cSit'), 'nome' => $g('xNome')]; if ($it['ie'] === '' ) continue; if (!$best || ($it['sit'] === '1' && $best['sit'] !== '1')) $best = $it; }
+  return $best ?: [];
 }
 
 function nfceDV(string $c43): string {
