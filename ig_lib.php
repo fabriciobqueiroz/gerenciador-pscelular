@@ -3,7 +3,7 @@
 if (!defined('IG_API')) define('IG_API', 'https://graph.instagram.com/v26.0');
 if (!defined('IG_FB')) define('IG_FB', 'https://graph.facebook.com/v26.0');
 if (!defined('FB_APP_ID')) define('FB_APP_ID', '1184597783906176');
-if (!defined('FB_CONFIG_ID')) define('FB_CONFIG_ID', '1170639275326269');
+if (!defined('FB_CONFIG_ID')) define('FB_CONFIG_ID', '2279817072595955');
 // Token "IG..." (login do Instagram) usa graph.instagram.com; token "EAA..." (login do Facebook) usa graph.facebook.com
 function igApi(string $tok): string { return strncmp($tok, 'EAA', 3) === 0 ? IG_FB : IG_API; }
 
@@ -232,6 +232,7 @@ function igConectar(PDO $pdo, string $t, string $idInf, string $base): array {
       $h = curl_init(IG_FB . '/debug_token?input_token=' . rawurlencode($t) . '&access_token=' . rawurlencode($t)); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20]); $dj = json_decode((string)curl_exec($h), true); curl_close($h);
       $exp = (int)($dj['data']['expires_at'] ?? $dj['data']['data_access_expires_at'] ?? 0);
       $j = ['user_id' => $uid, 'username' => $user, 'account_type' => 'BUSINESS'];
+      if ($fbPg && !empty($fbPg['access_token'])) { $t = (string)$fbPg['access_token']; $exp = 0; } // token da Página: não expira e serve para o Instagram ligado a ela
       if ($fbPg && !empty($fbPg['access_token'])) { igKvSet($pdo, 'fb_page_id', (string)$fbPg['id']); igKvSet($pdo, 'fb_page_nome', (string)($fbPg['name'] ?? '')); igKvSet($pdo, 'fb_page_tok', (string)$fbPg['access_token']); }
       else { igKvSet($pdo, 'fb_page_id', ''); igKvSet($pdo, 'fb_page_nome', ''); igKvSet($pdo, 'fb_page_tok', ''); }
     } else {

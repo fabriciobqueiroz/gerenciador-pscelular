@@ -17,6 +17,11 @@ $code = (string)($_GET['code'] ?? ''); if ($code === '') fim('Código ausente.',
 $h = curl_init(IG_FB . '/oauth/access_token?' . http_build_query(['client_id' => FB_APP_ID, 'client_secret' => igKv($pdo, 'fb_app_secret'), 'redirect_uri' => igKv($pdo, 'fb_redir'), 'code' => $code]));
 curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]); $j = json_decode((string)curl_exec($h), true); curl_close($h);
 if (empty($j['access_token'])) fim('O Facebook não liberou o acesso: ' . (string)($j['error']['message'] ?? 'resposta inválida') . '. Confira a chave secreta do app.', false);
+$tok = (string)$j['access_token'];
+$h = curl_init(IG_FB . '/oauth/access_token?' . http_build_query(['grant_type' => 'fb_exchange_token', 'client_id' => FB_APP_ID, 'client_secret' => igKv($pdo, 'fb_app_secret'), 'fb_exchange_token' => $tok]));
+curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]); $jl = json_decode((string)curl_exec($h), true); curl_close($h);
+if (!empty($jl['access_token'])) $tok = (string)$jl['access_token'];
+$j['access_token'] = $tok;
 $base = rtrim(dirname(igKv($pdo, 'fb_redir')), '/');
 $r = igConectar($pdo, (string)$j['access_token'], '', $base);
 if (!empty($r['erro'])) fim($r['erro'], false);
