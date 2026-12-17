@@ -1,10 +1,10 @@
 {
- "versao": "1.40.1",
+ "versao": "1.41.0",
  "data": "2026-12-16",
  "novidades": [
+  "Posts também na página do Facebook, tela de Comentários (Instagram + Facebook) e envio aos rascunhos do TikTok",
   "Marketing → Instagram: 3 posts por dia com aprovação, banco de fotos de reparos e publicação agendada",
-  "Vendas → Compra e venda de usados: quem quer vender, quem quer comprar e as combinações",
-  "Site: desde 2002 e Instagram"
+  "Vendas → Compra e venda de usados: quem quer vender, quem quer comprar e as combinações"
  ],
  "arquivos": [
   "index.html",
@@ -33,6 +33,7 @@
   "os-status.php",
   "ig_lib.php",
   "ig-cron.php",
-  "ig-figtree.woff2"
+  "ig-figtree.woff2",
+  "tiktok.php"
  ]
 }

@@ -26,7 +26,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $a !== 'me') out(['erro' => 'Método inválido'], 405);
 
-const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios', 'sucatas', 'usados', 'igposts', 'igbanco'];
+const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios', 'sucatas', 'usados', 'igposts', 'igbanco', 'soccom'];
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
@@ -479,25 +479,30 @@ switch ($a) {
   }
   case 'ig_info': {
     if (!function_exists('igKv')) out(['erro' => 'Atualize o sistema'], 500);
-    $on = igKv($pdo, 'ig_tok') !== ''; $r = ['ok' => true, 'on' => $on, 'usuario' => igKv($pdo, 'ig_user'), 'tokdt' => (int)igKv($pdo, 'ig_tokdt'), 'tick' => (int)igKv($pdo, 'ig_tick'), 'tokexp' => (int)igKv($pdo, 'ig_tokexp'), 'ia' => kvGet($pdo, 'ia_key') !== ''];
+    $on = igKv($pdo, 'ig_tok') !== ''; $r = ['ok' => true, 'on' => $on, 'usuario' => igKv($pdo, 'ig_user'), 'tokdt' => (int)igKv($pdo, 'ig_tokdt'), 'tick' => (int)igKv($pdo, 'ig_tick'), 'tokexp' => (int)igKv($pdo, 'ig_tokexp'), 'fb' => igKv($pdo, 'fb_page_nome'), 'socTick' => (int)igKv($pdo, 'soc_tick'), 'socErro' => igKv($pdo, 'soc_erro'),
+      'tt' => igKv($pdo, 'tt_tok') !== '', 'ttUser' => igKv($pdo, 'tt_user'), 'ttChaves' => igKv($pdo, 'tt_ck') !== '' && igKv($pdo, 'tt_cs') !== '', 'ttAuto' => igKv($pdo, 'tt_auto') === '1', 'ttVerif' => igKv($pdo, 'tt_verif'), 'ia' => kvGet($pdo, 'ia_key') !== ''];
     if ($isAdmin) { $k = igKv($pdo, 'ig_cronk'); if ($k === '') { $k = bin2hex(random_bytes(12)); igKvSet($pdo, 'ig_cronk', $k); }
       $r['cronCli'] = 'php -q ' . __DIR__ . '/ig-cron.php'; $r['cronUrl'] = rtrim(igKv($pdo, 'ig_base') ?: ('https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/')), '/') . '/ig-cron.php?k=' . $k; }
     out($r);
   }
   case 'ig_conectar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
-    if (!empty($in['remover'])) { foreach (['ig_tok', 'ig_uid', 'ig_user', 'ig_tokdt', 'ig_tokexp'] as $k) igKvSet($pdo, $k, ''); out(['ok' => true, 'on' => false]); }
+    if (!empty($in['remover'])) { foreach (['ig_tok', 'ig_uid', 'ig_user', 'ig_tokdt', 'ig_tokexp', 'fb_page_id', 'fb_page_nome', 'fb_page_tok'] as $k) igKvSet($pdo, $k, ''); out(['ok' => true, 'on' => false]); }
     $t = trim((string)($in['token'] ?? '')); if (!preg_match('/^[A-Za-z0-9_\-\.|]{40,600}$/', $t)) out(['erro' => 'Token inválido. Copie o token de acesso completo gerado no painel da Meta.'], 400);
     $idInf = preg_replace('/\D/', '', (string)($in['igid'] ?? '')); $exp = 0;
     if (strncmp($t, 'EAA', 3) === 0) {
       $uid = ''; $user = '';
-      [$ok, $jj] = igHttp('GET', IG_FB . '/me/accounts?fields=name,instagram_business_account{id,username}&limit=50', $t);
-      if ($ok) foreach (($jj['data'] ?? []) as $pg) { $iba = $pg['instagram_business_account'] ?? null; if ($iba && ($idInf === '' || $iba['id'] === $idInf)) { $uid = (string)$iba['id']; $user = (string)($iba['username'] ?? ''); break; } }
+      $fbPg = null;
+      [$ok, $jj] = igHttp('GET', IG_FB . '/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=50', $t);
+      if ($ok) foreach (($jj['data'] ?? []) as $pg) { $iba = $pg['instagram_business_account'] ?? null; if ($iba && ($idInf === '' || $iba['id'] === $idInf)) { $uid = (string)$iba['id']; $user = (string)($iba['username'] ?? ''); $fbPg = $pg; break; } }
+      if (!$fbPg && $ok && count($jj['data'] ?? []) === 1) $fbPg = $jj['data'][0];
       if ($uid === '' && $idInf !== '') { [$ok, $jj, $m] = igHttp('GET', IG_FB . '/' . $idInf . '?fields=id,username', $t); if ($ok && !empty($jj['id'])) { $uid = (string)$jj['id']; $user = (string)($jj['username'] ?? ''); } }
       if ($uid === '') out(['erro' => 'Token aceito, mas não encontrei a conta do Instagram. Preencha também o número da conta (aparece embaixo de "pscelular" no painel da Meta).' . (!empty($m) ? ' Detalhe: ' . $m : '')], 400);
       $h = curl_init(IG_FB . '/debug_token?input_token=' . rawurlencode($t) . '&access_token=' . rawurlencode($t)); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20]); $dj = json_decode((string)curl_exec($h), true); curl_close($h);
       $exp = (int)($dj['data']['expires_at'] ?? $dj['data']['data_access_expires_at'] ?? 0);
       $j = ['user_id' => $uid, 'username' => $user, 'account_type' => 'BUSINESS'];
+      if ($fbPg && !empty($fbPg['access_token'])) { igKvSet($pdo, 'fb_page_id', (string)$fbPg['id']); igKvSet($pdo, 'fb_page_nome', (string)($fbPg['name'] ?? '')); igKvSet($pdo, 'fb_page_tok', (string)$fbPg['access_token']); }
+      else { igKvSet($pdo, 'fb_page_id', ''); igKvSet($pdo, 'fb_page_nome', ''); igKvSet($pdo, 'fb_page_tok', ''); }
     } else {
       [$ok, $j, $m] = igHttp('GET', IG_API . '/me?fields=user_id,username,account_type', $t);
       if (!$ok || empty($j['user_id'])) out(['erro' => 'O Instagram não aceitou o token: ' . $m], 400);
@@ -505,7 +510,8 @@ switch ($a) {
     $host = (string)($_SERVER['HTTP_HOST'] ?? ''); if (!preg_match('/^[a-z0-9.\-]+$/i', $host)) out(['erro' => 'Endereço do sistema inválido'], 400);
     igKvSet($pdo, 'ig_tok', $t); igKvSet($pdo, 'ig_uid', (string)$j['user_id']); igKvSet($pdo, 'ig_user', (string)($j['username'] ?? '')); igKvSet($pdo, 'ig_tokdt', (string)time()); igKvSet($pdo, 'ig_tokexp', (string)$exp);
     igKvSet($pdo, 'ig_base', 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/'));
-    out(['ok' => true, 'on' => true, 'usuario' => (string)($j['username'] ?? ''), 'tipo' => (string)($j['account_type'] ?? '')]);
+    igKvSet($pdo, 'soc_init', '');
+    out(['ok' => true, 'on' => true, 'usuario' => (string)($j['username'] ?? ''), 'tipo' => (string)($j['account_type'] ?? ''), 'fb' => igKv($pdo, 'fb_page_nome')]);
   }
   case 'ig_publicar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
@@ -516,6 +522,48 @@ switch ($a) {
     [$ok, $m] = igPublicarDoc($pdo, $id, $d);
     if (!$ok) out(['erro' => $m], 502);
     out(['ok' => true]);
+  }
+  case 'soc_sync': {
+    if (igKv($pdo, 'ig_tok') === '') out(['erro' => 'Conecte o Instagram/Facebook primeiro'], 400);
+    @set_time_limit(120); session_write_close(); $r = socSync($pdo, false); out(['ok' => true] + $r);
+  }
+  case 'soc_responder': {
+    $id = (string)($in['id'] ?? ''); $t = trim(mb_substr((string)($in['texto'] ?? ''), 0, 2000));
+    if (!preg_match(ID_RE, $id) || $t === '') out(['erro' => 'Escreva a resposta'], 400);
+    [$ok, $m] = socResponder($pdo, $id, $t, $me['nome']); if (!$ok) out(['erro' => $m], 502); out(['ok' => true]);
+  }
+  case 'tt_chaves': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!empty($in['remover'])) { foreach (['tt_ck', 'tt_cs', 'tt_tok', 'tt_rtok', 'tt_exp', 'tt_user', 'tt_open'] as $k) igKvSet($pdo, $k, ''); out(['ok' => true]); }
+    $ck = trim((string)($in['ck'] ?? '')); $cs = trim((string)($in['cs'] ?? ''));
+    if (!preg_match('/^[A-Za-z0-9]{8,64}$/', $ck) || !preg_match('/^[A-Za-z0-9_\-]{16,128}$/', $cs)) out(['erro' => 'Client Key ou Client Secret inválido'], 400);
+    igKvSet($pdo, 'tt_ck', $ck); igKvSet($pdo, 'tt_cs', $cs); out(['ok' => true]);
+  }
+  case 'tt_auth': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $ck = igKv($pdo, 'tt_ck'); if ($ck === '') out(['erro' => 'Cadastre primeiro o Client Key e o Client Secret'], 400);
+    $host = (string)($_SERVER['HTTP_HOST'] ?? ''); if (!preg_match('/^[a-z0-9.\-]+$/i', $host)) out(['erro' => 'Endereço inválido'], 400);
+    $red = 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/tiktok.php'; $st = bin2hex(random_bytes(16));
+    igKvSet($pdo, 'tt_state', $st . '|' . (time() + 900)); igKvSet($pdo, 'tt_redir', $red); igKvSet($pdo, 'tt_base', 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/'));
+    out(['ok' => true, 'url' => 'https://www.tiktok.com/v2/auth/authorize/?' . http_build_query(['client_key' => $ck, 'scope' => 'user.info.basic,video.upload', 'response_type' => 'code', 'redirect_uri' => $red, 'state' => $st])]);
+  }
+  case 'tt_cfg': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    igKvSet($pdo, 'tt_auto', !empty($in['auto']) ? '1' : ''); out(['ok' => true]);
+  }
+  case 'tt_verif': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $n = trim((string)($in['nome'] ?? '')); $c = trim((string)($in['conteudo'] ?? ''));
+    if (!preg_match('/^tiktok[A-Za-z0-9_\-]{4,80}\.txt$/', $n)) out(['erro' => 'Nome do arquivo inválido (deve começar com "tiktok" e terminar com ".txt")'], 400);
+    if (!preg_match('/^tiktok-developers-site-verification=[A-Za-z0-9_\-]{8,120}$/', $c)) out(['erro' => 'Conteúdo inválido (deve começar com "tiktok-developers-site-verification=")'], 400);
+    if (@file_put_contents(__DIR__ . '/' . $n, $c) === false) out(['erro' => 'Não consegui gravar o arquivo no servidor'], 500);
+    igKvSet($pdo, 'tt_verif', $n); out(['ok' => true, 'url' => 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/' . $n]);
+  }
+  case 'tt_enviar': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $id = (string)($in['id'] ?? ''); if (!preg_match(ID_RE, $id)) out(['erro' => 'Post inválido'], 400);
+    $d = igGetDoc($pdo, 'igposts', $id); if (!$d) out(['erro' => 'Post não encontrado'], 404);
+    [$ok, $m] = ttEnviar($pdo, $id, $d); if (!$ok) out(['erro' => $m], 502); out(['ok' => true]);
   }
   case 'ig_legenda': {
     $key = kvGet($pdo, 'ia_key'); if ($key === '') out(['erro' => 'IA não configurada'], 400);

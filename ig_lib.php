@@ -36,8 +36,8 @@ function igHttp(string $method, string $url, string $tok, array $form = []): arr
   }
   return [true, $j, ''];
 }
-function igNotif(PDO $pdo, string $titulo, string $txt): void {
-  try { igSaveDoc($pdo, 'notif', 'n' . time() . bin2hex(random_bytes(3)), ['tipo' => 'ig', 'titulo' => $titulo, 'txt' => $txt, 'em' => gmdate('Y-m-d\TH:i:s\Z'), 'lido' => false]); } catch (Throwable $e) {}
+function igNotif(PDO $pdo, string $titulo, string $txt, string $tipo = 'ig'): void {
+  try { igSaveDoc($pdo, 'notif', 'n' . time() . bin2hex(random_bytes(3)), ['tipo' => $tipo, 'titulo' => $titulo, 'txt' => $txt, 'em' => gmdate('Y-m-d\TH:i:s\Z'), 'lido' => false]); } catch (Throwable $e) {}
 }
 // Publica um post (doc de igposts). Retorna [ok, mensagem]
 function igPublicarDoc(PDO $pdo, string $id, array $d): array {
@@ -46,6 +46,7 @@ function igPublicarDoc(PDO $pdo, string $id, array $d): array {
   $img = (string)($d['img'] ?? ''); if (!preg_match('#^fotos/[a-f0-9]{24}\.jpg$#', $img)) return [false, 'Imagem do post inválida'];
   $cap = mb_substr((string)($d['legenda'] ?? ''), 0, 2200);
   $agora = gmdate('Y-m-d\TH:i:s\Z');
+  if (($d['fbSt'] ?? '') !== 'publicado' && ($d['fb'] ?? true) !== false && igKv($pdo, 'fb_page_id') !== '') { igFbPublicar($pdo, $d); igSaveDoc($pdo, 'igposts', $id, $d); }
   $cid = (string)($d['container'] ?? '');
   if ($cid === '') {
     [$ok, $j, $m] = igHttp('POST', igApi($tok) . '/' . rawurlencode($uid) . '/media', $tok, ['image_url' => $base . '/' . $img, 'caption' => $cap]);
@@ -65,6 +66,10 @@ function igPublicarDoc(PDO $pdo, string $id, array $d): array {
   [$ok2, $j2] = igHttp('GET', igApi($tok) . '/' . rawurlencode((string)$j['id']) . '?fields=permalink', $tok);
   if ($ok2 && !empty($j2['permalink'])) $d['permalink'] = (string)$j2['permalink'];
   igSaveDoc($pdo, 'igposts', $id, $d);
+  if (igKv($pdo, 'tt_auto') === '1' && igKv($pdo, 'tt_tok') !== '' && empty($d['ttPub']) && ($d['tt'] ?? true) !== false) {
+    [$tok2, $tm] = ttEnviar($pdo, $id, $d);
+    igNotif($pdo, $tok2 ? 'TikTok: post nos rascunhos' : 'TikTok: não enviado', $tok2 ? 'Abra o TikTok da loja, escolha uma música e publique: ' . mb_substr((string)($d['titulo'] ?? ''), 0, 60) : $tm);
+  }
   return [true, 'Publicado'];
 }
 // Roda no máximo 1x por minuto: publica posts aprovados no horário, renova o token e avisa sobre aprovações
@@ -105,6 +110,105 @@ function igTick(PDO $pdo, bool $forcar = false): void {
       if ($pend > 0) { igKvSet($pdo, 'ig_aviso', $hoje); igNotif($pdo, 'Instagram: ' . $pend . ' post(s) aguardando aprovação', 'Aprove os posts das próximas 24 horas para que sejam publicados no horário.'); }
       elseif ($prox < 3) { igKvSet($pdo, 'ig_aviso', $hoje); igNotif($pdo, 'Instagram: planeje os posts de amanhã', 'Abra Marketing → Instagram para gerar e aprovar os próximos posts.'); }
     }
+    if ($now - (int)igKv($pdo, 'soc_tick') >= 600) socSync($pdo);
     $pdo->query("SELECT RELEASE_LOCK('gf_ig_tick')");
   } catch (Throwable $e) { try { $pdo->query("SELECT RELEASE_LOCK('gf_ig_tick')"); } catch (Throwable $e2) {} }
+}
+
+// ---------- Facebook (página da loja) ----------
+function igFbPublicar(PDO $pdo, array &$d): void {
+  $pg = igKv($pdo, 'fb_page_id'); $pt = igKv($pdo, 'fb_page_tok'); $base = rtrim(igKv($pdo, 'ig_base'), '/');
+  if ($pg === '' || $pt === '' || ($d['fb'] ?? true) === false || ($d['fbSt'] ?? '') === 'publicado') return;
+  [$ok, $j, $m] = igHttp('POST', IG_FB . '/' . rawurlencode($pg) . '/photos', $pt, ['url' => $base . '/' . (string)($d['img'] ?? ''), 'message' => mb_substr((string)($d['legenda'] ?? ''), 0, 5000), 'published' => 'true']);
+  if ($ok && (!empty($j['post_id']) || !empty($j['id']))) { $d['fbSt'] = 'publicado'; $d['fbId'] = (string)($j['post_id'] ?? $j['id']); $d['fbErro'] = ''; }
+  else { $d['fbSt'] = 'erro'; $d['fbErro'] = 'Facebook: ' . $m; }
+}
+
+// ---------- TikTok (envio para rascunhos) ----------
+function ttHttp(string $url, array $body, string $tok = '', bool $form = false): array {
+  $h = curl_init($url); $hd = [$form ? 'Content-Type: application/x-www-form-urlencoded' : 'Content-Type: application/json; charset=UTF-8']; if ($tok !== '') $hd[] = 'Authorization: Bearer ' . $tok;
+  curl_setopt_array($h, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_HTTPHEADER => $hd, CURLOPT_POSTFIELDS => $form ? http_build_query($body) : json_encode($body, JSON_UNESCAPED_UNICODE)]);
+  $r = curl_exec($h); $c = (int)curl_getinfo($h, CURLINFO_HTTP_CODE); $e = curl_error($h); curl_close($h); $j = json_decode((string)$r, true); if (!is_array($j)) $j = [];
+  return [$c, $j, $e];
+}
+function ttToken(PDO $pdo): string {
+  $tok = igKv($pdo, 'tt_tok'); if ($tok === '') return '';
+  if ((int)igKv($pdo, 'tt_exp') - time() > 300) return $tok;
+  $rt = igKv($pdo, 'tt_rtok'); if ($rt === '') return '';
+  [$c, $j] = ttHttp('https://open.tiktokapis.com/v2/oauth/token/', ['client_key' => igKv($pdo, 'tt_ck'), 'client_secret' => igKv($pdo, 'tt_cs'), 'grant_type' => 'refresh_token', 'refresh_token' => $rt], '', true);
+  if (empty($j['access_token'])) return '';
+  igKvSet($pdo, 'tt_tok', (string)$j['access_token']); igKvSet($pdo, 'tt_exp', (string)(time() + (int)($j['expires_in'] ?? 86400)));
+  if (!empty($j['refresh_token'])) igKvSet($pdo, 'tt_rtok', (string)$j['refresh_token']);
+  return (string)$j['access_token'];
+}
+function ttEnviar(PDO $pdo, string $id, array $d): array {
+  $tok = ttToken($pdo); if ($tok === '') return [false, 'TikTok não conectado (ou acesso expirado). Conecte de novo em Conexão e ajustes.'];
+  $img = (string)($d['img'] ?? ''); if (!preg_match('#^fotos/[a-f0-9]{24}\.jpg$#', $img)) return [false, 'Imagem do post inválida'];
+  $base = rtrim(igKv($pdo, 'ig_base'), '/'); if ($base === '') $base = rtrim(igKv($pdo, 'tt_base'), '/');
+  $leg = (string)($d['legenda'] ?? ''); $tit = mb_substr(trim((string)($d['titulo'] ?? 'PS Celular')), 0, 90);
+  [$c, $j, $e] = ttHttp('https://open.tiktokapis.com/v2/post/publish/content/init/', ['post_info' => ['title' => $tit, 'description' => mb_substr($leg, 0, 4000)], 'source_info' => ['source' => 'PULL_FROM_URL', 'photo_cover_index' => 0, 'photo_images' => [$base . '/' . $img]], 'post_mode' => 'MEDIA_UPLOAD', 'media_type' => 'PHOTO'], $tok);
+  $code = (string)($j['error']['code'] ?? ''); $pid = (string)($j['data']['publish_id'] ?? '');
+  if ($pid === '' || ($code !== '' && $code !== 'ok')) {
+    $m = (string)($j['error']['message'] ?? ($e ?: 'HTTP ' . $c));
+    if ($code === 'url_ownership_unverified') $m = 'O domínio do sistema ainda não foi verificado no TikTok (Conexão e ajustes → TikTok → Verificação do domínio).';
+    elseif ($code === 'spam_risk_too_many_pending_share') $m = 'Há rascunhos demais esperando no TikTok. Publique ou apague alguns no app e tente de novo.';
+    $d['ttSt'] = 'erro'; $d['ttErro'] = 'TikTok: ' . $m; igSaveDoc($pdo, 'igposts', $id, $d); return [false, $d['ttErro']];
+  }
+  $d['ttSt'] = 'enviado'; $d['ttPub'] = $pid; $d['ttEm'] = gmdate('Y-m-d\TH:i:s\Z'); $d['ttErro'] = ''; igSaveDoc($pdo, 'igposts', $id, $d);
+  return [true, 'Enviado aos rascunhos do TikTok'];
+}
+
+// ---------- Comentários (Instagram + Facebook) ----------
+function socSync(PDO $pdo, bool $avisar = true): array {
+  $tok = igKv($pdo, 'ig_tok'); $uid = igKv($pdo, 'ig_uid'); $me = strtolower(igKv($pdo, 'ig_user')); $n = 0; $err = [];
+  $ex = []; $s = $pdo->prepare("SELECT id, data FROM gf_docs WHERE col = 'soccom' AND deleted = 0"); $s->execute();
+  foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $r) { $x = json_decode($r['data'], true); if (is_array($x)) $ex[$r['id']] = $x; }
+  $primeira = igKv($pdo, 'soc_init') === ''; $novos = [];
+  $upsert = function (array $c) use ($pdo, &$ex, &$n, &$novos, $primeira) {
+    $id = $c['id']; $old = $ex[$id] ?? null;
+    if ($old) { $c['respondido'] = !empty($old['respondido']) || !empty($c['respondido']); $c['resolvido'] = !empty($old['resolvido']); $c['nossas'] = $old['nossas'] ?? []; }
+    else { $c['resolvido'] = false; $c['nossas'] = []; if ($primeira) $c['respondido'] = $c['respondido'] || (time() - strtotime($c['em'])) > 3 * 86400; }
+    $cmp = function ($a) { return json_encode([$a['texto'] ?? '', $a['respondido'] ?? false, $a['respostas'] ?? [], $a['postTxt'] ?? '']); };
+    if (!$old || $cmp($old) !== $cmp($c)) { igSaveDoc($pdo, 'soccom', $id, $c); $n++; if (!$old && empty($c['respondido'])) $novos[] = $c; }
+  };
+  if ($tok !== '' && $uid !== '') {
+    $api = igApi($tok);
+    [$ok, $j, $m] = igHttp('GET', $api . '/' . rawurlencode($uid) . '/media?fields=id,caption,permalink,timestamp,comments_count,media_url,thumbnail_url&limit=25', $tok);
+    if (!$ok) $err[] = 'Instagram: ' . $m;
+    else foreach (($j['data'] ?? []) as $md) {
+      if ((int)($md['comments_count'] ?? 0) < 1) continue;
+      [$ok2, $cj, $m2] = igHttp('GET', $api . '/' . rawurlencode((string)$md['id']) . '/comments?fields=id,text,username,timestamp,replies{id,text,username,timestamp}&limit=50', $tok);
+      if (!$ok2) { $err[] = 'Instagram: ' . $m2; break; }
+      foreach (($cj['data'] ?? []) as $cm) {
+        if (strtolower((string)($cm['username'] ?? '')) === $me) continue;
+        $reps = []; $resp = false;
+        foreach (($cm['replies']['data'] ?? []) as $rp) { $nosso = strtolower((string)($rp['username'] ?? '')) === $me; if ($nosso) $resp = true; $reps[] = ['autor' => (string)($rp['username'] ?? ''), 'texto' => (string)($rp['text'] ?? ''), 'em' => (string)($rp['timestamp'] ?? ''), 'nosso' => $nosso]; }
+        $upsert(['id' => 'ig_' . $cm['id'], 'rede' => 'ig', 'cid' => (string)$cm['id'], 'postId' => (string)$md['id'], 'postTxt' => mb_substr((string)($md['caption'] ?? ''), 0, 140), 'link' => (string)($md['permalink'] ?? ''), 'thumb' => (string)($md['thumbnail_url'] ?? $md['media_url'] ?? ''),
+          'autor' => '@' . (string)($cm['username'] ?? ''), 'texto' => (string)($cm['text'] ?? ''), 'em' => (string)($cm['timestamp'] ?? ''), 'respostas' => $reps, 'respondido' => $resp]);
+      }
+    }
+  }
+  $pg = igKv($pdo, 'fb_page_id'); $pt = igKv($pdo, 'fb_page_tok');
+  if ($pg !== '' && $pt !== '') {
+    [$ok, $j, $m] = igHttp('GET', IG_FB . '/' . rawurlencode($pg) . '/feed?fields=id,message,permalink_url,full_picture,comments.limit(50){id,message,from,created_time,comments.limit(20){id,message,from,created_time}}&limit=20', $pt);
+    if (!$ok) $err[] = 'Facebook: ' . $m;
+    else foreach (($j['data'] ?? []) as $po) foreach (($po['comments']['data'] ?? []) as $cm) {
+      if ((string)($cm['from']['id'] ?? '') === $pg) continue;
+      $reps = []; $resp = false;
+      foreach (($cm['comments']['data'] ?? []) as $rp) { $nosso = (string)($rp['from']['id'] ?? '') === $pg; if ($nosso) $resp = true; $reps[] = ['autor' => (string)($rp['from']['name'] ?? 'Alguém'), 'texto' => (string)($rp['message'] ?? ''), 'em' => (string)($rp['created_time'] ?? ''), 'nosso' => $nosso]; }
+      $upsert(['id' => 'fb_' . $cm['id'], 'rede' => 'fb', 'cid' => (string)$cm['id'], 'postId' => (string)$po['id'], 'postTxt' => mb_substr((string)($po['message'] ?? ''), 0, 140), 'link' => (string)($po['permalink_url'] ?? ''), 'thumb' => (string)($po['full_picture'] ?? ''),
+        'autor' => (string)($cm['from']['name'] ?? 'Cliente do Facebook'), 'texto' => (string)($cm['message'] ?? ''), 'em' => (string)($cm['created_time'] ?? ''), 'respostas' => $reps, 'respondido' => $resp]);
+    }
+  }
+  igKvSet($pdo, 'soc_init', '1'); igKvSet($pdo, 'soc_tick', (string)time()); igKvSet($pdo, 'soc_erro', implode(' | ', $err));
+  if ($avisar && $novos) { $c = $novos[0]; igNotif($pdo, (count($novos) > 1 ? count($novos) . ' comentários novos' : 'Novo comentário no ' . ($c['rede'] === 'ig' ? 'Instagram' : 'Facebook')), $c['autor'] . ': ' . mb_substr($c['texto'], 0, 120), 'soc'); }
+  return ['n' => $n, 'novos' => count($novos), 'erro' => implode(' | ', $err)];
+}
+function socResponder(PDO $pdo, string $id, string $txt, string $quem): array {
+  $d = igGetDoc($pdo, 'soccom', $id); if (!$d) return [false, 'Comentário não encontrado'];
+  if ($d['rede'] === 'ig') { $tok = igKv($pdo, 'ig_tok'); [$ok, $j, $m] = igHttp('POST', igApi($tok) . '/' . rawurlencode((string)$d['cid']) . '/replies', $tok, ['message' => $txt]); }
+  else { [$ok, $j, $m] = igHttp('POST', IG_FB . '/' . rawurlencode((string)$d['cid']) . '/comments', igKv($pdo, 'fb_page_tok'), ['message' => $txt]); }
+  if (!$ok) return [false, ($d['rede'] === 'ig' ? 'Instagram' : 'Facebook') . ': ' . $m];
+  $d['respondido'] = true; $d['nossas'] = array_merge($d['nossas'] ?? [], [['texto' => $txt, 'em' => gmdate('Y-m-d\TH:i:s\Z'), 'por' => $quem]]);
+  igSaveDoc($pdo, 'soccom', $id, $d); return [true, 'Resposta publicada'];
 }
