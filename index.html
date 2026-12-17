@@ -128,7 +128,7 @@ document.getElementById('gfRb').onclick=function(){var m=document.getElementById
 <nav id="nav">
 <small>Principal</small><a href="#painel"><i></i>Painel</a>
 <small>Serviços</small><a href="#os"><i></i>Ordens de serviço</a><a href="#wafila"><i></i>Fila do WhatsApp <b id="wafN" style="display:none;background:#25d366;color:#05371b;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px"></b></a>
-<small>Vendas</small><a href="#vendas"><i></i>Vendas</a><a href="#orcamentos"><i></i>Orçamentos</a><a href="#pdv"><i></i>PDV</a>
+<small>Vendas</small><a href="#vendas"><i></i>Vendas</a><a href="#orcamentos"><i></i>Orçamentos</a><a href="#usados"><i></i>Compra e venda de usados</a><a href="#pdv"><i></i>PDV</a>
 <small>Financeiro</small><a href="#caixa"><i></i>Meu caixa</a><a href="#extrato"><i></i>Extrato do dia</a><a href="#financeiro"><i></i>Financeiro</a><a href="#notas"><i></i>Notas fiscais</a>
 <small>Estoque</small><a href="#estoque"><i></i>Visão geral</a><a href="#itens"><i></i>Produtos</a><a href="#estatual"><i></i>Estoque atual</a><a href="#estmov"><i></i>Movimentações</a><a href="#xmlnfe"><i></i>Importar XML NF-e</a><a href="#fornbusca"><i></i>Consulta fornecedores</a><a href="#etiquetas"><i></i>Etiquetas</a><a href="#compras"><i></i>Compras de peças</a><a href="#rastreios"><i></i>Peças a caminho <b id="rasN" style="display:none;background:var(--acc,#d6127e);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px"></b></a><a href="#pedcapas"><i></i>Pedido de capas</a><a href="#sucatas"><i></i>Aparelhos para peças</a><a href="#consig"><i></i>Consignados</a><a href="#fornecedores"><i></i>Fornecedores</a><small>Cadastros</small><a href="#clientes"><i></i>Clientes</a><a href="#servicos"><i></i>Serviços</a>
 <small>Configurações</small><a href="#empresa"><i></i>Empresa e backup</a>
@@ -156,8 +156,8 @@ const fmonth=m=>{const [y,mm]=m.split('-');return MES[+mm-1]+'/'+y.slice(2)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
 const dec=v=>v===''||v==null?'':String(+num(v).toFixed(2)).replace('.',',');
-const COLS=['clientes','fornecedores','itens','vendas','os','lancs','walog','caixas','estmov','notif','acertos','compras','rastreios','sucatas'];
-const S={clientes:[],fornecedores:[],itens:[],vendas:[],os:[],lancs:[],walog:[],rastreios:[],sucatas:[],caixas:[],estmov:[],notif:[],acertos:[],compras:[],cfg:{}};
+const COLS=['clientes','fornecedores','itens','vendas','os','lancs','walog','caixas','estmov','notif','acertos','compras','rastreios','sucatas','usados'];
+const S={clientes:[],fornecedores:[],itens:[],vendas:[],os:[],lancs:[],walog:[],rastreios:[],sucatas:[],usados:[],caixas:[],estmov:[],notif:[],acertos:[],compras:[],cfg:{}};
 const OS_ST=['Aberto','Orçamento','Aprovado','Não Aprovado','Em Andamento','Aguardando Cliente','Aguardando Peças','Aguardando Pagamento','Pronto','Laudo Técnico','Sem Resultado','Retorno','Reparado Entregue','Entregue sem Reparo','Finalizado','Arquivo Morto','Cancelado'];
 let osAfter=null;const OS_ENTREGUE=['Reparado Entregue','Entregue sem Reparo','Finalizado'];
 const ST_MIGRA={'Em Garantia':'Reparado Entregue','Condenado':'Sem Resultado','Aguardando Retirada':'Pronto'};
@@ -1232,6 +1232,52 @@ function rasForm(r){r=r||{};const abertas=S.os.filter(o=>!OS_CLOSED.includes(o.s
     const id=await save('rastreios',n);closeModal();if(o&&!r.id){const x={...o};hist(x,'Peça encomendada: '+n.desc+' · rastreio '+cod);if(x.status!=='Aguardando Peças'&&!OS_CLOSED.includes(x.status)&&confirm('Mudar a O.S. '+o.num+' para "Aguardando Peças"?')){const prev={...o};x.status='Aguardando Peças';hist(x,'Status: '+prev.status+' → Aguardando Peças');await save('os',x);waAutoOS(x,prev)}else await save('os',x)}
     toast('Rastreio salvo');if(n.transp==='Correios')rasAtualiza({...n,id},true)})}
 
+
+/* --- Compra e venda de usados --- */
+const US_EST=['Novo / lacrado','Ótimo (sem marcas)','Bom (marcas leves)','Regular (marcas visíveis)','Com defeito'];
+const US_STV={disp:'Disponível',neg:'Negociando',vend:'Vendido',desist:'Desistiu'},US_STC={proc:'Procurando',aten:'Atendido',desist:'Desistiu'};
+const USQ={tab:'vende',q:'',st:'ativos'};
+const usAtivo=u=>u.tipo==='vende'?(u.st||'disp')==='disp'||u.st==='neg':(u.st||'proc')==='proc';
+const usCli=u=>{const c=u.clienteId?byId('clientes',u.clienteId):null;return {nome:(c&&c.nome)||u.nome||'',tel:(c&&(c.telefone||c.telefone2))||u.tel||''}};
+const usAp=u=>[u.marca,u.modelo,u.memoria,u.cor].filter(Boolean).join(' ');
+function usMatch(c,v){if(!usAtivo(c)||!usAtivo(v))return false;const mc=nrm(c.marca||''),mv=nrm(v.marca||'');if(mc&&mv&&mc!==mv)return false;
+  const ws=nrm(c.modelo||'').split(/[\s,\/]+/).filter(w=>w.length>1),hv=nrm(usAp(v));if(ws.length&&!ws.every(w=>hv.includes(w)))return false;
+  if(num(c.precoMax)>0&&num(v.preco)>num(c.precoMax)*1.1)return false;if(c.estMin){const iv=US_EST.indexOf(v.estado),ic=US_EST.indexOf(c.estMin);if(iv>ic&&iv>=0&&ic>=0)return false}return true}
+const usPares=u=>(S.usados||[]).filter(x=>x.tipo!==u.tipo&&(u.tipo==='compra'?usMatch(u,x):usMatch(x,u)));
+const usPn=n=>{const w=String(n||'').trim().split(/\s+/)[0]||'';return w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():''};
+const usWa=(tel,txt)=>{const d=String(tel||'').replace(/\D/g,'');return d.length>=10?'https://wa.me/55'+d.replace(/^55(?=\d{10,11}$)/,'')+'?text='+encodeURIComponent(txt):''};
+V.usados={page(){const A=S.usados||[],nv=A.filter(u=>u.tipo==='vende'&&usAtivo(u)).length,nc=A.filter(u=>u.tipo==='compra'&&usAtivo(u)).length,np=A.filter(u=>u.tipo==='compra'&&usAtivo(u)&&usPares(u).length).length;
+  const tab=(k,t,n)=>'<button class="'+(USQ.tab===k?'pri':'ghost')+'" data-act="usTab" data-v="'+k+'">'+t+' <span class="chip">'+n+'</span></button>';
+  return '<div class="bar"><div><h2>Compra e venda de usados</h2><p class="sub">Clientes que querem vender aparelhos e clientes procurando usados. O sistema avisa quando um combina com o outro.</p></div><div class="tools"><button class="ghost" data-act="usNovo" data-v="vende">+ Quer vender</button><button class="pri" data-act="usNovo" data-v="compra">+ Quer comprar</button></div></div>'+
+   '<div class="tools" style="margin:4px 0 12px;flex-wrap:wrap">'+tab('vende','📱 Querem vender',nv)+tab('compra','🔎 Querem comprar',nc)+(np?'<span class="chip ok" style="align-self:center">✨ '+np+' procura(s) com aparelho que combina</span>':'')+'</div>'+
+   '<div class="card" style="padding:10px 12px"><div class="tools" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><label style="flex:1;min-width:220px">Buscar<input id="usQ" value="'+esc(USQ.q)+'" placeholder="modelo, marca, cliente…"></label><label>Mostrar<select id="usS">'+opt('ativos','Em aberto',USQ.st)+opt('todos','Todos',USQ.st)+'</select></label></div></div><div id="list">'+this.list()+'</div>'},
+ list(){const L=(S.usados||[]).filter(u=>u.tipo===USQ.tab&&(USQ.st==='todos'||usAtivo(u))&&(!USQ.q||nrm(usAp(u)+' '+usCli(u).nome+' '+(u.obs||'')).includes(nrm(USQ.q)))).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));
+  if(!L.length)return '<div class="card">'+empty(USQ.tab==='vende'?'Nenhum aparelho oferecido. Use “+ Quer vender” quando um cliente oferecer o aparelho dele.':'Ninguém procurando no momento. Use “+ Quer comprar” quando um cliente pedir um usado.')+'</div>';
+  return L.map(u=>{const c=usCli(u),P=usPares(u),vd=u.tipo==='vende',st=vd?US_STV[u.st||'disp']:US_STC[u.st||'proc'];
+   return '<div class="card" style="padding:14px 16px'+(usAtivo(u)?'':';opacity:.6')+'"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="font-size:17px">'+esc(vd?usAp(u):(u.modelo||u.marca||'Qualquer aparelho'))+'</b> <span class="chip">'+esc(st)+'</span>'+
+    '<div class="small muted">'+[vd?(u.estado?esc(u.estado):''):(u.marca?'marca '+esc(u.marca):''),vd&&u.bateria?'bateria '+esc(u.bateria)+'%':'',vd&&u.acess?esc(u.acess):'',!vd&&u.memoria?'mín. '+esc(u.memoria):'',!vd&&u.estMin?'estado mín.: '+esc(u.estMin):'',u.data?fdate(u.data):''].filter(Boolean).join(' · ')+'</div>'+
+    '<div style="margin-top:4px">'+(vd?'Quer <b>'+(u.preco?money(u.preco):'a combinar')+'</b>'+(u.oferta?' · oferecemos '+money(u.oferta):''):'Paga até <b>'+(u.precoMax?money(u.precoMax):'a combinar')+'</b>')+' · '+esc(c.nome||'sem nome')+(c.tel?' · '+esc(telBR(c.tel)):'')+'</div>'+(u.obs?'<div class="small">'+esc(u.obs)+'</div>':'')+'</div>'+
+    '<div class="tools" style="align-items:flex-start">'+(c.tel?'<a class="btn ghost" target="_blank" rel="noopener" href="'+esc(usWa(c.tel,'Olá '+usPn(c.nome)+', aqui é da PS Celular. '))+'">WhatsApp</a>':'')+'<button class="ghost" data-act="usEd" data-id="'+esc(u.id)+'">Editar</button></div></div>'+
+    (P.length&&usAtivo(u)?'<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(26,163,74,.1)"><b>✨ '+(vd?P.length+' cliente(s) procurando algo assim':P.length+' aparelho(s) que combinam')+'</b>'+P.map(x=>{const cx=usCli(x),xv=x.tipo==='vende';
+      const txt=vd?'Olá '+usPn(cx.nome)+', aqui é da PS Celular! Apareceu um '+usAp(u)+(u.estado?' ('+u.estado+')':'')+(u.preco?' por '+money(u.preco):'')+'. Tem interesse?':'Olá '+usPn(cx.nome)+', aqui é da PS Celular! Temos um cliente interessado no seu '+usAp(x)+'. Ainda está à venda?';
+      return '<div class="small" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center"><span>'+(xv?'📱 '+esc(usAp(x))+' · '+esc(x.estado||'')+' · '+(x.preco?money(x.preco):'a combinar'):'🔎 '+esc(x.modelo||x.marca||'qualquer')+' · até '+(x.precoMax?money(x.precoMax):'a combinar'))+' · '+esc(cx.nome||'')+'</span>'+(cx.tel?'<a class="btn ghost" style="min-height:30px;padding:2px 12px" target="_blank" rel="noopener" href="'+esc(usWa(cx.tel,txt))+'">Avisar no WhatsApp</a>':'')+'</div>'}).join('')+'</div>':'')+'</div>'}).join('')}};
+function usForm(u,tipo){const isNew=!u;u=u||{tipo,data:today(),st:tipo==='vende'?'disp':'proc'};const vd=u.tipo==='vende',cl=u.clienteId?byId('clientes',u.clienteId):null;
+  openModal('<form id="f"><h3>'+(vd?'Cliente quer vender':'Cliente quer comprar')+'</h3><div class="grid">'+
+   '<label>Cliente<input name="cli" list="usCliL" value="'+esc(cl?cl.nome:(u.nome||''))+'" placeholder="nome (do cadastro ou novo)" autocomplete="off"></label><label>Telefone / WhatsApp<input name="tel" value="'+esc(cl?(cl.telefone||cl.telefone2||''):(u.tel||''))+'" inputmode="tel"></label>'+
+   '<label>Marca<input name="marca" list="usMarL" value="'+esc(u.marca||'')+'" placeholder="'+(vd?'ex.: Samsung':'qualquer')+'"></label><label>'+(vd?'Modelo *':'Modelo(s) procurados')+'<input name="modelo" value="'+esc(u.modelo||'')+'" placeholder="'+(vd?'ex.: Galaxy A54':'ex.: iPhone 11, A54… (vazio = qualquer)')+'"'+(vd?' required':'')+'></label>'+
+   '<label>'+(vd?'Armazenamento':'Armazenamento mínimo')+'<input name="memoria" value="'+esc(u.memoria||'')+'" placeholder="ex.: 128 GB"></label>'+
+   (vd?'<label>Cor<input name="cor" value="'+esc(u.cor||'')+'"></label><label>Estado<select name="estado">'+US_EST.map(x=>opt(x,x,u.estado||US_EST[2])).join('')+'</select></label><label>Saúde da bateria (%)<input name="bateria" inputmode="numeric" value="'+esc(u.bateria||'')+'"></label><label class="full">Acompanha<input name="acess" value="'+esc(u.acess||'')+'" placeholder="caixa, carregador, nota fiscal…"></label><label>Valor que o cliente quer<input name="preco" inputmode="decimal" value="'+esc(u.preco?dec(u.preco):'')+'"></label><label>Valor que oferecemos (se a loja comprar)<input name="oferta" inputmode="decimal" value="'+esc(u.oferta?dec(u.oferta):'')+'"></label><label>Situação<select name="st">'+Object.entries(US_STV).map(([k,v])=>opt(k,v,u.st||'disp')).join('')+'</select></label>'
+     :'<label>Estado mínimo aceito<select name="estMin">'+opt('','Qualquer',u.estMin||'')+US_EST.map(x=>opt(x,x,u.estMin||'')).join('')+'</select></label><label>Paga até (R$)<input name="precoMax" inputmode="decimal" value="'+esc(u.precoMax?dec(u.precoMax):'')+'"></label><label>Situação<select name="st">'+Object.entries(US_STC).map(([k,v])=>opt(k,v,u.st||'proc')).join('')+'</select></label>')+
+   '<label class="full">Observações<textarea name="obs" style="min-height:50px">'+esc(u.obs||'')+'</textarea></label></div>'+
+   '<datalist id="usCliL">'+S.clientes.slice(0,3000).map(c=>'<option value="'+esc(c.nome)+'">').join('')+'</datalist><datalist id="usMarL">'+['Apple','Samsung','Motorola','Xiaomi','LG','Realme','Asus','Nokia'].map(m=>'<option value="'+m+'">').join('')+'</datalist>'+
+   '<div class="foot">'+(isNew?'':'<button type="button" class="ghost del" data-act="usDel" data-id="'+esc(u.id)+'" style="margin-right:auto">Excluir</button>')+'<button type="button" data-act="close">Cancelar</button><button class="pri">Salvar</button></div></form>',
+  async f=>{const d=fd(f),cn=String(d.cli||'').trim();if(!cn&&!String(d.tel||'').trim()){toast('Informe o cliente ou o telefone.');return}
+    const c=cn?S.clientes.find(x=>nrm(x.nome)===nrm(cn)):null;
+    const n={...u,clienteId:c?c.id:'',nome:c?'':cn,tel:c?'':String(d.tel||'').trim(),marca:String(d.marca||'').trim(),modelo:String(d.modelo||'').trim(),memoria:String(d.memoria||'').trim(),obs:String(d.obs||'').trim(),st:d.st,atualizadoEm:nowISO()};
+    if(c&&d.tel&&!(c.telefone||c.telefone2))await save('clientes',{...c,telefone:String(d.tel).trim()});
+    if(vd)Object.assign(n,{cor:String(d.cor||'').trim(),estado:d.estado,bateria:String(d.bateria||'').replace(/\D/g,''),acess:String(d.acess||'').trim(),preco:num(d.preco),oferta:num(d.oferta)});else Object.assign(n,{estMin:d.estMin||'',precoMax:num(d.precoMax)});
+    if(isNew)n.criadoPor=(me&&me.nome)||'';await save('usados',n);closeModal();USQ.tab=n.tipo;render();const P=usPares(byId('usados',n.id)||n);toast(P.length?'Salvo · ✨ '+P.length+' combinação(ões) encontrada(s)!':'Salvo')});
+  const f=$('#f');f.elements.cli.addEventListener('change',()=>{const c=S.clientes.find(x=>nrm(x.nome)===nrm(f.elements.cli.value));if(c&&!f.elements.tel.value)f.elements.tel.value=c.telefone||c.telefone2||''})}
 /* --- Aparelhos para peças (sucatas) --- */
 const SC_PECAS=['Tela / display','Bateria','Câmera traseira','Câmera frontal','Placa','Conector de carga','Flex de carga','Tampa traseira','Aro / carcaça','Alto-falante','Auricular','Microfone','Flex power / volume','Biometria','Face ID','Vibracall','Gaveta do chip','Lente da câmera','Antena','Parafusos'];
 const SC_ORIG={cliente:'Doado/deixado por cliente',compra:'Comprado para peças',loja:'Da loja'};
@@ -2138,6 +2184,8 @@ document.addEventListener('click',async ev=>{
   case 'pcWa':{const t=pcTexto();if(!t){toast('O pedido está vazio.');break}try{await navigator.clipboard.writeText(t);toast('Pedido copiado: cole no WhatsApp do fornecedor')}catch(e){openModal('<h3>Pedido</h3><textarea style="width:100%;min-height:300px">'+esc(t)+'</textarea><div class="foot"><button class="pri" data-act="close">Fechar</button></div>')}break}
   case 'pcPrint':{const t=pcTexto();if(!t){toast('O pedido está vazio.');break}printDoc('pedido-capas.html','<!doctype html><html><head><meta charset="utf-8"><title>Pedido de capas</title><style>body{font:13px Arial;margin:14mm}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:5px 8px;text-align:left}th{background:#eee}</style></head><body><h1>Pedido de capas veludo · '+esc(cfg('fantasia')||'PS Celular')+'</h1><p>'+esc(fdate(today()))+'</p><table><thead><tr><th>Modelo</th><th>Cores e quantidades</th><th>Total</th></tr></thead><tbody>'+pcItens().map(it=>{const e=Object.entries(pcPed(it)).filter(([,v])=>num(v)>0);if(!e.length)return '';return '<tr><td>'+esc(it.nome)+'</td><td>'+e.map(([c,v])=>dec(v)+' '+esc(c)).join(', ')+'</td><td>'+dec(e.reduce((a,[,v])=>a+num(v),0))+'</td></tr>'}).join('')+'</tbody></table></body></html>');break}
   case 'ifLimpa':IF.cat=IF.sub=IF.mar=IF.est='';render();break;
+  case 'usTab':USQ.tab=b.dataset.v;render();break;case 'usNovo':usForm(null,b.dataset.v);break;case 'usEd':usForm(byId('usados',id));break;
+  case 'usDel':{const u=byId('usados',id);if(u&&confirm('Excluir este registro?')){await removeDoc('usados',id);closeModal();render()}break}
   case 'scNovo':scForm();break;case 'scEd':scForm(byId('sucatas',id));break;case 'scEtq':{const a=byId('sucatas',id);if(a)scEtq(a);break}
   case 'scUsar':{const a=byId('sucatas',id);if(a)scUsar(a,+b.dataset.i);break}
   case 'scDesuso':{const a=byId('sucatas',id),i=+b.dataset.i;if(!a||!confirm('Desfazer o uso de '+a.pecas[i].nome+'? Ela volta a aparecer como disponível.'))break;const P=[...a.pecas];const{usada,uso,...r}=P[i];P[i]=r;await save('sucatas',{...a,pecas:P});break}
@@ -2202,6 +2250,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='mfQ'){MF.q=t.value;$('#list').innerHTML=V.estmov.list();return}
   if(t.dataset&&t.dataset.pcq){const P=PCQ.ped[t.dataset.pcq]||(PCQ.ped[t.dataset.pcq]={});const v=num(t.value);if(v>0)P[t.dataset.cor]=v;else delete P[t.dataset.cor];let tot=0;Object.values(PCQ.ped).forEach(o=>Object.values(o).forEach(x=>tot+=num(x)));const e=$('#pcTot');if(e)e.textContent=dec(tot);return}
   if(t.id==='pcQ'){PCQ.q=t.value;$('#list').innerHTML=V.pedcapas.list();return}
+  if(t.id==='usQ'){USQ.q=t.value;$('#list').innerHTML=V.usados.list();return}
   if(t.id==='scQ'){SCF.q=t.value;$('#list').innerHTML=V.sucatas.list();return}
   if(t.closest&&t.closest('#xnOut')){xnMg();return}
   if(t.dataset.etq!=null){ET.sel[+t.dataset.etq].n=Math.max(1,num(t.value)||1);return}
@@ -2210,6 +2259,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset&&t.
   if(t.dataset&&t.dataset.if){IF[t.dataset.if]=t.value;if(t.dataset.if==='cat'){IF.sub='';IF.mar=''}if(t.dataset.if==='sub')IF.mar='';render();return}
   if(t.id==='pcM'){PCQ.mar=t.value;$('#list').innerHTML=V.pedcapas.list();return}
   if(t.id==='pcS'){PCQ.so=t.value;$('#list').innerHTML=V.pedcapas.list();return}
+  if(t.id==='usS'){USQ.st=t.value;$('#list').innerHTML=V.usados.list();return}
   if(t.id==='scF'){SCF.f=t.value;$('#list').innerHTML=V.sucatas.list();return}
   if(t.id==='efCat'||t.id==='efSt'){EF.cat=$('#efCat').value;EF.st=$('#efSt').value;$('#list').innerHTML=V.estatual.list();return}
   if(['mfT','mfI','mfF'].includes(t.id)){MF.tipo=$('#mfT').value;MF.ini=$('#mfI').value;MF.fim=$('#mfF').value;$('#list').innerHTML=V.estmov.list();return}
