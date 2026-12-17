@@ -477,9 +477,12 @@ switch ($a) {
   case 'site_info': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $cand = []; $d = __DIR__;
-    foreach ([dirname($d), dirname($d) . '/public_html', dirname(dirname($d)) . '/public_html', (string)($_SERVER['DOCUMENT_ROOT'] ?? '')] as $c) { $r = realpath($c); if ($r && is_dir($r) && $r !== realpath($d) && !in_array($r, $cand, true)) $cand[] = $r; }
+    foreach ([dirname($d), dirname($d) . '/public_html', dirname($d) . '/pscelular.com.br', dirname($d) . '/www.pscelular.com.br', dirname($d) . '/www', (string)($_SERVER['DOCUMENT_ROOT'] ?? '')] as $c) { $r = realpath($c); if ($r && is_dir($r) && $r !== realpath($d) && !in_array($r, $cand, true)) $cand[] = $r; }
     $info = [];
-    foreach ($cand as $c) { $l = @scandir($c) ?: []; $info[] = ['dir' => $c, 'gravavel' => is_writable($c), 'itens' => array_slice(array_values(array_diff($l, ['.', '..'])), 0, 80)]; }
+    $h = curl_init('https://pscelular.com.br/?gfchk=' . time()); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => true]); $live = (string)curl_exec($h); curl_close($h); $liveMd5 = md5($live);
+    foreach ($cand as $c) { $l = @scandir($c) ?: []; $idx = []; foreach (['index.html', 'index.htm', 'index.php'] as $f) if (is_file($c . '/' . $f)) $idx[$f] = md5_file($c . '/' . $f) === $liveMd5 ? 'IGUAL AO SITE NO AR' : filesize($c . '/' . $f) . ' bytes';
+      $info[] = ['dir' => $c, 'link' => is_link($c) ? readlink($c) : '', 'gravavel' => is_writable($c), 'index' => $idx, 'n' => count($l), 'itens' => array_slice(array_values(array_diff($l, ['.', '..'])), 0, 40)]; }
+    $info[] = ['liveTam' => strlen($live), 'liveTitulo' => preg_match('#<title>(.*?)</title>#si', $live, $m) ? trim($m[1]) : ''];
     out(['ok' => true, 'aqui' => $d, 'host' => $_SERVER['HTTP_HOST'] ?? '', 'candidatos' => $info, 'htaccess' => array_map(fn($c) => is_file($c . '/.htaccess') ? substr((string)file_get_contents($c . '/.htaccess'), 0, 1500) : null, $cand)]);
   }
   case 'totem_cfg': {
