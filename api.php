@@ -26,7 +26,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $a !== 'me') out(['erro' => 'Método inválido'], 405);
 
-const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios', 'sucatas', 'usados'];
+const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios', 'sucatas', 'usados', 'igposts', 'igbanco'];
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
@@ -95,6 +95,7 @@ function certLer(string $pfx, string $senha): ?array {
 }
 if (is_file(__DIR__ . '/nfse_lib.php')) require_once __DIR__ . '/nfse_lib.php';
 if (is_file(__DIR__ . '/nfce_lib.php')) require_once __DIR__ . '/nfce_lib.php';
+if (is_file(__DIR__ . '/ig_lib.php')) require_once __DIR__ . '/ig_lib.php';
 function gErr(array $j): string { return (string)($j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação com a Meta (' . ($j['_code'] ?? 0) . ')')); }
 function userRow(array $r): array { return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo']]; }
 
@@ -127,6 +128,8 @@ switch ($a) {
       $max = max($max, (int)$r['rev']);
       $docs[] = ['col' => $r['col'], 'id' => $r['id'], 'deleted' => (int)$r['deleted'], 'data' => $r['deleted'] ? null : json_decode($r['data'], true)];
     }
+    if (function_exists('igTick') && function_exists('fastcgi_finish_request')) { http_response_code(200); echo json_encode(['ok' => true, 'docs' => $docs, 'ts' => $max], JSON_UNESCAPED_UNICODE); session_write_close(); fastcgi_finish_request(); igTick($pdo); exit; }
+    if (function_exists('igTick')) { session_write_close(); igTick($pdo); }
     out(['ok' => true, 'docs' => $docs, 'ts' => $max]);
   }
 
@@ -473,6 +476,59 @@ switch ($a) {
     $out = ''; foreach (($j['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $out .= $b['text'];
     $out = trim(preg_replace('/\*\*|^#+\s*/m', '', $out)); if ($out === '') out(['erro' => 'A IA não devolveu texto. Tente de novo.'], 502);
     out(['ok' => true, 'texto' => $out]);
+  }
+  case 'ig_info': {
+    if (!function_exists('igKv')) out(['erro' => 'Atualize o sistema'], 500);
+    $on = igKv($pdo, 'ig_tok') !== ''; $r = ['ok' => true, 'on' => $on, 'usuario' => igKv($pdo, 'ig_user'), 'tokdt' => (int)igKv($pdo, 'ig_tokdt'), 'tick' => (int)igKv($pdo, 'ig_tick'), 'ia' => kvGet($pdo, 'ia_key') !== ''];
+    if ($isAdmin) { $k = igKv($pdo, 'ig_cronk'); if ($k === '') { $k = bin2hex(random_bytes(12)); igKvSet($pdo, 'ig_cronk', $k); }
+      $r['cronCli'] = 'php -q ' . __DIR__ . '/ig-cron.php'; $r['cronUrl'] = rtrim(igKv($pdo, 'ig_base') ?: ('https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/')), '/') . '/ig-cron.php?k=' . $k; }
+    out($r);
+  }
+  case 'ig_conectar': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!empty($in['remover'])) { foreach (['ig_tok', 'ig_uid', 'ig_user', 'ig_tokdt'] as $k) igKvSet($pdo, $k, ''); out(['ok' => true, 'on' => false]); }
+    $t = trim((string)($in['token'] ?? '')); if (!preg_match('/^[A-Za-z0-9_\-\.|]{40,600}$/', $t)) out(['erro' => 'Token inválido. Copie o token de acesso completo gerado no painel da Meta.'], 400);
+    [$ok, $j, $m] = igHttp('GET', IG_API . '/me?fields=user_id,username,account_type', $t);
+    if (!$ok || empty($j['user_id'])) out(['erro' => 'O Instagram não aceitou o token: ' . $m], 400);
+    $host = (string)($_SERVER['HTTP_HOST'] ?? ''); if (!preg_match('/^[a-z0-9.\-]+$/i', $host)) out(['erro' => 'Endereço do sistema inválido'], 400);
+    igKvSet($pdo, 'ig_tok', $t); igKvSet($pdo, 'ig_uid', (string)$j['user_id']); igKvSet($pdo, 'ig_user', (string)($j['username'] ?? '')); igKvSet($pdo, 'ig_tokdt', (string)time());
+    igKvSet($pdo, 'ig_base', 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/'));
+    out(['ok' => true, 'on' => true, 'usuario' => (string)($j['username'] ?? ''), 'tipo' => (string)($j['account_type'] ?? '')]);
+  }
+  case 'ig_publicar': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $id = (string)($in['id'] ?? ''); if (!preg_match(ID_RE, $id)) out(['erro' => 'Post inválido'], 400);
+    $d = igGetDoc($pdo, 'igposts', $id); if (!$d) out(['erro' => 'Post não encontrado'], 404);
+    if (($d['st'] ?? '') === 'publicado') out(['erro' => 'Este post já foi publicado'], 400);
+    @set_time_limit(120); $d['aprovadoPor'] = $me['nome']; $d['aprovadoEm'] = gmdate('Y-m-d\TH:i:s\Z');
+    [$ok, $m] = igPublicarDoc($pdo, $id, $d);
+    if (!$ok) out(['erro' => $m], 502);
+    out(['ok' => true]);
+  }
+  case 'ig_legenda': {
+    $key = kvGet($pdo, 'ia_key'); if ($key === '') out(['erro' => 'IA não configurada'], 400);
+    $tema = (string)($in['tema'] ?? ''); if (!in_array($tema, ['dica', 'produto', 'reparo', 'loja'], true)) out(['erro' => 'Tema inválido'], 400);
+    $dados = mb_substr((string)($in['dados'] ?? ''), 0, 1500); $rec = mb_substr((string)($in['recentes'] ?? ''), 0, 1500);
+    $sys = 'Você é o social media da PS Celular, assistência técnica e loja de acessórios para celular em São José do Rio Preto/SP, desde 2002. Endereço: Rua José Bonifácio, 469 - Vila Ercília. WhatsApp (17) 3353-0880. Horário: seg a sex 8h às 18h, sábado 9h às 12h. Instagram @pscelular. '
+      . 'Escreva posts para o Instagram em português do Brasil, tom próximo, confiável e simples. '
+      . 'Regras obrigatórias: use SOMENTE as informações fornecidas; NÃO invente preços, descontos, promoções, prazos, garantias, brindes, condições de pagamento, avaliações ou números; não prometa resultados; não cite concorrentes; não diga que é "o melhor" ou "o mais barato". '
+      . 'Responda SOMENTE com um objeto JSON válido, sem texto fora dele, com as chaves: "titulo" (frase curta para ir escrita na imagem, até 55 caracteres, sem emoji, sem ponto final), "texto" (só para dicas: 1 ou 2 frases curtas para a imagem, até 150 caracteres, sem emoji; para outros temas, string vazia) e "legenda" (legenda do post: 3 a 6 linhas curtas, pode usar alguns emojis, termina com uma chamada para falar no WhatsApp (17) 3353-0880 ou visitar a loja, e uma última linha com 6 a 10 hashtags relevantes incluindo #pscelular #riopreto #sjrp).';
+    $pedidos = ['dica' => 'Post de DICA útil sobre cuidados com celular. Use o assunto indicado; o "titulo" deve ser o gancho e o "texto" a dica em si, correta e prática.',
+      'produto' => 'Post de PRODUTO disponível na loja. Use exatamente o nome e o preço fornecidos (o preço já vai escrito na imagem; na legenda pode repetir o mesmo valor). Se houver cores, cite-as.',
+      'reparo' => 'Post de SERVIÇO de conserto, com uma foto real de reparo feito na loja. Use a descrição da foto. Convide a pedir orçamento. Não cite preço nem prazo.',
+      'loja' => 'Post institucional sobre a loja física (foto da loja). Fale da experiência desde 2002, do atendimento e do endereço. Sem números inventados.'];
+    $u = $pedidos[$tema] . "\nInformações: " . $dados . ($rec !== '' ? "\nNão repita estes títulos recentes: " . $rec : '');
+    $body = ['model' => 'claude-haiku-5-5', 'max_tokens' => 900, 'system' => $sys, 'messages' => [['role' => 'user', 'content' => $u]]];
+    $call = function (array $b) use ($key) { $h = curl_init('https://api.anthropic.com/v1/messages');
+      curl_setopt_array($h, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-api-key: ' . $key, 'anthropic-version: 2023-06-01'], CURLOPT_POSTFIELDS => json_encode($b, JSON_UNESCAPED_UNICODE)]);
+      $r = curl_exec($h); $c = (int)curl_getinfo($h, CURLINFO_HTTP_CODE); $e = curl_error($h); curl_close($h); return [$c, json_decode((string)$r, true), $e]; };
+    [$c, $j, $e] = $call($body);
+    if ($c === 404 || ($c === 400 && stripos(json_encode($j), 'model') !== false)) { $body['model'] = 'claude-sonnet-5-5'; [$c, $j, $e] = $call($body); }
+    if ($c !== 200) { $m = (string)($j['error']['message'] ?? $e ?: ('HTTP ' . $c)); if ($c === 401) $m = 'chave não aceita'; elseif (stripos($m, 'credit') !== false) $m = 'sem créditos na conta da Anthropic'; out(['erro' => 'IA: ' . $m], 502); }
+    $t = ''; foreach (($j['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $t .= $b['text'];
+    if (preg_match('/\{.*\}/s', $t, $mm)) $t = $mm[0]; $o = json_decode($t, true);
+    if (!is_array($o) || empty($o['legenda'])) out(['erro' => 'A IA não devolveu o post. Tente de novo.'], 502);
+    out(['ok' => true, 'titulo' => mb_substr(trim((string)($o['titulo'] ?? '')), 0, 70), 'texto' => mb_substr(trim((string)($o['texto'] ?? '')), 0, 200), 'legenda' => mb_substr(trim((string)$o['legenda']), 0, 2100)]);
   }
   case 'site_publicar':
   case 'site_desfazer': {

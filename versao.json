@@ -1,10 +1,10 @@
 {
- "versao": "1.39.0",
+ "versao": "1.40.0",
  "data": "2026-12-16",
  "novidades": [
+  "Marketing → Instagram: 3 posts por dia com aprovação, banco de fotos de reparos e publicação agendada",
   "Vendas → Compra e venda de usados: quem quer vender, quem quer comprar e as combinações",
-  "Site: desde 2002 e Instagram",
-  "Site novo pronto para publicar; consulta de O.S. no site"
+  "Site: desde 2002 e Instagram"
  ],
  "arquivos": [
   "index.html",
@@ -30,6 +30,9 @@
   "site-tec.webp",
   "site-banc.webp",
   "site-prod.html",
-  "os-status.php"
+  "os-status.php",
+  "ig_lib.php",
+  "ig-cron.php",
+  "ig-figtree.woff2"
  ]
 }

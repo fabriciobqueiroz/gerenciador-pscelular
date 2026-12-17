@@ -53,7 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
   header('Content-Type: application/json; charset=utf-8');
   $in = json_decode((string)file_get_contents('php://input', false, null, 0, 20000), true); if (!is_array($in)) falha(400, 'Dados inválidos.');
   $acao = (string)($in['acao'] ?? '');
-  if ($acao === 'ver') { echo json_encode(['ok' => true, 'v' => (string)@filemtime(__FILE__)]); exit; }
+  if ($acao === 'ver') { echo json_encode(['ok' => true, 'v' => (string)@filemtime(__FILE__)]); if (is_file(__DIR__ . '/ig_lib.php') && isset($pdo)) { require_once __DIR__ . '/ig_lib.php'; if (function_exists('fastcgi_finish_request')) fastcgi_finish_request(); igTick($pdo); } exit; }
   if ($acao === 'produtos') {
     $ocultas = array_map('mb_strtolower', (array)($cfgT['ocultar'] ?? [])); $semEst = !empty($cfgT['semEstoque']); $L = [];
     foreach (docs($pdo, 'itens') as $it) {

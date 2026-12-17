@@ -131,6 +131,7 @@ document.getElementById('gfRb').onclick=function(){var m=document.getElementById
 <small>Vendas</small><a href="#vendas"><i></i>Vendas</a><a href="#orcamentos"><i></i>Orçamentos</a><a href="#usados"><i></i>Compra e venda de usados</a><a href="#pdv"><i></i>PDV</a>
 <small>Financeiro</small><a href="#caixa"><i></i>Meu caixa</a><a href="#extrato"><i></i>Extrato do dia</a><a href="#financeiro"><i></i>Financeiro</a><a href="#notas"><i></i>Notas fiscais</a>
 <small>Estoque</small><a href="#estoque"><i></i>Visão geral</a><a href="#itens"><i></i>Produtos</a><a href="#estatual"><i></i>Estoque atual</a><a href="#estmov"><i></i>Movimentações</a><a href="#xmlnfe"><i></i>Importar XML NF-e</a><a href="#fornbusca"><i></i>Consulta fornecedores</a><a href="#etiquetas"><i></i>Etiquetas</a><a href="#compras"><i></i>Compras de peças</a><a href="#rastreios"><i></i>Peças a caminho <b id="rasN" style="display:none;background:var(--acc,#d6127e);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px"></b></a><a href="#pedcapas"><i></i>Pedido de capas</a><a href="#sucatas"><i></i>Aparelhos para peças</a><a href="#consig"><i></i>Consignados</a><a href="#fornecedores"><i></i>Fornecedores</a><small>Cadastros</small><a href="#clientes"><i></i>Clientes</a><a href="#servicos"><i></i>Serviços</a>
+<small>Marketing</small><a href="#instagram"><i></i>Instagram</a>
 <small>Configurações</small><a href="#empresa"><i></i>Empresa e backup</a>
 </nav>
 <main id="main"></main>
@@ -156,8 +157,8 @@ const fmonth=m=>{const [y,mm]=m.split('-');return MES[+mm-1]+'/'+y.slice(2)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
 const dec=v=>v===''||v==null?'':String(+num(v).toFixed(2)).replace('.',',');
-const COLS=['clientes','fornecedores','itens','vendas','os','lancs','walog','caixas','estmov','notif','acertos','compras','rastreios','sucatas','usados'];
-const S={clientes:[],fornecedores:[],itens:[],vendas:[],os:[],lancs:[],walog:[],rastreios:[],sucatas:[],usados:[],caixas:[],estmov:[],notif:[],acertos:[],compras:[],cfg:{}};
+const COLS=['clientes','fornecedores','itens','vendas','os','lancs','walog','caixas','estmov','notif','acertos','compras','rastreios','sucatas','usados','igposts','igbanco'];
+const S={clientes:[],fornecedores:[],itens:[],vendas:[],os:[],lancs:[],walog:[],rastreios:[],sucatas:[],usados:[],igposts:[],igbanco:[],caixas:[],estmov:[],notif:[],acertos:[],compras:[],cfg:{}};
 const OS_ST=['Aberto','Orçamento','Aprovado','Não Aprovado','Em Andamento','Aguardando Cliente','Aguardando Peças','Aguardando Pagamento','Pronto','Laudo Técnico','Sem Resultado','Retorno','Reparado Entregue','Entregue sem Reparo','Finalizado','Arquivo Morto','Cancelado'];
 let osAfter=null;const OS_ENTREGUE=['Reparado Entregue','Entregue sem Reparo','Finalizado'];
 const ST_MIGRA={'Em Garantia':'Reparado Entregue','Condenado':'Sem Resultado','Aguardando Retirada':'Pronto'};
@@ -881,7 +882,7 @@ function bellUpd(){const w=$('#bellW');if(!w)return;if(mode!=='api'){w.style.dis
   if(notifSeen===null)notifSeen=new Set(L.map(x=>x.id));else{const nov=un.filter(x=>!notifSeen.has(x.id));nov.forEach(x=>notifSeen.add(x.id));if(nov.length){toast('🔔 '+nov[0].titulo);try{const A=new (window.AudioContext||window.webkitAudioContext)(),o=A.createOscillator(),g=A.createGain();o.connect(g);g.connect(A.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.frequency.value=1320},150);setTimeout(()=>{o.stop();A.close()},320)}catch(e){}}}
   const pnl=$('#bellP');if(pnl.style.display==='none')return;
   pnl.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line,#e5e8ee)"><b>Notificações</b>'+(un.length?'<button type="button" class="ghost" data-act="notifAll" style="min-height:28px">Ler todas</button>':'')+'</div>'+
-  (L.length?L.slice(0,30).map(x=>'<button type="button" data-act="notifOpen" data-id="'+esc(x.id)+'" style="display:flex;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line,#eef0f4);background:'+(x.lido?'transparent':'rgba(208,31,38,.06)')+';padding:12px 14px;cursor:pointer;color:inherit;border-radius:0;min-height:0"><span style="font-size:20px">'+(x.tipo==='recusado'?'✖️':'✅')+'</span><span><b style="display:block">'+esc(x.titulo)+'</b><span class="small muted">'+esc(x.txt||'')+'</span><span class="small muted" style="display:block;margin-top:3px">'+esc(fdt(x.em))+'</span></span></button>').join(''):'<p class="muted small" style="padding:14px">Nenhuma notificação.</p>')}
+  (L.length?L.slice(0,30).map(x=>'<button type="button" data-act="notifOpen" data-id="'+esc(x.id)+'" style="display:flex;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line,#eef0f4);background:'+(x.lido?'transparent':'rgba(208,31,38,.06)')+';padding:12px 14px;cursor:pointer;color:inherit;border-radius:0;min-height:0"><span style="font-size:20px">'+(x.tipo==='recusado'?'✖️':x.tipo==='ig'?'📷':'✅')+'</span><span><b style="display:block">'+esc(x.titulo)+'</b><span class="small muted">'+esc(x.txt||'')+'</span><span class="small muted" style="display:block;margin-top:3px">'+esc(fdt(x.em))+'</span></span></button>').join(''):'<p class="muted small" style="padding:14px">Nenhuma notificação.</p>')}
 function waLojaBlock(){const w=waInfo||{};
   if(w.loja)return '<div class="note" style="margin:0 0 10px"><b>✅ Número da loja conectado'+(w.numero?': '+esc(w.numero):'')+'</b>'+(w.lojaNome?' · '+esc(w.lojaNome):'')+'<br><span class="small">Desde '+esc(w.lojaDesde?fdt(w.lojaDesde):'—')+'. O WhatsApp Business do celular continua funcionando normalmente.</span><div class="tools" style="margin-top:8px"><button type="button" data-act="waTplCopy">Copiar modelos de mensagem para o número da loja</button><button type="button" class="ghost del" data-act="waDesc">Desconectar</button></div></div>';
   return '<div class="note" style="margin:0 0 10px"><b>Conectar o número da loja (leitura de QR code)</b><br><span class="small">Liga o WhatsApp Business do celular da loja ao sistema, sem perder o uso no celular.</span>'+
@@ -1233,6 +1234,178 @@ function rasForm(r){r=r||{};const abertas=S.os.filter(o=>!OS_CLOSED.includes(o.s
     toast('Rastreio salvo');if(n.transp==='Correios')rasAtualiza({...n,id},true)})}
 
 
+
+/* --- Instagram (posts automáticos com aprovação) --- */
+const IG_SLOTS=[7,12,18],IG_W=1080,IG_H=1350,IG_RED='#E3001B',IG_INK='#1D1D1F',IG_TXT='#4A4A50',IG_SOFT='#F5F5F7';
+const IG_CATX=['DISPLAY','DISPLAY CM','DISPLAY APPLE','BATERIA','PLACA DE CARGA','CABO FLEX','TAMPA TRASEIRA','PEÇA','PECAS','PEÇAS','SERVIÇO','SERVICO'];
+const IG_DICAS=[
+ ['Celular caiu na água? Esqueça o arroz','Desligue na hora, não tente carregar e traga para limpeza técnica o quanto antes. O arroz não impede a oxidação.'],
+ ['Calor é o maior inimigo da bateria','Evite deixar o celular no sol, no painel do carro ou carregando debaixo do travesseiro.'],
+ ['Película de vidro salva a tela','Numa queda, a película absorve parte do impacto e pode evitar a troca da tela original.'],
+ ['Carregador sem procedência sai caro','Ele pode esquentar, carregar devagar e prejudicar o conector e a bateria do aparelho.'],
+ ['Faça backup antes do conserto','Com fotos, contatos e conversas salvos na nuvem, você não corre o risco de perder nada.'],
+ ['Carregamento falhando?','Muitas vezes é sujeira no conector. Não use agulha ou clipe: uma limpeza técnica resolve com segurança.'],
+ ['Manchas ou linhas na tela','Costuma ser o display danificado por pressão ou queda. Quanto antes avaliar, menor o risco de piorar.'],
+ ['Bateria estufada é perigo','Se a tampa ou a tela estiver levantando, pare de carregar e traga para avaliação. Não aperte nem fure.'],
+ ['Celular esquentando demais?','Apps abertos em segundo plano, capa grossa durante a carga ou bateria desgastada podem ser a causa.'],
+ ['As quinas sofrem mais nas quedas','Capas com bordas reforçadas absorvem melhor o impacto e protegem a tela e a tampa.'],
+ ['Memória cheia deixa o celular lento','Apague vídeos repetidos, limpe as mídias do WhatsApp e mantenha ao menos 10% de espaço livre.'],
+ ['Mantenha o sistema atualizado','As atualizações corrigem falhas de segurança e costumam melhorar o desempenho do aparelho.'],
+ ['Proteja seus dados','Ative senha e biometria e deixe a localização do aparelho ligada para o caso de perda ou furto.'],
+ ['Ninguém te escuta nas ligações?','Confira se a capa ou a película não está tampando o furinho do microfone antes de pensar em conserto.'],
+ ['Som baixo no alto-falante','Poeira acumulada na grade reduz o volume. Limpe com uma escova macia e seca.'],
+ ['Vai vender ou trocar de celular?','Faça backup, saia das suas contas e restaure o aparelho para o padrão de fábrica antes de entregar.'],
+ ['Não precisa esperar chegar a 0%','Recargas curtas ao longo do dia não fazem mal à bateria. Deixar zerar com frequência é que desgasta.'],
+ ['Cabo com fio aparecendo? Troque já','Cabos danificados podem aquecer e carregar mal. Troque na primeira dobra ou fio exposto.'],
+ ['Tela trincada também machuca','Além de piorar com o tempo, o vidro trincado pode cortar o dedo. Uma película segura até o conserto.'],
+ ['Celular reiniciando sozinho?','Pode ser bateria desgastada, falha no sistema ou em algum aplicativo. Uma avaliação técnica encontra a causa.'],
+ ['Cuide da sua audição','Ouvir música alta por muito tempo prejudica a audição. Prefira manter o volume do fone abaixo de 60%.'],
+ ['Umidade também estraga o celular','Evite usar o aparelho no banheiro durante o banho: o vapor entra e pode oxidar os componentes.']];
+const IG_LOJA=[{f:['site-hero.webp'],d:'foto da frente da loja PS Celular'},{f:['site-loja.webp','site-vitrine.webp'],d:'fotos da loja e da vitrine de acessórios'},{f:['site-banc.webp'],d:'foto da bancada de conserto'},{f:['site-lab.webp','site-lab2.webp'],d:'fotos do laboratório de reparos'},{f:['site-atendimento.webp','site-espera.webp'],d:'fotos do balcão de atendimento e da área de espera'}];
+const IGQ={tab:'fila',busy:''};let igInfo=null;
+const igAdm=()=>mode!=='api'||!!(me&&me.admin);
+const igCfg=()=>({catx:IG_CATX,...((S.cfg&&S.cfg.ig)||{})});
+const igPad=n=>String(n).padStart(2,'0');
+const igSlotId=d=>'ig'+d.getFullYear()+igPad(d.getMonth()+1)+igPad(d.getDate())+igPad(d.getHours());
+const IG_TEMAS={dica:'Dica',produto:'Produto',reparo:'Conserto',loja:'Loja'},IG_ST={rascunho:'Aguardando aprovação',aprovado:'Aprovado · será publicado',publicando:'Publicando…',publicado:'Publicado',erro:'Erro',perdido:'Horário perdido',descartado:'Descartado'};
+const igPosts=()=>(S.igposts||[]);
+async function igInfoLoad(force){if(mode!=='api')return igInfo={on:false,ia:false};if(igInfo&&!force)return igInfo;try{igInfo=await apiCall('ig_info',{})}catch(e){igInfo={on:false,ia:false,erro:e.message}}return igInfo}
+/* ---------- escolha de conteúdo ---------- */
+function igProdutos(){const cx=new Set((igCfg().catx||[]).map(x=>nrm(x)));return (S.itens||[]).filter(it=>it.foto&&num(it.estoque)>0&&num(it.preco)>0&&!it.inativo&&!cx.has(nrm(it.categoria||''))&&!cx.has(nrm(it.subcategoria||'')))}
+function igUsado(ref,dias){const lim=Date.now()-dias*864e5;return igPosts().some(p=>p.ref===ref&&p.st!=='descartado'&&p.ts*1000>lim)}
+function igPickProduto(){const L=igProdutos();if(!L.length)return null;const nov=L.filter(it=>!igUsado('it:'+it.id,30));const P=nov.length?nov:L;return P[Math.floor(Math.random()*P.length)]}
+function igPickBanco(){const B=(S.igbanco||[]).filter(b=>b.url);if(!B.length)return null;return B.slice().sort((a,b)=>(num(a.usos)-num(b.usos))||String(a.ultUso||'').localeCompare(String(b.ultUso||'')))[0]}
+function igPickLoja(){const n=igPosts().filter(p=>p.tema==='loja'&&p.st!=='descartado').length;return n%IG_LOJA.length}
+function igPickDica(){const usados=new Set(igPosts().filter(p=>p.tema==='dica'&&p.st!=='descartado'&&p.dica!=null).map(p=>p.dica));for(let i=0;i<IG_DICAS.length;i++)if(!usados.has(i))return i;return -1}
+function igTemaDo(d){const h=d.getHours(),doy=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);if(h===7)return 'dica';if(h===12)return igProdutos().length?'produto':'dica';return (S.igbanco||[]).some(b=>b.url&&!igUsado('bc:'+b.id,6))&&doy%4!==0?'reparo':'loja'}
+/* ---------- desenho da imagem ---------- */
+let igFontP=null;function igFont(){if(!igFontP){igFontP=(async()=>{try{const f=new FontFace('IGF',"url('ig-figtree.woff2') format('woff2')",{weight:'300 900'});await f.load();document.fonts.add(f)}catch(e){}})()}return igFontP}
+const igImgC={};function igImg(src){if(!igImgC[src])igImgC[src]=new Promise((ok,er)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>{delete igImgC[src];er(new Error('Imagem não carregou: '+src))};im.src=src});return igImgC[src]}
+const igF=(w,s)=>w+' '+s+'px IGF, "Helvetica Neue", Arial, sans-serif';
+function igWrap(g,t,mw){const out=[];String(t||'').split('\n').forEach(par=>{let l='';par.split(/\s+/).filter(Boolean).forEach(w=>{const tt=l?l+' '+w:w;if(g.measureText(tt).width>mw&&l){out.push(l);l=w}else l=tt});if(l)out.push(l)});return out}
+function igFit(g,t,mw,w,s0,s1,maxL){for(let s=s0;s>=s1;s-=2){g.font=igF(w,s);const L=igWrap(g,t,mw);if(L.length<=maxL)return {s,L}}g.font=igF(w,s1);return {s:s1,L:igWrap(g,t,mw).slice(0,maxL)}}
+function igRR(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function igCover(g,im,x,y,w,h){const s=Math.max(w/im.width,h/im.height),sw=w/s,sh=h/s;g.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,x,y,w,h)}
+function igMarca(g,cx,cy,r){g.fillStyle=IG_RED;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.fill();g.fillStyle='#fff';const a=r*.22,b=r*.62;g.fillRect(cx-a,cy-b,a*2,b*2);g.fillRect(cx-b,cy-a,b*2,a*2)}
+async function igLogo(g,x,y,h,pill){const lg=await igImg('site-logo.webp'),w=h*lg.width/lg.height;if(pill){g.fillStyle='#fff';igRR(g,x-22,y-16,w+44,h+32,(h+32)/2);g.fill()}g.drawImage(lg,x,y,w,h)}
+function igRodape(g,y){g.fillStyle=IG_SOFT;g.fillRect(0,y,IG_W,IG_H-y);g.fillStyle=IG_RED;g.fillRect(0,IG_H-14,IG_W,14);const m=y+(IG_H-14-y)/2;
+  g.textAlign='left';g.fillStyle=IG_TXT;g.font=igF(600,30);g.fillText('Fale com a gente no WhatsApp',80,m-18);g.fillStyle=IG_INK;g.font=igF(800,50);g.fillText('(17) 3353-0880',80,m+40);
+  g.textAlign='right';g.fillStyle=IG_TXT;g.font=igF(500,28);g.fillText('Rua José Bonifácio, 469',IG_W-80,m-14);g.fillText('São José do Rio Preto · desde 2002',IG_W-80,m+30);g.textAlign='left'}
+async function igDesenha(p){await igFont();const c=document.createElement('canvas');c.width=IG_W;c.height=IG_H;const g=c.getContext('2d');g.textBaseline='alphabetic';
+  if(p.tema==='dica'){g.fillStyle='#fff';g.fillRect(0,0,IG_W,IG_H);igMarca(g,1000,120,250);await igLogo(g,80,88,84);
+    const T=igFit(g,p.titulo,900,800,96,62,4),B=igFit(g,p.texto,900,500,48,34,6),hb=T.s*1.1*T.L.length+90+B.s*1.38*B.L.length;g.font=igF(800,T.s);g.fillStyle=IG_INK;let y=Math.max(470,400+(1130-400-hb)/2+T.s*.8);T.L.forEach(l=>{g.fillText(l,80,y);y+=T.s*1.1});
+    y+=10;g.fillStyle=IG_RED;g.fillRect(80,y-T.s*.35,96,10);y+=70;g.font=igF(500,B.s);g.fillStyle=IG_TXT;B.L.forEach(l=>{g.fillText(l,80,y);y+=B.s*1.38});igRodape(g,1150)}
+  else if(p.tema==='produto'){g.fillStyle=IG_SOFT;g.fillRect(0,0,IG_W,IG_H);await igLogo(g,80,78,60);
+    g.font=igF(700,28);const tg='Disponível na loja',tw=g.measureText(tg).width;g.fillStyle='#fff';igRR(g,IG_W-80-tw-74,70,tw+74,76,38);g.fill();g.fillStyle='#1E8E4E';g.beginPath();g.arc(IG_W-80-tw-38,108,9,0,7);g.fill();g.fillStyle=IG_INK;g.fillText(tg,IG_W-80-tw-20,118);
+    g.fillStyle='#fff';igRR(g,120,190,840,700,44);g.fill();try{const im=await igImg(p.foto),s=Math.min(760/im.width,620/im.height);const w=im.width*s,h=im.height*s;g.save();igRR(g,120,190,840,700,44);g.clip();g.drawImage(im,540-w/2,540-h/2,w,h);g.restore()}catch(e){}
+    g.textAlign='center';const N=igFit(g,p.titulo,880,700,58,42,2);g.fillStyle=IG_INK;let y=980;N.L.forEach(l=>{g.fillText(l,540,y);y+=N.s*1.12});
+    g.fillStyle=IG_RED;g.font=igF(800,118);g.fillText(p.preco||'',540,y+100);y+=140;
+    const C=(p.cores||[]).slice(0,10);if(C.length){const r=22,gap=18,tot=C.length*(r*2)+(C.length-1)*gap;let x=540-tot/2+r;C.forEach(cn=>{g.fillStyle=corHex(cn);g.beginPath();g.arc(x,y+6,r,0,7);g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke();g.lineWidth=1;g.strokeStyle='rgba(0,0,0,.18)';g.beginPath();g.arc(x,y+6,r+2,0,7);g.stroke();x+=r*2+gap})}
+    g.fillStyle=IG_RED;g.fillRect(0,1262,IG_W,88);g.fillStyle='#fff';g.font=igF(700,32);g.fillText('Peça pelo WhatsApp (17) 3353-0880  ·  Rua José Bonifácio, 469',540,1318);g.textAlign='left'}
+  else{const fs=p.fotos||[];
+    if(fs.length>1){g.fillStyle='#fff';g.fillRect(0,0,IG_W,IG_H);await igLogo(g,80,80,64);igMarca(g,IG_W-130,112,52);
+      for(let i=0;i<2;i++){try{const im=await igImg(fs[i]);g.save();igRR(g,60+i*490,200,470,640,34);g.clip();igCover(g,im,60+i*490,200,470,640);g.restore()}catch(e){}}
+      const T=igFit(g,p.titulo,920,800,76,54,3);g.fillStyle=IG_INK;let y=840+T.s+40;T.L.forEach(l=>{g.fillText(l,80,y);y+=T.s*1.1});igRodape(g,1150)}
+    else{try{const im=await igImg(fs[0]);igCover(g,im,0,0,IG_W,IG_H)}catch(e){g.fillStyle=IG_INK;g.fillRect(0,0,IG_W,IG_H)}
+      const gr=g.createLinearGradient(0,620,0,IG_H);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.55,'rgba(0,0,0,.62)');gr.addColorStop(1,'rgba(0,0,0,.86)');g.fillStyle=gr;g.fillRect(0,600,IG_W,IG_H-600);
+      await igLogo(g,82,76,60,true);const T=igFit(g,p.titulo,920,800,84,58,3);const sub=p.tema==='reparo'?'Peça seu orçamento: WhatsApp (17) 3353-0880':'Rua José Bonifácio, 469 · Vila Ercília · Rio Preto';
+      let y=1210-T.s*1.08*(T.L.length-1)-70;g.fillStyle='#fff';T.L.forEach(l=>{g.fillText(l,80,y);y+=T.s*1.08});g.font=igF(600,34);g.fillStyle='rgba(255,255,255,.92)';g.fillText(sub,80,1246);g.fillStyle=IG_RED;g.fillRect(0,IG_H-14,IG_W,14)}}
+  let q=.9,du=c.toDataURL('image/jpeg',q);while(du.length>1150000&&q>.6){q-=.08;du=c.toDataURL('image/jpeg',q)}return du}
+/* ---------- legenda ---------- */
+function igLegendaPadrao(p){const loja='Rua José Bonifácio, 469 - Vila Ercília, São José do Rio Preto';
+  if(p.tema==='dica')return '💡 '+p.titulo+'\n\n'+p.texto+'\n\nFicou com dúvida? Chame no WhatsApp (17) 3353-0880 ou passe na loja: '+loja+'.\n\n#pscelular #riopreto #sjrp #dicasdecelular #assistenciatecnica #celular';
+  if(p.tema==='produto')return '✨ '+p.titulo+'\n'+p.preco+' · disponível na loja'+((p.cores||[]).length?'\nCores: '+p.cores.join(', '):'')+'\n\nPeça pelo WhatsApp (17) 3353-0880 ou venha conferir: '+loja+'.\n\n#pscelular #riopreto #sjrp #acessoriosparacelular #capinhas #celular';
+  if(p.tema==='reparo')return '🔧 '+p.titulo+'\n\nServiço feito aqui na nossa bancada.\nPeça seu orçamento pelo WhatsApp (17) 3353-0880.\n\n#pscelular #riopreto #sjrp #assistenciatecnica #consertodecelular';
+  return '📍 '+p.titulo+'\n\n'+loja+'\nSeg a sex 8h às 18h · Sáb 9h às 12h\nWhatsApp (17) 3353-0880\n\n#pscelular #riopreto #sjrp #assistenciatecnica #celular'}
+/* ---------- gerar um post ---------- */
+async function igMonta(slot,tema,ops){ops=ops||{};const d=new Date(slot*1000),p={id:igSlotId(d),ts:slot,tema,st:'rascunho',criadoEm:nowISO()};let dados='';
+  if(tema==='produto'){const it=ops.item||igPickProduto();if(!it)return igMonta(slot,'dica',ops);const cores=Object.keys(corEstDe(it));Object.assign(p,{ref:'it:'+it.id,titulo:it.nome,preco:money(it.preco),cores,foto:it.foto});dados='Produto: '+it.nome+'. Preço: '+money(it.preco)+'.'+(cores.length?' Cores disponíveis: '+cores.join(', ')+'.':'')+(it.categoria?' Categoria: '+it.categoria+'.':'')}
+  else if(tema==='reparo'){const b=ops.banco||igPickBanco();if(!b)return igMonta(slot,'loja',ops);Object.assign(p,{ref:'bc:'+b.id,fotos:[b.url],titulo:b.desc||'Conserto feito na nossa bancada'});dados='Descrição da foto: '+(b.desc||'conserto de celular feito na loja')+'.'}
+  else if(tema==='loja'){const i=ops.loja!=null?ops.loja:igPickLoja(),L=IG_LOJA[i];Object.assign(p,{ref:'lj:'+i,fotos:L.f,titulo:'Desde 2002 cuidando do seu celular'});dados=L.d+'.'}
+  else{const i=ops.dica!=null?ops.dica:igPickDica();if(i>=0){Object.assign(p,{dica:i,titulo:IG_DICAS[i][0],texto:IG_DICAS[i][1]});dados='Assunto: '+IG_DICAS[i][0]+' — '+IG_DICAS[i][1]}else{Object.assign(p,{titulo:'Cuide bem do seu celular',texto:'Use capa e película, carregador de qualidade e mantenha o sistema atualizado.'});dados='Crie uma dica nova e útil sobre cuidados com celular, diferente das recentes.'}}
+  p.legenda=igLegendaPadrao(p);
+  if(mode==='api'&&(await igInfoLoad()).ia&&!ops.semIA){try{const rec=igPosts().filter(x=>x.st!=='descartado').sort((a,b)=>b.ts-a.ts).slice(0,15).map(x=>x.titulo).join(' | ');
+    const j=await apiCall('ig_legenda',{tema,dados,recentes:rec});if(j.legenda)p.legenda=j.legenda;if((tema==='reparo'||tema==='loja')&&j.titulo)p.titulo=j.titulo;if(tema==='dica'&&p.dica==null&&j.titulo&&j.texto){p.titulo=j.titulo;p.texto=j.texto}}catch(e){if(e&&e.code==='login')throw e}}
+  return p}
+async function igRender(p){const du=await igDesenha(p);if(mode!=='api'){p.img=du;return p}const r=await apiCall('foto',{data:du});if(!r||!r.url)throw new Error('Falha ao enviar a imagem');p.img=r.url;return p}
+async function igSalvaNovo(p){await igRender(p);const old=byId('igposts',p.id);if(old&&old.st==='publicado')return;await save('igposts',p);
+  if(p.ref&&p.ref.startsWith('bc:')){const b=byId('igbanco',p.ref.slice(3));if(b)await save('igbanco',{...b,usos:num(b.usos)+1,ultUso:nowISO()})}}
+async function igPlanejar(dias){if(IGQ.busy)return;const now=Date.now(),alvo=[];
+  for(let k=0;k<dias;k++)for(const h of IG_SLOTS){const d=new Date();d.setDate(d.getDate()+k);d.setHours(h,0,0,0);if(d.getTime()<now+15*60000)continue;const ex=byId('igposts',igSlotId(d));if(ex)continue;alvo.push(d)}
+  if(!alvo.length){toast('Os próximos '+dias+' dias já estão planejados.');return}
+  try{for(let i=0;i<alvo.length;i++){IGQ.busy='Criando post '+(i+1)+' de '+alvo.length+'…';igBusyUpd();const d=alvo[i];const p=await igMonta(Math.floor(d.getTime()/1000),igTemaDo(d));await igSalvaNovo(p)}toast(alvo.length+' post(s) criados. Confira e aprove.')}
+  catch(e){toast('Parei: '+(e.message||e))}finally{IGQ.busy='';if(view==='instagram')render()}}
+function igBusyUpd(){const b=$('#igBusy');if(b){b.textContent=IGQ.busy;b.style.display=IGQ.busy?'':'none'}}
+/* ---------- tela ---------- */
+const igQuando=ts=>{const d=new Date(ts*1000);return d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','')+' · '+igPad(d.getHours())+':'+igPad(d.getMinutes())};
+const igImgSrc=p=>p.img||'';
+function igCard(p){const adm=igAdm(),st=p.st||'rascunho',fut=p.ts*1000>Date.now();const chipC={aprovado:'ok',publicado:'ok',erro:'bad',perdido:'bad'}[st]||'';
+  return '<div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column'+(st==='descartado'?';opacity:.55':'')+'"><div style="position:relative;background:#eee;aspect-ratio:4/5">'+(p.img?'<img src="'+esc(igImgSrc(p))+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">':'')+'</div>'+
+   '<div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center"><b>'+esc(igQuando(p.ts))+'</b><span class="chip">'+esc(IG_TEMAS[p.tema]||p.tema)+'</span></div>'+
+   '<span class="chip '+chipC+'" style="align-self:flex-start">'+esc(IG_ST[st]||st)+'</span>'+(p.erro&&(st==='erro'||st==='perdido')?'<div class="small" style="color:var(--bad,#c62828)">'+esc(p.erro)+'</div>':'')+
+   '<details><summary class="small" style="cursor:pointer">Ver legenda</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">'+esc(p.legenda||'')+'</div></details>'+
+   (st==='publicado'?(p.permalink?'<a class="btn ghost" target="_blank" rel="noopener" href="'+esc(p.permalink)+'">Ver no Instagram</a>':''):
+    adm?'<div class="tools" style="flex-wrap:wrap;margin-top:auto">'+(st==='rascunho'?'<button class="pri" data-act="igAprovar" data-id="'+esc(p.id)+'">Aprovar</button>':'')+(st==='aprovado'?'<button class="ghost" data-act="igDesaprovar" data-id="'+esc(p.id)+'">Desaprovar</button>':'')+
+     (st!=='publicando'?'<button class="ghost" data-act="igEditar" data-id="'+esc(p.id)+'">Editar</button><button class="ghost" data-act="igTrocar" data-id="'+esc(p.id)+'">Trocar</button>':'')+
+     ((st==='erro'||st==='perdido'||st==='rascunho'||st==='aprovado')&&igInfo&&igInfo.on?'<button class="ghost" data-act="igAgora" data-id="'+esc(p.id)+'">Publicar agora</button>':'')+
+     (st!=='descartado'&&st!=='publicando'?'<button class="ghost del" data-act="igDescartar" data-id="'+esc(p.id)+'">Descartar</button>':'<button class="ghost" data-act="igTrocar" data-id="'+esc(p.id)+'">Recriar</button>')+'</div>':'')+'</div></div>'}
+V.instagram={page(){if(mode==='api'&&!igInfo){igInfoLoad().then(()=>{if(view==='instagram')render()})}
+  const inf=igInfo||{},tab=(k,t)=>'<button class="'+(IGQ.tab===k?'pri':'ghost')+'" data-act="igTab" data-v="'+k+'">'+t+'</button>';
+  const pend=igPosts().filter(p=>p.st==='rascunho'&&p.ts*1000>Date.now()).length;
+  return '<div class="bar"><div><h2>Instagram</h2><p class="sub">3 posts por dia (7h, 12h e 18h). O sistema cria a imagem e a legenda; você aprova e ele publica sozinho no horário.</p></div><div class="tools">'+(igAdm()?'<button class="pri" data-act="igPlanejar">Planejar próximos 3 dias</button>':'')+'</div></div>'+
+   (mode==='api'&&igInfo&&!inf.on?'<div class="note" style="margin-bottom:12px"><b>Instagram ainda não conectado.</b> Você já pode criar e aprovar posts; para publicar, conecte a conta na aba <a href="#instagram" data-act="igTab" data-v="conexao">Conexão</a>.</div>':'')+
+   (mode==='api'&&igInfo&&inf.on?'<div class="small muted" style="margin-bottom:10px">Conectado como <b>@'+esc(inf.usuario||'')+'</b>'+(inf.tick?' · agendador ativo há '+Math.max(0,Math.round((Date.now()/1000-inf.tick)/60))+' min':'')+'</div>':'')+
+   '<div class="tools" style="margin:4px 0 12px;flex-wrap:wrap">'+tab('fila','Próximos posts'+(pend?' ('+pend+' para aprovar)':''))+tab('pub','Publicados')+tab('banco','Banco de fotos de reparos ('+(S.igbanco||[]).length+')')+(igAdm()?tab('conexao','Conexão e ajustes'):'')+'</div>'+
+   '<div id="igBusy" class="note" style="margin-bottom:12px;'+(IGQ.busy?'':'display:none')+'">'+esc(IGQ.busy)+'</div><div id="list">'+this.list()+'</div>'},
+ list(){const t=IGQ.tab;
+  if(t==='fila'||t==='pub'){const now=Date.now()/1000;const L=igPosts().filter(p=>t==='pub'?p.st==='publicado':(p.st!=='publicado'&&(p.ts>now-86400||p.st==='erro'))).sort((a,b)=>t==='pub'?b.ts-a.ts:a.ts-b.ts).slice(0,t==='pub'?60:200);
+   if(!L.length)return '<div class="card">'+empty(t==='pub'?'Nenhum post publicado ainda.':'Nenhum post planejado. Clique em “Planejar próximos 3 dias” para o sistema criar os posts.')+'</div>';
+   const R=L.filter(p=>p.st==='rascunho'&&p.ts>now);
+   return (t==='fila'&&R.length>1&&igAdm()?'<div class="tools" style="margin-bottom:10px"><button class="ghost" data-act="igAprovarTodos">Aprovar todos os '+R.length+' aguardando</button></div>':'')+'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px">'+L.map(igCard).join('')+'</div>'}
+  if(t==='banco'){const B=(S.igbanco||[]).slice().sort((a,b)=>String(b.em||'').localeCompare(String(a.em||'')));
+   return '<div class="card"><p style="margin-top:0">Envie fotos de consertos feitos na loja. O post das 18h usa uma foto por vez, começando pelas menos usadas. <b>Escreva o que foi feito</b> (ex.: “Troca de tela iPhone 12”), porque esse texto vira o título do post.</p><p class="small muted">Evite fotos que mostrem rosto de cliente, tela com conversas ou dados pessoais.</p><label class="btn pri" style="display:inline-flex;cursor:pointer">+ Enviar fotos<input type="file" id="igUp" accept="image/*" multiple style="display:none"></label></div>'+
+    (B.length?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">'+B.map(b=>'<div class="card" style="padding:0;overflow:hidden"><img src="'+esc(b.url)+'" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;display:block"><div style="padding:10px"><input data-igdesc="'+esc(b.id)+'" value="'+esc(b.desc||'')+'" placeholder="O que foi feito?" style="width:100%"><div class="small muted" style="margin-top:6px;display:flex;justify-content:space-between;align-items:center">Usada '+num(b.usos)+'x<button class="ghost del" style="min-height:28px" data-act="igBancoDel" data-id="'+esc(b.id)+'">Excluir</button></div></div></div>').join('')+'</div>':'<div class="card">'+empty('Nenhuma foto ainda. Enquanto o banco estiver vazio, o post das 18h usa fotos da loja.')+'</div>')}
+  if(t==='conexao'){const inf=igInfo||{},cx=(igCfg().catx||[]).join(', ');
+   return '<div class="card"><h3 style="margin-top:0">Conta do Instagram</h3>'+(inf.on?'<p>✅ Conectado como <b>@'+esc(inf.usuario||'')+'</b>'+(inf.tokdt?' desde '+esc(fdate(new Date(inf.tokdt*1000).toISOString())):'')+'. O acesso é renovado automaticamente.</p><button class="ghost del" data-act="igDesconectar">Desconectar</button>':
+    '<ol class="small" style="line-height:1.7;padding-left:18px"><li>No app do Instagram, a conta @pscelular precisa ser <b>profissional (Comercial)</b>: Configurações → Tipo de conta e ferramentas.</li><li>Em <b>developers.facebook.com</b> → Meus apps → abra o app da loja (o mesmo do WhatsApp) → <b>Adicionar produto</b> → <b>Instagram</b> → “API com login do Instagram”.</li><li>Em “Gerar tokens de acesso”, clique em <b>Adicionar conta</b>, entre com o Instagram da loja e depois em <b>Gerar token</b>.</li><li>Copie o token e cole abaixo. Ele fica guardado só no servidor do sistema.</li></ol>'+
+    '<form id="igTokF" class="tools" style="flex-wrap:wrap;align-items:flex-end"><label style="flex:1;min-width:260px">Token de acesso do Instagram<input name="tok" type="password" autocomplete="off" spellcheck="false" required></label><button class="pri">Conectar</button></form>')+'</div>'+
+    '<div class="card"><h3 style="margin-top:0">Agendador</h3><p class="small">O sistema publica no horário sempre que estiver aberto em algum computador ou com o totem ligado. Para garantir o post das 7h mesmo com tudo desligado, cadastre no cPanel da hospedagem → <b>Cron Jobs</b>, a cada 5 minutos, este comando:</p><input readonly value="'+esc(inf.cronCli||'')+'" onclick="this.select()" style="width:100%;font-family:monospace;font-size:12px"></div>'+
+    '<div class="card"><h3 style="margin-top:0">Produto do dia</h3><form id="igCfgF"><label>Categorias e subcategorias que NÃO entram (separadas por vírgula)<textarea name="catx" style="min-height:60px">'+esc(cx)+'</textarea></label><p class="small muted">Só entram produtos com foto, preço e estoque. Hoje: '+igProdutos().length+' produto(s) aptos.</p><button class="pri">Salvar</button></form></div>'}
+  return ''}};
+function igEditar(p){const isP=p.tema==='produto',isR=p.tema==='reparo',isL=p.tema==='loja';
+  openModal('<form id="f"><h3>Editar post · '+esc(igQuando(p.ts))+'</h3><div class="grid">'+
+   '<label>Tipo de post<select name="tema">'+Object.entries(IG_TEMAS).map(([k,v])=>opt(k,v,p.tema)).join('')+'</select></label>'+
+   (isP?'<label>Produto<select name="item">'+igProdutos().sort((a,b)=>String(a.nome).localeCompare(String(b.nome))).map(it=>opt(it.id,it.nome+' · '+money(it.preco),String(p.ref||'').slice(3))).join('')+'</select></label>':'')+
+   (isR?'<label>Foto do banco<select name="banco">'+(S.igbanco||[]).map(b=>opt(b.id,(b.desc||'sem descrição')+' · usada '+num(b.usos)+'x',String(p.ref||'').slice(3))).join('')+'</select></label>':'')+
+   (isL?'<label>Fotos da loja<select name="loja">'+IG_LOJA.map((l,i)=>opt(String(i),l.d,String(p.ref||'').slice(3))).join('')+'</select></label>':'')+
+   '<label class="full">'+(isP?'Nome na imagem':'Título na imagem')+'<input name="titulo" value="'+esc(p.titulo||'')+'" maxlength="90"></label>'+
+   (p.tema==='dica'?'<label class="full">Texto da dica na imagem<textarea name="texto" maxlength="220" style="min-height:60px">'+esc(p.texto||'')+'</textarea></label>':'')+
+   '<label class="full">Legenda<textarea name="legenda" maxlength="2200" style="min-height:180px">'+esc(p.legenda||'')+'</textarea></label></div>'+
+   '<p class="small muted">Mudou o tipo, o produto ou a foto? O post é recriado com imagem e legenda novas.</p><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar</button></div></form>',
+  async f=>{const d=fd(f);let n;try{
+    if(d.tema!==p.tema||(isP&&d.item!==String(p.ref||'').slice(3))||(isR&&d.banco!==String(p.ref||'').slice(3))||(isL&&d.loja!==String(p.ref||'').slice(3))){toast('Recriando o post…');
+      n=await igMonta(p.ts,d.tema,{item:isP&&d.tema==='produto'?byId('itens',d.item):null,banco:isR&&d.tema==='reparo'?byId('igbanco',d.banco):null,loja:isL&&d.tema==='loja'?+d.loja:null});n.st=p.st==='aprovado'?'aprovado':'rascunho'}
+    else{n={...p,titulo:String(d.titulo||'').trim(),legenda:String(d.legenda||'').trim(),editadoEm:nowISO()};if(p.tema==='dica')n.texto=String(d.texto||'').trim();if(n.st==='erro'||n.st==='perdido')n.st='rascunho'}
+    await igRender(n);await save('igposts',n);closeModal();render();toast('Post atualizado')}catch(e){toast('Não salvou: '+(e.message||e))}})}
+async function igUpload(files){let ok=0;for(const fl of files){IGQ.busy='Enviando foto '+(ok+1)+' de '+files.length+'…';igBusyUpd();try{const u=await fotoUp(fl,true);await save('igbanco',{id:'bc'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),url:u,desc:'',usos:0,em:nowISO()});ok++}catch(e){toast('Foto não enviada: '+(e.message||e))}}
+  IGQ.busy='';render();if(ok)toast(ok+' foto(s) no banco. Escreva o que foi feito em cada uma.')}
+async function igAcao(act,id,b){const p=id?byId('igposts',id):null;
+  switch(act){
+  case 'igTab':IGQ.tab=b.dataset.v;if(IGQ.tab==='conexao')await igInfoLoad(true);render();break;
+  case 'igPlanejar':igPlanejar(3);break;
+  case 'igAprovar':if(p){await save('igposts',{...p,st:'aprovado',aprovadoPor:(me&&me.nome)||'',aprovadoEm:nowISO()});render()}break;
+  case 'igAprovarTodos':{const now=Date.now()/1000;for(const x of igPosts().filter(x=>x.st==='rascunho'&&x.ts>now))await save('igposts',{...x,st:'aprovado',aprovadoPor:(me&&me.nome)||'',aprovadoEm:nowISO()});render();toast('Posts aprovados');break}
+  case 'igDesaprovar':if(p){await save('igposts',{...p,st:'rascunho'});render()}break;
+  case 'igDescartar':if(p){await save('igposts',{...p,st:'descartado'});render()}break;
+  case 'igEditar':if(p)igEditar(p);break;
+  case 'igTrocar':if(p){IGQ.busy='Criando outro post…';igBusyUpd();try{const n=await igMonta(p.ts,p.st==='descartado'?igTemaDo(new Date(p.ts*1000)):p.tema);await igRender(n);await save('igposts',n);toast('Post trocado')}catch(e){toast('Não deu: '+(e.message||e))}IGQ.busy='';render()}break;
+  case 'igAgora':if(p&&confirm('Publicar este post agora no Instagram?')){IGQ.busy='Publicando no Instagram…';igBusyUpd();try{await apiCall('ig_publicar',{id:p.id});toast('Publicado no Instagram ✅')}catch(e){toast(e.message||'Falha ao publicar')}IGQ.busy='';await sync();render()}break;
+  case 'igBancoDel':{const x=byId('igbanco',id);if(x&&confirm('Excluir esta foto do banco?')){await removeDoc('igbanco',id);render()}break}
+  case 'igDesconectar':if(confirm('Desconectar o Instagram? Os posts aprovados não serão publicados até conectar de novo.')){try{await apiCall('ig_conectar',{remover:1})}catch(e){}await igInfoLoad(true);render()}break}}
+
+document.addEventListener('change',async ev=>{const t=ev.target;
+  if(t.id==='igUp'&&t.files&&t.files.length){const fs=[...t.files];t.value='';igUpload(fs);return}
+  if(t.dataset&&t.dataset.igdesc){const b=byId('igbanco',t.dataset.igdesc);if(b){await save('igbanco',{...b,desc:t.value.trim()});toast('Descrição salva')}}});
 /* --- Compra e venda de usados --- */
 const US_EST=['Novo / lacrado','Ótimo (sem marcas)','Bom (marcas leves)','Regular (marcas visíveis)','Com defeito'];
 const US_STV={disp:'Disponível',neg:'Negociando',vend:'Vendido',desist:'Desistiu'},US_STC={proc:'Procurando',aten:'Atendido',desist:'Desistiu'};
@@ -2091,7 +2264,7 @@ document.addEventListener('click',async ev=>{
   case 'bell':{const pnl=$('#bellP');if(pnl.parentNode!==document.body)document.body.appendChild(pnl);const abre=pnl.style.display==='none';
     if(abre){const r=b.getBoundingClientRect();pnl.style.position='fixed';pnl.style.top=Math.round(r.bottom+8)+'px';pnl.style.right=Math.max(8,Math.round(window.innerWidth-r.right))+'px';pnl.style.zIndex='200';pnl.style.maxHeight='calc(100vh - '+Math.round(r.bottom+24)+'px)'}
     pnl.style.display=abre?'block':'none';if(abre)bellUpd();break}
-  case 'notifOpen':{const nt=S.notif.find(x=>x.id===id);$('#bellP').style.display='none';if(nt){if(!nt.lido)await save('notif',{...nt,lido:true,lidoPor:myId||''});const o=byId('os',nt.osId);if(o)osForm(o);else toast('O.S. não encontrada.')}break}
+  case 'notifOpen':{const nt=S.notif.find(x=>x.id===id);$('#bellP').style.display='none';if(nt){if(!nt.lido)await save('notif',{...nt,lido:true,lidoPor:myId||''});if(nt.tipo==='ig'){location.hash='#instagram';break}const o=byId('os',nt.osId);if(o)osForm(o);else toast('O.S. não encontrada.')}break}
   case 'notifAll':{for(const nt of S.notif.filter(x=>!x.lido))await save('notif',{...nt,lido:true,lidoPor:myId||''});bellUpd();break}
   case 'osLink':{let o=byId('os',id);o=await osTrk(o);const u=trkUrl(o),c=byId('clientes',o.clienteId)||{},tel=String(c.telefone||'').replace(/\D/g,''),txt='Olá'+(c.nome?' '+c.nome.split(' ')[0]:'')+'! Acompanhe a sua O.S. nº '+o.num+' na '+(cfg('fantasia')||'PS Celular')+' pelo link (você também pode aprovar o orçamento por ele):\n'+u;
     openModal('<h3>Link de acompanhamento — OS '+esc(o.num)+'</h3><p class="small muted">Link exclusivo desta O.S. O cliente vê o andamento, o orçamento e pode aprovar com assinatura.</p><input id="trkU" readonly value="'+esc(u)+'" style="width:100%" onclick="this.select()"><div class="foot"><button type="button" data-act="close">Fechar</button><button type="button" data-act="copy" data-src="trkU">Copiar link</button><a class="btn" target="_blank" rel="noopener" href="'+esc(u)+'">Abrir</a>'+(tel?'<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/'+(tel.length<=11?'55':'')+esc(tel)+'?text='+encodeURIComponent(txt)+'">Enviar no WhatsApp</a>':'')+'</div>');break}
@@ -2184,6 +2357,7 @@ document.addEventListener('click',async ev=>{
   case 'pcWa':{const t=pcTexto();if(!t){toast('O pedido está vazio.');break}try{await navigator.clipboard.writeText(t);toast('Pedido copiado: cole no WhatsApp do fornecedor')}catch(e){openModal('<h3>Pedido</h3><textarea style="width:100%;min-height:300px">'+esc(t)+'</textarea><div class="foot"><button class="pri" data-act="close">Fechar</button></div>')}break}
   case 'pcPrint':{const t=pcTexto();if(!t){toast('O pedido está vazio.');break}printDoc('pedido-capas.html','<!doctype html><html><head><meta charset="utf-8"><title>Pedido de capas</title><style>body{font:13px Arial;margin:14mm}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:5px 8px;text-align:left}th{background:#eee}</style></head><body><h1>Pedido de capas veludo · '+esc(cfg('fantasia')||'PS Celular')+'</h1><p>'+esc(fdate(today()))+'</p><table><thead><tr><th>Modelo</th><th>Cores e quantidades</th><th>Total</th></tr></thead><tbody>'+pcItens().map(it=>{const e=Object.entries(pcPed(it)).filter(([,v])=>num(v)>0);if(!e.length)return '';return '<tr><td>'+esc(it.nome)+'</td><td>'+e.map(([c,v])=>dec(v)+' '+esc(c)).join(', ')+'</td><td>'+dec(e.reduce((a,[,v])=>a+num(v),0))+'</td></tr>'}).join('')+'</tbody></table></body></html>');break}
   case 'ifLimpa':IF.cat=IF.sub=IF.mar=IF.est='';render();break;
+  case 'igTab':case 'igPlanejar':case 'igAprovar':case 'igAprovarTodos':case 'igDesaprovar':case 'igDescartar':case 'igEditar':case 'igTrocar':case 'igAgora':case 'igBancoDel':case 'igDesconectar':ev.preventDefault();await igAcao(a,id,b);break;
   case 'usTab':USQ.tab=b.dataset.v;render();break;case 'usNovo':usForm(null,b.dataset.v);break;case 'usEd':usForm(byId('usados',id));break;
   case 'usDel':{const u=byId('usados',id);if(u&&confirm('Excluir este registro?')){await removeDoc('usados',id);closeModal();render()}break}
   case 'scNovo':scForm();break;case 'scEd':scForm(byId('sucatas',id));break;case 'scEtq':{const a=byId('sucatas',id);if(a)scEtq(a);break}
@@ -2239,6 +2413,8 @@ document.addEventListener('click',async ev=>{
 document.addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target;
   if(f.id==='loginF'){const d=fd(f);$('#loginErr').textContent='';try{const j=await apiCall('login',{usuario:d.usuario,senha:d.senha});me=j.me;f.reset();await startApi()}catch(e){$('#loginErr').textContent=(e&&e.message)||'Não foi possível entrar'}return}
   if(f.id==='senhaF'){const d=fd(f);try{await apiCall('senha',d);f.reset();toast('Senha alterada')}catch(e){apiErr(e)}return}
+  if(f.id==='igTokF'){const btn=f.querySelector('button');btn.disabled=true;try{const j=await apiCall('ig_conectar',{token:f.elements.tok.value.trim()});f.reset();toast('Instagram conectado: @'+(j.usuario||''));await igInfoLoad(true);render()}catch(e){toast(e.message||'Não conectou')}btn.disabled=false;return}
+  if(f.id==='igCfgF'){const cx=String(fd(f).catx||'').split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);try{await saveCfg({...S.cfg,ig:{...((S.cfg&&S.cfg.ig)||{}),catx:cx}});toast('Ajustes salvos');render()}catch(e){}return}
   if(f.id==='cfg'){try{await saveCfg({...S.cfg,...fd(f)});toast('Dados da empresa salvos')}catch(e){}return}
   if(onSubmit){const btn=f.querySelector('button.pri');if(btn)btn.disabled=true;try{await onSubmit(f)}catch(e){}if(btn)btn.disabled=false}});
 document.addEventListener('input',ev=>{const t=ev.target;
