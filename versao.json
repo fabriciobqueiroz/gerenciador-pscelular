@@ -1,10 +1,10 @@
 {
- "versao": "1.34.4",
+ "versao": "1.34.5",
  "data": "2026-12-16",
  "novidades": [
+  "Prévia do site novo em /site-novo.html",
   "Ícone da aba do sistema redondo, sem fundo",
-  "Totem: reforço para a tela não apagar (com sinal verde ao lado do relógio)",
-  "Produtos: filtros por categoria, subcategoria, marca e estoque"
+  "Totem: reforço para a tela não apagar (com sinal verde ao lado do relógio)"
  ],
  "arquivos": [
   "index.html",
@@ -15,6 +15,7 @@
   "acompanhar.php",
   "nfse_lib.php",
   "nfce_lib.php",
-  "totem.php"
+  "totem.php",
+  "site-novo.html"
  ]
 }
