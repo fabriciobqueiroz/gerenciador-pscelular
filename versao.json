@@ -1,10 +1,10 @@
 {
- "versao": "1.36.1",
+ "versao": "1.36.2",
  "data": "2026-12-16",
  "novidades": [
+  "Cores: escolha em quais categorias/subcategorias a função fica ativa (botão 🎨 Cores em Produtos)",
   "Totem se atualiza sozinho quando há versão nova",
-  "Capa veludo: estoque por cor (cadastro, PDV, O.S., entrada e totem)",
-  "Produtos: cores disponíveis (bolinhas), mostradas no totem"
+  "Capa veludo: estoque por cor (cadastro, PDV, O.S., entrada e totem)"
  ],
  "arquivos": [
   "index.html",
