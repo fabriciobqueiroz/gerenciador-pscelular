@@ -224,6 +224,10 @@ function igConectar(PDO $pdo, string $t, string $idInf, string $base): array {
       if ($ok) foreach (($jj['data'] ?? []) as $pg) { $iba = $pg['instagram_business_account'] ?? null; if ($iba && ($idInf === '' || $iba['id'] === $idInf)) { $uid = (string)$iba['id']; $user = (string)($iba['username'] ?? ''); $fbPg = $pg; break; } }
       if (!$fbPg && $ok && count($jj['data'] ?? []) === 1) $fbPg = $jj['data'][0];
       if ($uid === '' && $idInf !== '') { [$ok, $jj, $m] = igHttp('GET', IG_FB . '/' . $idInf . '?fields=id,username', $t); if ($ok && !empty($jj['id'])) { $uid = (string)$jj['id']; $user = (string)($jj['username'] ?? ''); } }
+      if ($uid === '' && $fbPg && !empty($fbPg['access_token']) && igKv($pdo, 'ig_tok') !== '') {
+        igKvSet($pdo, 'fb_page_id', (string)$fbPg['id']); igKvSet($pdo, 'fb_page_nome', (string)($fbPg['name'] ?? '')); igKvSet($pdo, 'fb_page_tok', (string)$fbPg['access_token']); igKvSet($pdo, 'soc_init', '');
+        return ['ok' => true, 'on' => true, 'usuario' => igKv($pdo, 'ig_user'), 'tipo' => 'BUSINESS', 'fb' => (string)($fbPg['name'] ?? '')];
+      }
       if ($uid === '') return ['erro' => 'Token aceito, mas não encontrei a conta do Instagram. Preencha também o número da conta (aparece embaixo de "pscelular" no painel da Meta).' . (!empty($m) ? ' Detalhe: ' . $m : '')];
       $h = curl_init(IG_FB . '/debug_token?input_token=' . rawurlencode($t) . '&access_token=' . rawurlencode($t)); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20]); $dj = json_decode((string)curl_exec($h), true); curl_close($h);
       $exp = (int)($dj['data']['expires_at'] ?? $dj['data']['data_access_expires_at'] ?? 0);
