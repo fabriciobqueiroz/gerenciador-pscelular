@@ -34,6 +34,8 @@ section{padding:110px 0}
 .top .logo img{height:40px;width:auto}
 .top nav{display:flex;gap:26px;margin-left:auto}.top nav a{text-decoration:none;font-size:15px;color:var(--txt)}.top nav a:hover{color:var(--ink)}
 .top .btn{padding:9px 18px;font-size:15px}
+.igh{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--ink)}.igh:hover{background:var(--soft)}.igh svg{width:24px;height:24px}
+@media (max-width:1000px){.igh{margin-left:auto}}
 .open{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mut)}
 .open i{width:8px;height:8px;border-radius:50%;background:var(--mut)}
 .open.on{color:var(--ok)}.open.on i{background:var(--ok);box-shadow:0 0 0 4px #1e8e4e22}
@@ -126,6 +128,7 @@ section{padding:110px 0}
 footer{border-top:1px solid var(--line);padding:36px 0 44px;font-size:14px;color:var(--mut)}
 footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
 footer img{height:32px;width:auto}
+.igf{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:600}.igf svg{width:22px;height:22px;color:#d6249f}
 
 .wa{position:fixed;right:22px;bottom:22px;z-index:40;width:60px;height:60px;border-radius:50%;background:#25D366;display:grid;place-items:center;box-shadow:0 12px 28px -10px #0007}
 .wa svg{width:32px;height:32px;color:#fff}
@@ -168,6 +171,7 @@ footer img{height:32px;width:auto}
  <symbol id="t-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
  <symbol id="t-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
  <symbol id="t-cnpj" viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 21v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+ <symbol id="ig" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/></symbol>
  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 22s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
 </svg>
 
@@ -175,7 +179,7 @@ footer img{height:32px;width:auto}
  <div class="wrap">
   <a class="logo" href="#inicio" aria-label="PS Celular, início"><img src="site-logo.webp" alt="PS Celular · O pronto-socorro do seu celular" width="760" height="184"></a>
   <nav aria-label="Principal"><a href="#servicos">Serviços</a><a href="#laboratorio">Laboratório</a><a href="#acompanhar">Acompanhar conserto</a><a href="#loja">A loja</a><a href="#onde">Onde estamos</a></nav>
-  <a class="btn red" href="https://wa.me/551733530880" target="_blank" rel="noopener"><svg><use href="#wa"/></svg><span>WhatsApp</span></a>
+  <a class="igh" href="https://www.instagram.com/pscelular/" target="_blank" rel="noopener" aria-label="Instagram da PS Celular"><svg><use href="#ig"/></svg></a><a class="btn red" href="https://wa.me/551733530880" target="_blank" rel="noopener"><svg><use href="#wa"/></svg><span>WhatsApp</span></a>
  </div>
 </header>
 
@@ -185,7 +189,7 @@ footer img{height:32px;width:auto}
   <div class="txt">
    <span class="open" data-open><i></i><span>Horário de funcionamento</span></span>
    <h1 id="h1">O pronto-socorro do seu <em>celular</em>.</h1>
-   <p class="lead">Conserto de celulares, tablets e smartwatches com laboratório próprio, orçamento antes de qualquer serviço e garantia por escrito.</p>
+   <p class="lead">Desde 2002 consertando celulares, tablets e smartwatches em Rio Preto, com laboratório próprio, orçamento antes de qualquer serviço e garantia por escrito.</p>
    <div class="ctas">
     <a class="btn red" href="https://wa.me/551733530880?text=Ol%C3%A1!%20Quero%20um%20or%C3%A7amento%20para%20o%20meu%20aparelho." target="_blank" rel="noopener"><svg><use href="#wa"/></svg>Pedir orçamento</a>
     <a class="btn lite" href="#acompanhar">Acompanhar meu conserto</a>
@@ -287,7 +291,7 @@ footer img{height:32px;width:auto}
    <div><svg><use href="#t-eye"/></svg><h3>Orçamento antes</h3><p>Nada é feito sem a sua aprovação.</p></div>
    <div><svg><use href="#shield"/></svg><h3>Garantia por escrito</h3><p>Termo de garantia impresso em todo conserto.</p></div>
    <div><svg><use href="#t-doc"/></svg><h3>Nota fiscal</h3><p>Emitimos nota de serviço e de produto.</p></div>
-   <div><svg><use href="#t-cnpj"/></svg><h3>Empresa registrada</h3><p>CNPJ 05.209.926/0001-05</p></div>
+   <div><svg><use href="#t-cnpj"/></svg><h3>Desde 2002</h3><p>Mais de 20 anos atendendo Rio Preto. CNPJ 05.209.926/0001-05.</p></div>
   </div>
   <div class="reviews"><div><div class="st" aria-hidden="true">★★★★★</div><b>Veja o que nossos clientes dizem</b><p>Leia as avaliações da PS Celular no Google.</p></div><a class="btn lite" href="https://www.google.com/maps/search/?api=1&amp;query=PS%20Celular%20Rua%20Jos%C3%A9%20Bonif%C3%A1cio%20469%20S%C3%A3o%20Jos%C3%A9%20do%20Rio%20Preto" target="_blank" rel="noopener">Ver avaliações no Google</a></div>
  </div>
@@ -301,6 +305,7 @@ footer img{height:32px;width:auto}
     <dt>Endereço</dt><dd>Rua José Bonifácio, 469 · Vila Ercília<br>São José do Rio Preto · SP · 15013-150</dd>
     <dt>Telefone</dt><dd><a href="tel:+551733530880">(17) 3353-0880</a></dd>
     <dt>WhatsApp</dt><dd><a href="https://wa.me/551733530880" target="_blank" rel="noopener">(17) 3353-0880</a></dd>
+    <dt>Instagram</dt><dd><a href="https://www.instagram.com/pscelular/" target="_blank" rel="noopener">@pscelular</a></dd>
     <dt>Horário</dt><dd><table class="hrs" id="hrs"><tr data-d="1"><td>Segunda a sexta</td><td>8h às 18h</td></tr><tr data-d="6"><td>Sábado</td><td>9h ao meio-dia</td></tr><tr data-d="0"><td>Domingo</td><td>Fechado</td></tr></table></dd>
     <dt>Agora</dt><dd><span class="open" data-open><i></i><span></span></span></dd>
    </dl>
@@ -317,7 +322,7 @@ footer img{height:32px;width:auto}
 <footer>
  <div class="wrap">
   <img src="site-logo.webp" alt="PS Celular" width="760" height="184" loading="lazy">
-  <span>F &amp; R Comércio de Aparelhos de Telecomunicações Ltda · CNPJ 05.209.926/0001-05</span>
+  <a class="igf" href="https://www.instagram.com/pscelular/" target="_blank" rel="noopener" aria-label="Instagram da PS Celular"><svg><use href="#ig"/></svg>@pscelular</a><span>Desde 2002 · F &amp; R Comércio de Aparelhos de Telecomunicações Ltda · CNPJ 05.209.926/0001-05</span>
  </div>
 </footer>
 <a class="wa" href="https://wa.me/551733530880" target="_blank" rel="noopener" aria-label="Chamar no WhatsApp"><svg><use href="#wa"/></svg></a>
