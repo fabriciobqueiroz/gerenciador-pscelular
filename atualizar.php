@@ -10,7 +10,7 @@ header('X-Content-Type-Options: nosniff');
 if (!defined('GH_REPO')) define('GH_REPO', 'fabriciobqueiroz/gerenciador-pscelular');
 if (!defined('GH_BRANCH')) define('GH_BRANCH', 'main');
 if (!defined('GH_API')) define('GH_API', 'https://api.github.com');
-const PERMITIDOS = ['index.html' => '<!DOCTYPE html', 'api.php' => 'GF-API', 'atualizar.php' => 'GF-UPD', 'webhook.php' => 'GF-WH', 'privacidade.html' => 'GF-PRIV', 'acompanhar.php' => 'GF-ACOMP', 'nfse_lib.php' => 'GF-NFSE', 'nfce_lib.php' => 'GF-NFCE', 'totem.php' => 'GF-TOTEM', 'site-novo.html' => 'GF-SITE'];
+const PERMITIDOS = ['index.html' => '<!DOCTYPE html', 'api.php' => 'GF-API', 'atualizar.php' => 'GF-UPD', 'webhook.php' => 'GF-WH', 'privacidade.html' => 'GF-PRIV', 'acompanhar.php' => 'GF-ACOMP', 'nfse_lib.php' => 'GF-NFSE', 'nfce_lib.php' => 'GF-NFCE', 'totem.php' => 'GF-TOTEM', 'site-novo.html' => 'GF-SITE', 'site-logo.webp' => '', 'site-tour.mp4' => '', 'site-tour.jpg' => '', 'site-lab.webp' => '', 'site-lab2.webp' => '', 'site-atendimento.webp' => '', 'site-loja.webp' => '', 'site-vitrine.webp' => '', 'site-espera.webp' => ''];
 
 function out(array $d, int $code = 200): void { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 if (($_SERVER['HTTP_X_GF'] ?? '') !== '1' || $_SERVER['REQUEST_METHOD'] !== 'POST') out(['erro' => 'Requisição inválida'], 400);
@@ -67,7 +67,7 @@ if ($acao === 'aplicar') {
   $novos = [];
   foreach ($lista as $arq) {
     [$code, $body] = gh($arq);
-    if ($code !== 200 || strlen($body) < 200 || strpos($body, PERMITIDOS[$arq]) === false) out(['erro' => 'Download inválido de ' . $arq . ' — nada foi alterado'], 502);
+    if ($code !== 200 || strlen($body) < 200 || (PERMITIDOS[$arq] !== '' && strpos($body, PERMITIDOS[$arq]) === false)) out(['erro' => 'Download inválido de ' . $arq . ' — nada foi alterado'], 502);
     $novos[$arq] = $body;
   }
   foreach ($novos as $arq => $body) {

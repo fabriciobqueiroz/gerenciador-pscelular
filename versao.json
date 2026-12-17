@@ -1,10 +1,10 @@
 {
- "versao": "1.34.5",
+ "versao": "1.34.6",
  "data": "2026-12-16",
  "novidades": [
+  "Prévia do site novo: versão 2 (estilo branco, com fotos da loja)",
   "Prévia do site novo em /site-novo.html",
-  "Ícone da aba do sistema redondo, sem fundo",
-  "Totem: reforço para a tela não apagar (com sinal verde ao lado do relógio)"
+  "Ícone da aba do sistema redondo, sem fundo"
  ],
  "arquivos": [
   "index.html",
@@ -16,6 +16,15 @@
   "nfse_lib.php",
   "nfce_lib.php",
   "totem.php",
-  "site-novo.html"
+  "site-novo.html",
+  "site-logo.webp",
+  "site-tour.mp4",
+  "site-tour.jpg",
+  "site-lab.webp",
+  "site-lab2.webp",
+  "site-atendimento.webp",
+  "site-loja.webp",
+  "site-vitrine.webp",
+  "site-espera.webp"
  ]
 }
