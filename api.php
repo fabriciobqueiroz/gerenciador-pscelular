@@ -480,7 +480,7 @@ switch ($a) {
   case 'ig_info': {
     if (!function_exists('igKv')) out(['erro' => 'Atualize o sistema'], 500);
     $on = igKv($pdo, 'ig_tok') !== ''; $r = ['ok' => true, 'on' => $on, 'usuario' => igKv($pdo, 'ig_user'), 'tokdt' => (int)igKv($pdo, 'ig_tokdt'), 'tick' => (int)igKv($pdo, 'ig_tick'), 'tokexp' => (int)igKv($pdo, 'ig_tokexp'), 'fb' => igKv($pdo, 'fb_page_nome'), 'socTick' => (int)igKv($pdo, 'soc_tick'), 'socErro' => igKv($pdo, 'soc_erro'),
-      'tt' => igKv($pdo, 'tt_tok') !== '', 'ttUser' => igKv($pdo, 'tt_user'), 'ttChaves' => igKv($pdo, 'tt_ck') !== '' && igKv($pdo, 'tt_cs') !== '', 'ttAuto' => igKv($pdo, 'tt_auto') === '1', 'ttVerif' => igKv($pdo, 'tt_verif'), 'ia' => kvGet($pdo, 'ia_key') !== ''];
+      'tt' => igKv($pdo, 'tt_tok') !== '', 'ttUser' => igKv($pdo, 'tt_user'), 'ttChaves' => igKv($pdo, 'tt_ck') !== '' && igKv($pdo, 'tt_cs') !== '', 'ttAuto' => igKv($pdo, 'tt_auto') === '1', 'ttVerif' => igKv($pdo, 'tt_verif'), 'fbSecret' => igKv($pdo, 'fb_app_secret') !== '', 'ia' => kvGet($pdo, 'ia_key') !== ''];
     if ($isAdmin) { $k = igKv($pdo, 'ig_cronk'); if ($k === '') { $k = bin2hex(random_bytes(12)); igKvSet($pdo, 'ig_cronk', $k); }
       $r['cronCli'] = 'php -q ' . __DIR__ . '/ig-cron.php'; $r['cronUrl'] = rtrim(igKv($pdo, 'ig_base') ?: ('https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/')), '/') . '/ig-cron.php?k=' . $k; }
     out($r);
@@ -489,29 +489,9 @@ switch ($a) {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     if (!empty($in['remover'])) { foreach (['ig_tok', 'ig_uid', 'ig_user', 'ig_tokdt', 'ig_tokexp', 'fb_page_id', 'fb_page_nome', 'fb_page_tok'] as $k) igKvSet($pdo, $k, ''); out(['ok' => true, 'on' => false]); }
     $t = trim((string)($in['token'] ?? '')); if (!preg_match('/^[A-Za-z0-9_\-\.|]{40,600}$/', $t)) out(['erro' => 'Token inválido. Copie o token de acesso completo gerado no painel da Meta.'], 400);
-    $idInf = preg_replace('/\D/', '', (string)($in['igid'] ?? '')); $exp = 0;
-    if (strncmp($t, 'EAA', 3) === 0) {
-      $uid = ''; $user = '';
-      $fbPg = null;
-      [$ok, $jj] = igHttp('GET', IG_FB . '/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=50', $t);
-      if ($ok) foreach (($jj['data'] ?? []) as $pg) { $iba = $pg['instagram_business_account'] ?? null; if ($iba && ($idInf === '' || $iba['id'] === $idInf)) { $uid = (string)$iba['id']; $user = (string)($iba['username'] ?? ''); $fbPg = $pg; break; } }
-      if (!$fbPg && $ok && count($jj['data'] ?? []) === 1) $fbPg = $jj['data'][0];
-      if ($uid === '' && $idInf !== '') { [$ok, $jj, $m] = igHttp('GET', IG_FB . '/' . $idInf . '?fields=id,username', $t); if ($ok && !empty($jj['id'])) { $uid = (string)$jj['id']; $user = (string)($jj['username'] ?? ''); } }
-      if ($uid === '') out(['erro' => 'Token aceito, mas não encontrei a conta do Instagram. Preencha também o número da conta (aparece embaixo de "pscelular" no painel da Meta).' . (!empty($m) ? ' Detalhe: ' . $m : '')], 400);
-      $h = curl_init(IG_FB . '/debug_token?input_token=' . rawurlencode($t) . '&access_token=' . rawurlencode($t)); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20]); $dj = json_decode((string)curl_exec($h), true); curl_close($h);
-      $exp = (int)($dj['data']['expires_at'] ?? $dj['data']['data_access_expires_at'] ?? 0);
-      $j = ['user_id' => $uid, 'username' => $user, 'account_type' => 'BUSINESS'];
-      if ($fbPg && !empty($fbPg['access_token'])) { igKvSet($pdo, 'fb_page_id', (string)$fbPg['id']); igKvSet($pdo, 'fb_page_nome', (string)($fbPg['name'] ?? '')); igKvSet($pdo, 'fb_page_tok', (string)$fbPg['access_token']); }
-      else { igKvSet($pdo, 'fb_page_id', ''); igKvSet($pdo, 'fb_page_nome', ''); igKvSet($pdo, 'fb_page_tok', ''); }
-    } else {
-      [$ok, $j, $m] = igHttp('GET', IG_API . '/me?fields=user_id,username,account_type', $t);
-      if (!$ok || empty($j['user_id'])) out(['erro' => 'O Instagram não aceitou o token: ' . $m], 400);
-    }
     $host = (string)($_SERVER['HTTP_HOST'] ?? ''); if (!preg_match('/^[a-z0-9.\-]+$/i', $host)) out(['erro' => 'Endereço do sistema inválido'], 400);
-    igKvSet($pdo, 'ig_tok', $t); igKvSet($pdo, 'ig_uid', (string)$j['user_id']); igKvSet($pdo, 'ig_user', (string)($j['username'] ?? '')); igKvSet($pdo, 'ig_tokdt', (string)time()); igKvSet($pdo, 'ig_tokexp', (string)$exp);
-    igKvSet($pdo, 'ig_base', 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/'));
-    igKvSet($pdo, 'soc_init', '');
-    out(['ok' => true, 'on' => true, 'usuario' => (string)($j['username'] ?? ''), 'tipo' => (string)($j['account_type'] ?? ''), 'fb' => igKv($pdo, 'fb_page_nome')]);
+    $r = igConectar($pdo, $t, (string)($in['igid'] ?? ''), 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/'));
+    if (!empty($r['erro'])) out($r, 400); out($r);
   }
   case 'ig_publicar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
@@ -522,6 +502,20 @@ switch ($a) {
     [$ok, $m] = igPublicarDoc($pdo, $id, $d);
     if (!$ok) out(['erro' => $m], 502);
     out(['ok' => true]);
+  }
+  case 'fb_segredo': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!empty($in['remover'])) { igKvSet($pdo, 'fb_app_secret', ''); out(['ok' => true]); }
+    $sg = trim((string)($in['segredo'] ?? '')); if (!preg_match('/^[a-f0-9]{32}$/i', $sg)) out(['erro' => 'Chave secreta inválida: ela tem 32 letras e números (Configurações do app → Básico → Chave secreta do app).'], 400);
+    igKvSet($pdo, 'fb_app_secret', $sg); out(['ok' => true]);
+  }
+  case 'fb_auth': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (igKv($pdo, 'fb_app_secret') === '') out(['erro' => 'Cole primeiro a chave secreta do app'], 400);
+    $host = (string)($_SERVER['HTTP_HOST'] ?? ''); if (!preg_match('/^[a-z0-9.\-]+$/i', $host)) out(['erro' => 'Endereço inválido'], 400);
+    $red = 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/fb.php'; $st = bin2hex(random_bytes(16));
+    igKvSet($pdo, 'fb_state', $st . '|' . (time() + 900)); igKvSet($pdo, 'fb_redir', $red);
+    out(['ok' => true, 'url' => 'https://www.facebook.com/v26.0/dialog/oauth?' . http_build_query(['client_id' => FB_APP_ID, 'config_id' => FB_CONFIG_ID, 'redirect_uri' => $red, 'response_type' => 'code', 'override_default_response_type' => 'true', 'state' => $st])]);
   }
   case 'soc_sync': {
     if (igKv($pdo, 'ig_tok') === '') out(['erro' => 'Conecte o Instagram/Facebook primeiro'], 400);

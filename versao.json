@@ -1,5 +1,5 @@
 {
- "versao": "1.41.0",
+ "versao": "1.41.1",
  "data": "2026-12-16",
  "novidades": [
   "Posts também na página do Facebook, tela de Comentários (Instagram + Facebook) e envio aos rascunhos do TikTok",
@@ -34,6 +34,7 @@
   "ig_lib.php",
   "ig-cron.php",
   "ig-figtree.woff2",
-  "tiktok.php"
+  "tiktok.php",
+  "fb.php"
  ]
 }

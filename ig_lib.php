@@ -2,6 +2,8 @@
 // GF-IGLIB — publicação agendada no Instagram (API oficial, Instagram Login)
 if (!defined('IG_API')) define('IG_API', 'https://graph.instagram.com/v26.0');
 if (!defined('IG_FB')) define('IG_FB', 'https://graph.facebook.com/v26.0');
+if (!defined('FB_APP_ID')) define('FB_APP_ID', '1184597783906176');
+if (!defined('FB_CONFIG_ID')) define('FB_CONFIG_ID', '1170639275326269');
 // Token "IG..." (login do Instagram) usa graph.instagram.com; token "EAA..." (login do Facebook) usa graph.facebook.com
 function igApi(string $tok): string { return strncmp($tok, 'EAA', 3) === 0 ? IG_FB : IG_API; }
 
@@ -211,4 +213,29 @@ function socResponder(PDO $pdo, string $id, string $txt, string $quem): array {
   if (!$ok) return [false, ($d['rede'] === 'ig' ? 'Instagram' : 'Facebook') . ': ' . $m];
   $d['respondido'] = true; $d['nossas'] = array_merge($d['nossas'] ?? [], [['texto' => $txt, 'em' => gmdate('Y-m-d\TH:i:s\Z'), 'por' => $quem]]);
   igSaveDoc($pdo, 'soccom', $id, $d); return [true, 'Resposta publicada'];
+}
+
+function igConectar(PDO $pdo, string $t, string $idInf, string $base): array {
+  $idInf = preg_replace('/\D/', '', $idInf); if ($idInf === '') $idInf = igKv($pdo, 'ig_uid'); $exp = 0; $m = '';
+    if (strncmp($t, 'EAA', 3) === 0) {
+      $uid = ''; $user = '';
+      $fbPg = null;
+      [$ok, $jj] = igHttp('GET', IG_FB . '/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=50', $t);
+      if ($ok) foreach (($jj['data'] ?? []) as $pg) { $iba = $pg['instagram_business_account'] ?? null; if ($iba && ($idInf === '' || $iba['id'] === $idInf)) { $uid = (string)$iba['id']; $user = (string)($iba['username'] ?? ''); $fbPg = $pg; break; } }
+      if (!$fbPg && $ok && count($jj['data'] ?? []) === 1) $fbPg = $jj['data'][0];
+      if ($uid === '' && $idInf !== '') { [$ok, $jj, $m] = igHttp('GET', IG_FB . '/' . $idInf . '?fields=id,username', $t); if ($ok && !empty($jj['id'])) { $uid = (string)$jj['id']; $user = (string)($jj['username'] ?? ''); } }
+      if ($uid === '') return ['erro' => 'Token aceito, mas não encontrei a conta do Instagram. Preencha também o número da conta (aparece embaixo de "pscelular" no painel da Meta).' . (!empty($m) ? ' Detalhe: ' . $m : '')];
+      $h = curl_init(IG_FB . '/debug_token?input_token=' . rawurlencode($t) . '&access_token=' . rawurlencode($t)); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20]); $dj = json_decode((string)curl_exec($h), true); curl_close($h);
+      $exp = (int)($dj['data']['expires_at'] ?? $dj['data']['data_access_expires_at'] ?? 0);
+      $j = ['user_id' => $uid, 'username' => $user, 'account_type' => 'BUSINESS'];
+      if ($fbPg && !empty($fbPg['access_token'])) { igKvSet($pdo, 'fb_page_id', (string)$fbPg['id']); igKvSet($pdo, 'fb_page_nome', (string)($fbPg['name'] ?? '')); igKvSet($pdo, 'fb_page_tok', (string)$fbPg['access_token']); }
+      else { igKvSet($pdo, 'fb_page_id', ''); igKvSet($pdo, 'fb_page_nome', ''); igKvSet($pdo, 'fb_page_tok', ''); }
+    } else {
+      [$ok, $j, $m] = igHttp('GET', IG_API . '/me?fields=user_id,username,account_type', $t);
+      if (!$ok || empty($j['user_id'])) return ['erro' => 'O Instagram não aceitou o token: ' . $m];
+    }
+    igKvSet($pdo, 'ig_tok', $t); igKvSet($pdo, 'ig_uid', (string)$j['user_id']); igKvSet($pdo, 'ig_user', (string)($j['username'] ?? '')); igKvSet($pdo, 'ig_tokdt', (string)time()); igKvSet($pdo, 'ig_tokexp', (string)$exp);
+    igKvSet($pdo, 'ig_base', $base);
+    igKvSet($pdo, 'soc_init', '');
+  return ['ok' => true, 'on' => true, 'usuario' => (string)($j['username'] ?? ''), 'tipo' => (string)($j['account_type'] ?? ''), 'fb' => igKv($pdo, 'fb_page_nome')];
 }
