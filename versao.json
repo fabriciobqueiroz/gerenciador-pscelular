@@ -1,10 +1,10 @@
 {
- "versao": "1.34.2",
+ "versao": "1.34.3",
  "data": "2026-12-16",
  "novidades": [
+  "Totem: reforço para a tela não apagar (com sinal verde ao lado do relógio)",
   "Produtos: filtros por categoria, subcategoria, marca e estoque",
-  "Totem mostra a foto do produto, quando cadastrada",
-  "O.S.: botão “Melhorar laudo com IA” (configure a chave em Empresa e backup)"
+  "Totem mostra a foto do produto, quando cadastrada"
  ],
  "arquivos": [
   "index.html",
