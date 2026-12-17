@@ -1,10 +1,10 @@
 {
- "versao": "1.36.3",
+ "versao": "1.37.0",
  "data": "2026-12-16",
  "novidades": [
+  "Estoque → Pedido de capas: sugere as cores que faltam e gera o pedido para o fornecedor",
   "Notificações: o painel não fica mais escondido atrás do topo",
-  "Cores: escolha em quais categorias/subcategorias a função fica ativa (botão 🎨 Cores em Produtos)",
-  "Totem se atualiza sozinho quando há versão nova"
+  "Cores: escolha em quais categorias/subcategorias a função fica ativa (botão 🎨 Cores em Produtos)"
  ],
  "arquivos": [
   "index.html",
