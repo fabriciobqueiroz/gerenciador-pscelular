@@ -1,10 +1,10 @@
 {
- "versao": "1.36.2",
+ "versao": "1.36.3",
  "data": "2026-12-16",
  "novidades": [
+  "Notificações: o painel não fica mais escondido atrás do topo",
   "Cores: escolha em quais categorias/subcategorias a função fica ativa (botão 🎨 Cores em Produtos)",
-  "Totem se atualiza sozinho quando há versão nova",
-  "Capa veludo: estoque por cor (cadastro, PDV, O.S., entrada e totem)"
+  "Totem se atualiza sozinho quando há versão nova"
  ],
  "arquivos": [
   "index.html",

@@ -1943,6 +1943,8 @@ function userForm(u){const isNew=!u;u=u||{admin:0,ativo:1};
   '<div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar usuário</button></div></form>',
   async f=>{const d=fd(f);try{await apiCall('user_save',{id:u.id||0,nome:d.nome,usuario:d.usuario,senha:d.senha,admin:!!d.admin,ativo:isNew?true:!!d.ativo});await loadUsers();closeModal();render();toast('Usuário salvo')}catch(e){apiErr(e)}})}
 /* ---------- eventos ---------- */
+document.addEventListener('pointerdown',e=>{const p=$('#bellP');if(p&&p.style.display==='block'&&!p.contains(e.target)&&!e.target.closest('[data-act=bell]'))p.style.display='none'},true);
+window.addEventListener('resize',()=>{const p=$('#bellP');if(p)p.style.display='none'});
 document.addEventListener('click',async ev=>{
   if(ev.target===$('#ov')){if(downOv)tryClose();return}
   const b=ev.target.closest('[data-act]');if(!b||b.tagName==='SELECT')return;
@@ -2006,7 +2008,9 @@ document.addEventListener('click',async ev=>{
       let lancId='';if(R.tot>0){lancId=await save('lancs',{tipo:'despesa',desc:'Acerto consignado · '+fn,valor:R.tot,cat:'Fornecedores / peças',fornecedorId:CG,venc:d.venc||today(),forma:d.forma||'PIX',pago:!!d.pago,dataPag:d.pago?today():'',obs:'Acerto de consignação'})}
       const a={fornecedorId:CG,data:nowISO(),desde,total:R.tot,vend:R.vend,lancId,usuario:usuNome(),itens:R.L.filter(r=>r.rec||r.vend||r.dev||r.aj||r.est).map(r=>({itemId:r.it.id,nome:r.nome,codigo:r.it.codigo||'',rec:r.rec,vend:r.vend,dev:r.dev,est:r.est,unit:num(r.it.consigCusto||r.it.custo),valor:r.valor}))};
       const nid=await save('acertos',{...a,id:aid});for(const m of R.pend)await save('estmov',{...m,acertoId:nid||aid});closeModal();toast('Acerto registrado');const ac=S.acertos.find(x=>x.id===(nid||aid));if(ac&&confirm('Imprimir o comprovante do acerto?'))await printDoc('acerto.html',cgPrintHTML(ac))});break}
-  case 'bell':{const pnl=$('#bellP');pnl.style.display=pnl.style.display==='none'?'block':'none';if(pnl.style.display==='block')bellUpd();break}
+  case 'bell':{const pnl=$('#bellP');if(pnl.parentNode!==document.body)document.body.appendChild(pnl);const abre=pnl.style.display==='none';
+    if(abre){const r=b.getBoundingClientRect();pnl.style.position='fixed';pnl.style.top=Math.round(r.bottom+8)+'px';pnl.style.right=Math.max(8,Math.round(window.innerWidth-r.right))+'px';pnl.style.zIndex='200';pnl.style.maxHeight='calc(100vh - '+Math.round(r.bottom+24)+'px)'}
+    pnl.style.display=abre?'block':'none';if(abre)bellUpd();break}
   case 'notifOpen':{const nt=S.notif.find(x=>x.id===id);$('#bellP').style.display='none';if(nt){if(!nt.lido)await save('notif',{...nt,lido:true,lidoPor:myId||''});const o=byId('os',nt.osId);if(o)osForm(o);else toast('O.S. não encontrada.')}break}
   case 'notifAll':{for(const nt of S.notif.filter(x=>!x.lido))await save('notif',{...nt,lido:true,lidoPor:myId||''});bellUpd();break}
   case 'osLink':{let o=byId('os',id);o=await osTrk(o);const u=trkUrl(o),c=byId('clientes',o.clienteId)||{},tel=String(c.telefone||'').replace(/\D/g,''),txt='Olá'+(c.nome?' '+c.nome.split(' ')[0]:'')+'! Acompanhe a sua O.S. nº '+o.num+' na '+(cfg('fantasia')||'PS Celular')+' pelo link (você também pode aprovar o orçamento por ele):\n'+u;
