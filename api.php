@@ -479,19 +479,31 @@ switch ($a) {
   }
   case 'ig_info': {
     if (!function_exists('igKv')) out(['erro' => 'Atualize o sistema'], 500);
-    $on = igKv($pdo, 'ig_tok') !== ''; $r = ['ok' => true, 'on' => $on, 'usuario' => igKv($pdo, 'ig_user'), 'tokdt' => (int)igKv($pdo, 'ig_tokdt'), 'tick' => (int)igKv($pdo, 'ig_tick'), 'ia' => kvGet($pdo, 'ia_key') !== ''];
+    $on = igKv($pdo, 'ig_tok') !== ''; $r = ['ok' => true, 'on' => $on, 'usuario' => igKv($pdo, 'ig_user'), 'tokdt' => (int)igKv($pdo, 'ig_tokdt'), 'tick' => (int)igKv($pdo, 'ig_tick'), 'tokexp' => (int)igKv($pdo, 'ig_tokexp'), 'ia' => kvGet($pdo, 'ia_key') !== ''];
     if ($isAdmin) { $k = igKv($pdo, 'ig_cronk'); if ($k === '') { $k = bin2hex(random_bytes(12)); igKvSet($pdo, 'ig_cronk', $k); }
       $r['cronCli'] = 'php -q ' . __DIR__ . '/ig-cron.php'; $r['cronUrl'] = rtrim(igKv($pdo, 'ig_base') ?: ('https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/')), '/') . '/ig-cron.php?k=' . $k; }
     out($r);
   }
   case 'ig_conectar': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
-    if (!empty($in['remover'])) { foreach (['ig_tok', 'ig_uid', 'ig_user', 'ig_tokdt'] as $k) igKvSet($pdo, $k, ''); out(['ok' => true, 'on' => false]); }
+    if (!empty($in['remover'])) { foreach (['ig_tok', 'ig_uid', 'ig_user', 'ig_tokdt', 'ig_tokexp'] as $k) igKvSet($pdo, $k, ''); out(['ok' => true, 'on' => false]); }
     $t = trim((string)($in['token'] ?? '')); if (!preg_match('/^[A-Za-z0-9_\-\.|]{40,600}$/', $t)) out(['erro' => 'Token inválido. Copie o token de acesso completo gerado no painel da Meta.'], 400);
-    [$ok, $j, $m] = igHttp('GET', IG_API . '/me?fields=user_id,username,account_type', $t);
-    if (!$ok || empty($j['user_id'])) out(['erro' => 'O Instagram não aceitou o token: ' . $m], 400);
+    $idInf = preg_replace('/\D/', '', (string)($in['igid'] ?? '')); $exp = 0;
+    if (strncmp($t, 'EAA', 3) === 0) {
+      $uid = ''; $user = '';
+      [$ok, $jj] = igHttp('GET', IG_FB . '/me/accounts?fields=name,instagram_business_account{id,username}&limit=50', $t);
+      if ($ok) foreach (($jj['data'] ?? []) as $pg) { $iba = $pg['instagram_business_account'] ?? null; if ($iba && ($idInf === '' || $iba['id'] === $idInf)) { $uid = (string)$iba['id']; $user = (string)($iba['username'] ?? ''); break; } }
+      if ($uid === '' && $idInf !== '') { [$ok, $jj, $m] = igHttp('GET', IG_FB . '/' . $idInf . '?fields=id,username', $t); if ($ok && !empty($jj['id'])) { $uid = (string)$jj['id']; $user = (string)($jj['username'] ?? ''); } }
+      if ($uid === '') out(['erro' => 'Token aceito, mas não encontrei a conta do Instagram. Preencha também o número da conta (aparece embaixo de "pscelular" no painel da Meta).' . (!empty($m) ? ' Detalhe: ' . $m : '')], 400);
+      $h = curl_init(IG_FB . '/debug_token?input_token=' . rawurlencode($t) . '&access_token=' . rawurlencode($t)); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20]); $dj = json_decode((string)curl_exec($h), true); curl_close($h);
+      $exp = (int)($dj['data']['expires_at'] ?? $dj['data']['data_access_expires_at'] ?? 0);
+      $j = ['user_id' => $uid, 'username' => $user, 'account_type' => 'BUSINESS'];
+    } else {
+      [$ok, $j, $m] = igHttp('GET', IG_API . '/me?fields=user_id,username,account_type', $t);
+      if (!$ok || empty($j['user_id'])) out(['erro' => 'O Instagram não aceitou o token: ' . $m], 400);
+    }
     $host = (string)($_SERVER['HTTP_HOST'] ?? ''); if (!preg_match('/^[a-z0-9.\-]+$/i', $host)) out(['erro' => 'Endereço do sistema inválido'], 400);
-    igKvSet($pdo, 'ig_tok', $t); igKvSet($pdo, 'ig_uid', (string)$j['user_id']); igKvSet($pdo, 'ig_user', (string)($j['username'] ?? '')); igKvSet($pdo, 'ig_tokdt', (string)time());
+    igKvSet($pdo, 'ig_tok', $t); igKvSet($pdo, 'ig_uid', (string)$j['user_id']); igKvSet($pdo, 'ig_user', (string)($j['username'] ?? '')); igKvSet($pdo, 'ig_tokdt', (string)time()); igKvSet($pdo, 'ig_tokexp', (string)$exp);
     igKvSet($pdo, 'ig_base', 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/'));
     out(['ok' => true, 'on' => true, 'usuario' => (string)($j['username'] ?? ''), 'tipo' => (string)($j['account_type'] ?? '')]);
   }

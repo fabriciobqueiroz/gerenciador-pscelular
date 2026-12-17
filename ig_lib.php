@@ -1,6 +1,9 @@
 <?php
 // GF-IGLIB — publicação agendada no Instagram (API oficial, Instagram Login)
 if (!defined('IG_API')) define('IG_API', 'https://graph.instagram.com/v26.0');
+if (!defined('IG_FB')) define('IG_FB', 'https://graph.facebook.com/v26.0');
+// Token "IG..." (login do Instagram) usa graph.instagram.com; token "EAA..." (login do Facebook) usa graph.facebook.com
+function igApi(string $tok): string { return strncmp($tok, 'EAA', 3) === 0 ? IG_FB : IG_API; }
 
 function igKv(PDO $pdo, string $k): string {
   try { $s = $pdo->prepare('SELECT v FROM gf_kv WHERE k = ?'); $s->execute([$k]); $r = $s->fetch(PDO::FETCH_ASSOC); return $r ? (string)$r['v'] : ''; } catch (Throwable $e) { return ''; }
@@ -19,6 +22,7 @@ function igGetDoc(PDO $pdo, string $col, string $id): ?array {
   if (!$r) return null; $d = json_decode($r['data'], true); return is_array($d) ? $d : null;
 }
 function igHttp(string $method, string $url, string $tok, array $form = []): array {
+  $url .= (strpos($url, '?') === false ? '?' : '&') . 'access_token=' . rawurlencode($tok);
   $h = curl_init($url);
   $o = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok]];
   if ($method === 'POST') { $o[CURLOPT_POST] = true; $o[CURLOPT_POSTFIELDS] = http_build_query($form); }
@@ -44,21 +48,21 @@ function igPublicarDoc(PDO $pdo, string $id, array $d): array {
   $agora = gmdate('Y-m-d\TH:i:s\Z');
   $cid = (string)($d['container'] ?? '');
   if ($cid === '') {
-    [$ok, $j, $m] = igHttp('POST', IG_API . '/' . rawurlencode($uid) . '/media', $tok, ['image_url' => $base . '/' . $img, 'caption' => $cap]);
+    [$ok, $j, $m] = igHttp('POST', igApi($tok) . '/' . rawurlencode($uid) . '/media', $tok, ['image_url' => $base . '/' . $img, 'caption' => $cap]);
     if (!$ok || empty($j['id'])) { $d['st'] = 'erro'; $d['erro'] = 'Instagram recusou a imagem: ' . $m; $d['tentEm'] = $agora; igSaveDoc($pdo, 'igposts', $id, $d); return [false, $d['erro']]; }
     $cid = (string)$j['id']; $d['container'] = $cid; $d['st'] = 'publicando'; igSaveDoc($pdo, 'igposts', $id, $d);
   }
   $st = '';
   for ($i = 0; $i < 6; $i++) {
-    [$ok, $j] = igHttp('GET', IG_API . '/' . rawurlencode($cid) . '?fields=status_code', $tok);
+    [$ok, $j] = igHttp('GET', igApi($tok) . '/' . rawurlencode($cid) . '?fields=status_code', $tok);
     $st = (string)($j['status_code'] ?? ''); if ($st === 'FINISHED' || $st === 'ERROR' || $st === 'EXPIRED' || $st === 'PUBLISHED') break; sleep(2);
   }
   if ($st === 'ERROR' || $st === 'EXPIRED') { $d['st'] = 'erro'; $d['erro'] = 'O Instagram não conseguiu processar a imagem (' . $st . '). Tente publicar de novo.'; $d['container'] = ''; igSaveDoc($pdo, 'igposts', $id, $d); return [false, $d['erro']]; }
   if ($st !== 'FINISHED' && $st !== 'PUBLISHED') return [false, 'Imagem ainda processando no Instagram; será publicada em instantes.'];
-  [$ok, $j, $m] = igHttp('POST', IG_API . '/' . rawurlencode($uid) . '/media_publish', $tok, ['creation_id' => $cid]);
+  [$ok, $j, $m] = igHttp('POST', igApi($tok) . '/' . rawurlencode($uid) . '/media_publish', $tok, ['creation_id' => $cid]);
   if (!$ok || empty($j['id'])) { $d['st'] = 'erro'; $d['erro'] = 'Falha ao publicar: ' . $m; igSaveDoc($pdo, 'igposts', $id, $d); return [false, $d['erro']]; }
   $d['st'] = 'publicado'; $d['igMedia'] = (string)$j['id']; $d['pubEm'] = $agora; $d['erro'] = '';
-  [$ok2, $j2] = igHttp('GET', IG_API . '/' . rawurlencode((string)$j['id']) . '?fields=permalink', $tok);
+  [$ok2, $j2] = igHttp('GET', igApi($tok) . '/' . rawurlencode((string)$j['id']) . '?fields=permalink', $tok);
   if ($ok2 && !empty($j2['permalink'])) $d['permalink'] = (string)$j2['permalink'];
   igSaveDoc($pdo, 'igposts', $id, $d);
   return [true, 'Publicado'];
@@ -74,12 +78,14 @@ function igTick(PDO $pdo, bool $forcar = false): void {
     @set_time_limit(120); @ignore_user_abort(true);
     // renova o token de longa duração a cada ~20 dias
     $dt = (int)igKv($pdo, 'ig_tokdt');
-    if ($dt && $now - $dt > 20 * 86400) {
+    if ($dt && $now - $dt > 20 * 86400 && strncmp(igKv($pdo, 'ig_tok'), 'EAA', 3) !== 0) {
       $tok = igKv($pdo, 'ig_tok'); $h = curl_init('https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=' . rawurlencode($tok));
       curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]); $r = json_decode((string)curl_exec($h), true); curl_close($h);
       if (!empty($r['access_token'])) { igKvSet($pdo, 'ig_tok', (string)$r['access_token']); igKvSet($pdo, 'ig_tokdt', (string)$now); }
       elseif ($now - $dt > 55 * 86400 && igKv($pdo, 'ig_avisoTok') !== gmdate('Y-m-d')) { igKvSet($pdo, 'ig_avisoTok', gmdate('Y-m-d')); igNotif($pdo, 'Instagram: reconecte a conta', 'O acesso está perto de expirar. Gere um novo token em Instagram → Conexão.'); }
     }
+    $exp = (int)igKv($pdo, 'ig_tokexp');
+    if ($exp && $exp - $now < 5 * 86400 && igKv($pdo, 'ig_avisoTok') !== gmdate('Y-m-d')) { igKvSet($pdo, 'ig_avisoTok', gmdate('Y-m-d')); igNotif($pdo, 'Instagram: reconecte a conta', 'O token de acesso vence em poucos dias. Gere um novo no painel da Meta e cole em Marketing → Instagram → Conexão.'); }
     $s = $pdo->prepare("SELECT id, data FROM gf_docs WHERE col = 'igposts' AND deleted = 0"); $s->execute();
     $pend = 0; $prox = 0; $pub = 0;
     foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $r) {
