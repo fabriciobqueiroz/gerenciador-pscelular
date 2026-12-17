@@ -53,6 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
   header('Content-Type: application/json; charset=utf-8');
   $in = json_decode((string)file_get_contents('php://input', false, null, 0, 20000), true); if (!is_array($in)) falha(400, 'Dados inválidos.');
   $acao = (string)($in['acao'] ?? '');
+  if ($acao === 'ver') { echo json_encode(['ok' => true, 'v' => (string)@filemtime(__FILE__)]); exit; }
   if ($acao === 'produtos') {
     $ocultas = array_map('mb_strtolower', (array)($cfgT['ocultar'] ?? [])); $semEst = !empty($cfgT['semEstoque']); $L = [];
     foreach (docs($pdo, 'itens') as $it) {
@@ -174,6 +175,8 @@ setInterval(()=>{idle++;if(idle>=90&&!document.querySelector('.hello'))home()},1
 setInterval(()=>{const d=new Date();$('#clock').textContent=d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})+' · '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})},1000);
 document.addEventListener('contextmenu',e=>e.preventDefault());
 home();
+/* recarrega sozinho quando o totem for atualizado no servidor (só na tela inicial) */
+let VER=null;setInterval(async()=>{try{const j=await api({acao:'ver'});if(VER===null)VER=j.v;else if(j.v!==VER&&document.querySelector('.hello'))location.reload()}catch(e){}},300000);api({acao:'ver'}).then(j=>VER=j.v).catch(()=>{});
 const app=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 /* mantém a tela sempre acesa: Wake Lock + vídeo mudo em loop (reserva para tablets que ignoram o Wake Lock) */
 let wl=null;const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.playsInline=true;vid.setAttribute('playsinline','');vid.setAttribute('muted','');vid.style.cssText='position:fixed;width:1px;height:1px;opacity:.01;left:0;bottom:0;pointer-events:none';
