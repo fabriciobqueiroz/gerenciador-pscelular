@@ -1,10 +1,10 @@
 {
- "versao": "1.34.3",
+ "versao": "1.34.4",
  "data": "2026-12-16",
  "novidades": [
+  "Ícone da aba do sistema redondo, sem fundo",
   "Totem: reforço para a tela não apagar (com sinal verde ao lado do relógio)",
-  "Produtos: filtros por categoria, subcategoria, marca e estoque",
-  "Totem mostra a foto do produto, quando cadastrada"
+  "Produtos: filtros por categoria, subcategoria, marca e estoque"
  ],
  "arquivos": [
   "index.html",

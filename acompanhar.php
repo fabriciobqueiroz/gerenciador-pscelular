@@ -12,7 +12,7 @@ function falha(int $code, string $msg): void {
   http_response_code($code);
   if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['erro' => $msg], JSON_UNESCAPED_UNICODE); exit; }
   header('Content-Type: text/html; charset=utf-8');
-  echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acompanhamento</title></head><body style="font-family:system-ui,Arial;padding:40px 20px;text-align:center;color:#334"><h2>' . htmlspecialchars($msg) . '</h2><p>Em caso de dúvida, fale com a loja.</p></body></html>';
+  echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CclipPath%20id%3D%22c%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2231%22/%3E%3C/clipPath%3E%3C/defs%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2231%22%20fill%3D%22%23d61820%22/%3E%3Cg%20clip-path%3D%22url%28%23c%29%22%20fill%3D%22%23fff%22%3E%3Crect%20x%3D%2223.7%22%20y%3D%220%22%20width%3D%2216.6%22%20height%3D%2264%22/%3E%3Crect%20x%3D%220%22%20y%3D%2223.7%22%20width%3D%2264%22%20height%3D%2216.6%22/%3E%3C/g%3E%3C/svg%3E"><title>Acompanhamento</title></head><body style="font-family:system-ui,Arial;padding:40px 20px;text-align:center;color:#334"><h2>' . htmlspecialchars($msg) . '</h2><p>Em caso de dúvida, fale com a loja.</p></body></html>';
   exit;
 }
 
