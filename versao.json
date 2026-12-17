@@ -1,10 +1,10 @@
 {
- "versao": "1.37.4",
+ "versao": "1.38.0",
  "data": "2026-12-16",
  "novidades": [
+  "Site novo pronto para publicar; consulta de O.S. no site",
   "Site novo: versão 3 com as fotos novas da loja",
-  "Pedido de capas: estoque ideal por modelo conforme a marca (Samsung 5, Motorola 4)",
-  "Estoque → Pedido de capas: sugere as cores que faltam e gera o pedido para o fornecedor"
+  "Pedido de capas: estoque ideal por modelo conforme a marca (Samsung 5, Motorola 4)"
  ],
  "arquivos": [
   "index.html",
@@ -28,6 +28,8 @@
   "site-espera.webp",
   "site-hero.webp",
   "site-tec.webp",
-  "site-banc.webp"
+  "site-banc.webp",
+  "site-prod.html",
+  "os-status.php"
  ]
 }

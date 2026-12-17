@@ -95,6 +95,7 @@ section{padding:110px 0}
 .tform input::placeholder{color:#8E8E93;font-weight:500}
 .tform input:focus{outline:2px solid #fff}
 .tmsg{text-align:center;margin-top:18px;color:#D1D1D6;min-height:1.6em}
+.res{max-width:640px;margin:8px auto 0;background:#2C2C2E;border-radius:20px;padding:24px;text-align:left;color:#D1D1D6}.res .rn{color:#A1A1A6}.res .rt{color:#fff;font-weight:600}.res .rs{color:#fff;font-size:26px;font-weight:800;margin:6px 0}.res .rk{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0}.res .rk b{color:#fff}
 
 /* galeria */
 .gal{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:56px}
@@ -108,7 +109,7 @@ section{padding:110px 0}
 .tr div{background:#fff;border-radius:24px;padding:30px 26px}
 .tr svg{width:34px;height:34px;color:var(--red);margin-bottom:14px}
 .tr p{font-size:15px;margin-top:6px}
-.reviews{margin-top:20px;background:#fff;border-radius:24px;padding:34px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;border:2px dashed var(--line)}
+.reviews{margin-top:20px;background:#fff;border-radius:24px;padding:34px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .reviews .st{color:#F5A623;font-size:24px;letter-spacing:3px}
 .reviews b{color:var(--ink);font-size:22px;display:block}
 
@@ -288,7 +289,7 @@ footer img{height:32px;width:auto}
    <div><svg><use href="#t-doc"/></svg><h3>Nota fiscal</h3><p>Emitimos nota de serviço e de produto.</p></div>
    <div><svg><use href="#t-cnpj"/></svg><h3>Empresa registrada</h3><p>CNPJ 05.209.926/0001-05</p></div>
   </div>
-  <div class="reviews"><div><div class="st" aria-hidden="true">★★★★★</div><b>Avaliações do Google</b><p>Aqui entram as avaliações reais dos clientes, com a nota da loja.</p></div></div>
+  <div class="reviews"><div><div class="st" aria-hidden="true">★★★★★</div><b>Veja o que nossos clientes dizem</b><p>Leia as avaliações da PS Celular no Google.</p></div><a class="btn lite" href="https://www.google.com/maps/search/?api=1&amp;query=PS%20Celular%20Rua%20Jos%C3%A9%20Bonif%C3%A1cio%20469%20S%C3%A3o%20Jos%C3%A9%20do%20Rio%20Preto" target="_blank" rel="noopener">Ver avaliações no Google</a></div>
  </div>
 </section>
 
@@ -335,8 +336,9 @@ footer img{height:32px;width:auto}
  upd();setInterval(upd,60000);
  document.getElementById('tform').addEventListener('submit',async e=>{e.preventDefault();const n=document.getElementById('tnum').value.replace(/\D/g,''),t=document.getElementById('ttel').value.replace(/\D/g,''),m=document.getElementById('tmsg');
   if(!n){m.textContent='Digite o número da ordem de serviço.';return}if(t.length!==4){m.textContent='Digite os 4 últimos números do telefone.';return}
-  m.textContent='Consultando…';try{const r=await fetch('/os-status.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({num:n,tel:t})});const j=await r.json();if(!r.ok||j.erro)throw 0;m.textContent=j.titulo+' · '+j.texto}
-  catch(err){m.textContent='Nesta prévia a consulta ainda não está ligada ao sistema. Na versão publicada ela mostra aqui a situação do aparelho.'}});
+  m.textContent='Consultando…';let j;try{const r=await fetch('https://sistema.pscelular.com.br/os-status.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({num:n,tel:t})});j=await r.json();if(!r.ok||j.erro){m.textContent=j.erro||'Não foi possível consultar agora.';return}}catch(err){m.textContent='Não foi possível consultar agora. Tente de novo ou fale conosco no WhatsApp.';return}
+  const e=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),mo=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),fd=d=>d?d.split('-').reverse().join('/'):'';
+  m.innerHTML='<div class="res">'+(j.nome?'<div class="rn">Olá, '+e(j.nome)+'!</div>':'')+'<div class="rt">O.S. '+e(j.num)+(j.aparelho?' · '+e(j.aparelho):'')+'</div><div class="rs">'+e(j.titulo)+'</div><p>'+e(j.texto).replace('Fale com o atendente.','')+'</p><div class="rk">'+(j.entrada?'<span>Entrada <b>'+fd(j.entrada)+'</b></span>':'')+(j.previsao?'<span>Previsão <b>'+fd(j.previsao)+'</b></span>':'')+(j.total!=null?'<span>Valor <b>'+mo(j.total)+'</b></span>'+(j.falta>0.004?'<span>Falta pagar <b>'+mo(j.falta)+'</b></span>':'<span><b>Pago ✓</b></span>'):'')+'</div>'+(j.link?'<a class="btn red" href="'+e(j.link)+'" target="_blank" rel="noopener">Ver acompanhamento completo</a>':'')+'</div>'});
 })();
 </script>
 </body>

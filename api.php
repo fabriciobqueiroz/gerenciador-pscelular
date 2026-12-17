@@ -474,6 +474,30 @@ switch ($a) {
     $out = trim(preg_replace('/\*\*|^#+\s*/m', '', $out)); if ($out === '') out(['erro' => 'A IA não devolveu texto. Tente de novo.'], 502);
     out(['ok' => true, 'texto' => $out]);
   }
+  case 'site_publicar':
+  case 'site_desfazer': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (empty($in['confirmar'])) out(['erro' => 'Confirmação necessária'], 400);
+    $base = dirname(__DIR__); $alvos = [];
+    foreach (['public_html', 'pscelular.com.br'] as $n) { $d = $base . '/' . $n; if (is_dir($d) && is_file($d . '/index.html') && is_writable($d)) $alvos[] = $d; }
+    if (!$alvos) out(['erro' => 'Pasta do site não encontrada'], 500);
+    $arqs = ['site-logo.webp', 'site-tour.mp4', 'site-tour.jpg', 'site-hero.webp', 'site-tec.webp', 'site-banc.webp'];
+    $res = [];
+    if ($a === 'site_publicar') {
+      $novo = (string)@file_get_contents(__DIR__ . '/site-prod.html'); if (strpos($novo, 'GF-SITEPROD') === false) out(['erro' => 'Arquivo do site novo não encontrado. Atualize o sistema.'], 500);
+      foreach ($alvos as $d) {
+        $cur = (string)file_get_contents($d . '/index.html');
+        if (strpos($cur, 'GF-SITEPROD') === false) { $bk = $d . '/_site_antigo_' . date('Ymd_His'); if (!@mkdir($bk, 0755)) out(['erro' => 'Não consegui criar o backup em ' . $d], 500);
+          if (!@copy($d . '/index.html', $bk . '/index.html')) out(['erro' => 'Falha no backup de ' . $d], 500); if (is_file($d . '/.htaccess')) @copy($d . '/.htaccess', $bk . '/htaccess.txt'); @file_put_contents($bk . '/.htaccess', "Require all denied\n"); }
+        foreach ($arqs as $f) if (is_file(__DIR__ . '/' . $f) && !@copy(__DIR__ . '/' . $f, $d . '/' . $f)) out(['erro' => 'Falha ao copiar ' . $f], 500);
+        if (file_put_contents($d . '/index.html.tmp', $novo) === false || !rename($d . '/index.html.tmp', $d . '/index.html')) out(['erro' => 'Falha ao gravar o site em ' . $d], 500);
+        $res[] = basename($d);
+      }
+      out(['ok' => true, 'publicado' => $res]);
+    }
+    foreach ($alvos as $d) { $bks = glob($d . '/_site_antigo_*', GLOB_ONLYDIR) ?: []; sort($bks); $bk = end($bks); if (!$bk || !is_file($bk . '/index.html')) continue; if (!@copy($bk . '/index.html', $d . '/index.html')) out(['erro' => 'Falha ao restaurar ' . $d], 500); $res[] = basename($d) . ' ← ' . basename($bk); }
+    out(['ok' => true, 'restaurado' => $res]);
+  }
   case 'site_info': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $cand = []; $d = __DIR__;
