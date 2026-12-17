@@ -474,6 +474,14 @@ switch ($a) {
     $out = trim(preg_replace('/\*\*|^#+\s*/m', '', $out)); if ($out === '') out(['erro' => 'A IA não devolveu texto. Tente de novo.'], 502);
     out(['ok' => true, 'texto' => $out]);
   }
+  case 'site_info': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $cand = []; $d = __DIR__;
+    foreach ([dirname($d), dirname($d) . '/public_html', dirname(dirname($d)) . '/public_html', (string)($_SERVER['DOCUMENT_ROOT'] ?? '')] as $c) { $r = realpath($c); if ($r && is_dir($r) && $r !== realpath($d) && !in_array($r, $cand, true)) $cand[] = $r; }
+    $info = [];
+    foreach ($cand as $c) { $l = @scandir($c) ?: []; $info[] = ['dir' => $c, 'gravavel' => is_writable($c), 'itens' => array_slice(array_values(array_diff($l, ['.', '..'])), 0, 80)]; }
+    out(['ok' => true, 'aqui' => $d, 'host' => $_SERVER['HTTP_HOST'] ?? '', 'candidatos' => $info, 'htaccess' => array_map(fn($c) => is_file($c . '/.htaccess') ? substr((string)file_get_contents($c . '/.htaccess'), 0, 1500) : null, $cand)]);
+  }
   case 'totem_cfg': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $op = (string)($in['op'] ?? '');
