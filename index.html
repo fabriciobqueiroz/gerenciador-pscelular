@@ -312,7 +312,12 @@ let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on
 let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;const a=document.activeElement;try{bellUpd()}catch(e){}try{wafUpd()}catch(e){}try{rasUpd()}catch(e){}
   $('#coName').textContent=cfg('fantasia')||cfg('razao')||'';
   if(view==='pdv'&&$('#pdvWrap')){pdvUpdate();return}
-  if(a&&a.dataset&&a.dataset.q&&$('#list')){$('#list').innerHTML=V[view].list()}else render()})}
+  if(a&&a.dataset&&a.dataset.q&&$('#list')){$('#list').innerHTML=V[view].list()}else renderKeep()})}
+/* re-render da sincronização sem apagar o que a pessoa está digitando na tela */
+function renderKeep(){const m=$('#main'),K={},ae=document.activeElement;let foco=null,sel=null;
+  if(m)m.querySelectorAll('form[id] input[name],form[id] textarea[name],form[id] select[name]').forEach(el=>{if(el.type==='file'||el.type==='password')return;const k=el.form.id+'|'+el.name;const v=(el.type==='checkbox'||el.type==='radio')?(el.checked?'1':''):el.value;if(el.type==='checkbox'||el.type==='radio'){if(el.checked!==el.defaultChecked)K[k+'|'+el.value]=v}else if(v!==el.defaultValue)K[k]=v;if(el===ae){foco=k;try{sel=[el.selectionStart,el.selectionEnd]}catch(e){}}});
+  render();if(!Object.keys(K).length&&!foco)return;const m2=$('#main');if(!m2)return;
+  m2.querySelectorAll('form[id] input[name],form[id] textarea[name],form[id] select[name]').forEach(el=>{const k=el.form.id+'|'+el.name;if(el.type==='checkbox'||el.type==='radio'){const kk=k+'|'+el.value;if(kk in K)el.checked=K[kk]==='1'}else if(k in K)el.value=K[k];if(k===foco){try{el.focus();if(sel)el.setSelectionRange(sel[0],sel[1])}catch(e){}}})}
 function route(){const h=location.hash.slice(1);view=V[h]?h:'painel';try{navPerm()}catch(e){}
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));render();try{scrollTo(0,0)}catch(e){}}
 function render(){document.body.classList.toggle('pdvfull',PDVFULL&&view==='pdv');$('#main').innerHTML=podeView(view)?(view==='painel'&&!pode('financeiro')?painelSimples():V[view].page()):semPerm();if(view==='pdv'){pdvUpdate();const q=$('#pdvQ');if(q)q.focus()}}

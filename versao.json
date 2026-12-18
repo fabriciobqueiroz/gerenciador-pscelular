@@ -1,10 +1,10 @@
 {
- "versao": "1.48.0",
+ "versao": "1.48.1",
  "data": "2026-12-18",
  "novidades": [
+  "Campos de formulário não apagam mais durante a sincronização automática",
   "Totem: senha de atendimento (Fila do balcão), \"Tenho interesse\", agendamento, tela de descanso",
-  "Totem: buscas sem resultado e produtos sem foto (Estoque → Totem: buscas e fotos)",
-  "Totem: botões flutuantes \"Voltar ao topo\" e \"Tela inicial\""
+  "Totem: buscas sem resultado e produtos sem foto (Estoque → Totem: buscas e fotos)"
  ],
  "arquivos": [
   "index.html",
