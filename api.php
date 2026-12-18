@@ -504,7 +504,7 @@ switch ($a) {
   case 'ig_info': {
     if (!function_exists('igKv')) out(['erro' => 'Atualize o sistema'], 500);
     $on = igKv($pdo, 'ig_tok') !== ''; $r = ['ok' => true, 'on' => $on, 'usuario' => igKv($pdo, 'ig_user'), 'tokdt' => (int)igKv($pdo, 'ig_tokdt'), 'tick' => (int)igKv($pdo, 'ig_tick'), 'tokexp' => (int)igKv($pdo, 'ig_tokexp'), 'fb' => igKv($pdo, 'fb_page_nome'), 'socTick' => (int)igKv($pdo, 'soc_tick'), 'socErro' => igKv($pdo, 'soc_erro'),
-      'tt' => igKv($pdo, 'tt_tok') !== '', 'ttUser' => igKv($pdo, 'tt_user'), 'ttChaves' => igKv($pdo, 'tt_ck') !== '' && igKv($pdo, 'tt_cs') !== '', 'ttAuto' => igKv($pdo, 'tt_auto') === '1', 'ttVerif' => igKv($pdo, 'tt_verif'), 'fbSecret' => igKv($pdo, 'fb_app_secret') !== '', 'ia' => kvGet($pdo, 'ia_key') !== ''];
+      'tt' => igKv($pdo, 'tt_tok') !== '', 'ttUser' => igKv($pdo, 'tt_user'), 'ttChaves' => igKv($pdo, 'tt_ck') !== '' && igKv($pdo, 'tt_cs') !== '', 'ttAuto' => igKv($pdo, 'tt_auto') === '1', 'ttVerif' => igKv($pdo, 'tt_verif'), 'ttMidia' => igKv($pdo, 'tt_midia'), 'fbSecret' => igKv($pdo, 'fb_app_secret') !== '', 'ia' => kvGet($pdo, 'ia_key') !== ''];
     if ($isAdmin) { $k = igKv($pdo, 'ig_cronk'); if ($k === '') { $k = bin2hex(random_bytes(12)); igKvSet($pdo, 'ig_cronk', $k); }
       $r['cronCli'] = 'php -q ' . __DIR__ . '/ig-cron.php'; $r['cronUrl'] = rtrim(igKv($pdo, 'ig_base') ?: ('https://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/')), '/') . '/ig-cron.php?k=' . $k; }
     out($r);
@@ -621,6 +621,7 @@ switch ($a) {
   }
   case 'tt_cfg': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (array_key_exists('midia', $in)) { $m = rtrim(trim((string)$in['midia']), '/'); if ($m !== '' && !preg_match('#^https://[a-z0-9.-]+\.pscelular\.com\.br(/[A-Za-z0-9._/-]*)?$#i', $m)) out(['erro' => 'Endereço inválido (ex.: https://midia.pscelular.com.br)'], 400); igKvSet($pdo, 'tt_midia', $m); out(['ok' => true]); }
     igKvSet($pdo, 'tt_auto', !empty($in['auto']) ? '1' : ''); out(['ok' => true]);
   }
   case 'tt_verif': {

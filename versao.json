@@ -1,10 +1,10 @@
 {
- "versao": "1.48.5",
+ "versao": "1.48.6",
  "data": "2026-12-18",
  "novidades": [
+  "TikTok: endereço próprio para as imagens (subdomínio de mídia)",
   "TikTok: consulta do status do envio",
-  "TikTok: verificação do domínio escolhendo o arquivo baixado, sem digitar",
-  "Seções abertas não fecham mais sozinhas e o navegador não preenche mais o seu login nos campos de chaves"
+  "TikTok: verificação do domínio escolhendo o arquivo baixado, sem digitar"
  ],
  "arquivos": [
   "index.html",

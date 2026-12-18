@@ -148,7 +148,7 @@ function ttEnviar(PDO $pdo, string $id, array $d): array {
   $img = (string)($d['img'] ?? ''); if (!preg_match('#^fotos/[a-f0-9]{24}\.jpg$#', $img)) return [false, 'Imagem do post inválida'];
   $base = rtrim(igKv($pdo, 'ig_base'), '/'); if ($base === '') $base = rtrim(igKv($pdo, 'tt_base'), '/');
   $leg = (string)($d['legenda'] ?? ''); $tit = mb_substr(trim((string)($d['titulo'] ?? 'PS Celular')), 0, 90);
-  [$c, $j, $e] = ttHttp('https://open.tiktokapis.com/v2/post/publish/content/init/', ['post_info' => ['title' => $tit, 'description' => mb_substr($leg, 0, 4000)], 'source_info' => ['source' => 'PULL_FROM_URL', 'photo_cover_index' => 0, 'photo_images' => [$base . '/' . $img]], 'post_mode' => 'MEDIA_UPLOAD', 'media_type' => 'PHOTO'], $tok);
+  [$c, $j, $e] = ttHttp('https://open.tiktokapis.com/v2/post/publish/content/init/', ['post_info' => ['title' => $tit, 'description' => mb_substr($leg, 0, 4000)], 'source_info' => ['source' => 'PULL_FROM_URL', 'photo_cover_index' => 0, 'photo_images' => [(igKv($pdo, 'tt_midia') !== '' ? igKv($pdo, 'tt_midia') . '/' . basename($img) : $base . '/' . $img)]], 'post_mode' => 'MEDIA_UPLOAD', 'media_type' => 'PHOTO'], $tok);
   $code = (string)($j['error']['code'] ?? ''); $pid = (string)($j['data']['publish_id'] ?? '');
   if ($pid === '' || ($code !== '' && $code !== 'ok')) {
     $m = (string)($j['error']['message'] ?? ($e ?: 'HTTP ' . $c));
