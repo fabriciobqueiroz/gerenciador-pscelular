@@ -1,10 +1,10 @@
 {
- "versao": "1.47.1",
+ "versao": "1.48.0",
  "data": "2026-12-18",
  "novidades": [
-  "Totem: botões flutuantes \"Voltar ao topo\" e \"Tela inicial\"",
-  "Usuários e permissões: libere ou bloqueie cada função por funcionário; só o usuário master cria usuários e muda permissões",
-  "Notificações do sininho legíveis no tema escuro"
+  "Totem: senha de atendimento (Fila do balcão), \"Tenho interesse\", agendamento, tela de descanso",
+  "Totem: buscas sem resultado e produtos sem foto (Estoque → Totem: buscas e fotos)",
+  "Totem: botões flutuantes \"Voltar ao topo\" e \"Tela inicial\""
  ],
  "arquivos": [
   "index.html",

@@ -91,6 +91,48 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       'previsao' => $E[0] < 3 ? substr((string)($achou['previsao'] ?? ''), 0, 10) : '', 'total' => $mostraValor ? round($tot, 2) : null, 'falta' => $mostraValor ? round(max(0, $tot - $pago), 2) : null,
       'link' => !empty($achou['trk']) && preg_match('/^[A-Za-z0-9]{20,64}$/', (string)$achou['trk']) ? $base . '/acompanhar.php?t=' . $achou['trk'] : ''], JSON_UNESCAPED_UNICODE); exit;
   }
+  if (in_array($acao, ['checkin', 'interesse', 'busca', 'descanso'], true)) {
+    $tz = new DateTimeZone('America/Sao_Paulo'); $hoje = (new DateTime('now', $tz))->format('Y-m-d'); $agora = gmdate('Y-m-d\TH:i:s\Z');
+    $cl = fn($v, $n) => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags((string)$v))), 0, $n);
+    $salva = function (string $col, string $id, array $d) use ($pdo) { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); $rev = (int)$pdo->lastInsertId();
+      $pdo->prepare('INSERT INTO gf_docs (col, id, data, rev, deleted) VALUES (?, ?, ?, ?, 0) ON DUPLICATE KEY UPDATE data = VALUES(data), rev = VALUES(rev), deleted = 0')->execute([$col, $id, json_encode($d, JSON_UNESCAPED_UNICODE), $rev]); };
+    $limite = function (string $k, int $max) use ($pdo, $hoje) { $rk = 'totem_' . $k . '_' . $hoje; $n = (int)kv($pdo, $rk); if ($n >= $max) falha(429, 'Muitos pedidos agora. Fale com o atendente, por favor.'); kvPut($pdo, $rk, (string)($n + 1)); };
+    if ($acao === 'descanso') {
+      $F = []; foreach (docs($pdo, 'igbanco') as $b) { $u = (string)($b['url'] ?? ''); if (preg_match('#^/?fotos/[a-f0-9]{24}\.(jpg|png|webp)$#', $u)) $F[] = '/' . ltrim($u, '/'); }
+      shuffle($F); echo json_encode(['ok' => true, 'on' => ($cfgT['descanso'] ?? true) !== false, 'fotos' => array_slice($F, 0, 40)]); exit;
+    }
+    if ($acao === 'busca') {
+      $t = mb_strtolower($cl($in['t'] ?? '', 50)); if (mb_strlen($t) < 2) { echo '{"ok":true}'; exit; }
+      $g = preg_replace('/[^a-z]/', '', (string)($in['g'] ?? ''));
+      $B = json_decode(kv($pdo, 'totem_buscas'), true); if (!is_array($B)) $B = [];
+      $k = ($g !== '' ? $g . ': ' : '') . $t; $B[$k] = ['n' => (int)($B[$k]['n'] ?? 0) + 1, 'u' => $agora];
+      if (count($B) > 300) { uasort($B, fn($a, $b) => strcmp($b['u'], $a['u'])); $B = array_slice($B, 0, 300, true); }
+      kvPut($pdo, 'totem_buscas', json_encode($B, JSON_UNESCAPED_UNICODE)); echo '{"ok":true}'; exit;
+    }
+    if ($acao === 'interesse') {
+      $limite('int', 80);
+      $pr = $cl($in['produto'] ?? '', 120); $cor = $cl($in['cor'] ?? '', 30); $preco = round(n($in['preco'] ?? 0), 2); if ($pr === '') falha(400, 'Produto inválido.');
+      $id = 'fl' . bin2hex(random_bytes(8));
+      $salva('fila', $id, ['tipo' => 'interesse', 'produto' => $pr, 'cor' => $cor, 'preco' => $preco, 'st' => 'aguardando', 'dia' => $hoje, 'em' => $agora]);
+      $salva('notif', 'n' . time() . bin2hex(random_bytes(3)), ['tipo' => 'fila', 'titulo' => '🙋 Cliente no totem quer: ' . $pr . ($cor !== '' ? ' (' . $cor . ')' : ''), 'txt' => 'Vá até o cliente no totem', 'em' => $agora, 'lido' => false]);
+      echo json_encode(['ok' => true]); exit;
+    }
+    // check-in: senha do dia
+    $limite('chk', 150);
+    $nome = $cl($in['nome'] ?? '', 60); $tel = preg_replace('/\D/', '', (string)($in['tel'] ?? '')); $ap = $cl($in['aparelho'] ?? '', 60); $pb = $cl($in['problema'] ?? '', 40);
+    if (mb_strlen($nome) < 2) falha(400, 'Digite o seu nome.');
+    if ($tel !== '' && (strlen($tel) < 10 || strlen($tel) > 11)) falha(400, 'Digite o WhatsApp com DDD, ou deixe em branco.');
+    if ($pb === '') falha(400, 'Escolha o que você precisa.');
+    $l = $pdo->query("SELECT GET_LOCK('gf_fila', 5) AS l")->fetch(); if (!$l || (int)$l['l'] !== 1) falha(503, 'Tente de novo em instantes.');
+    try {
+      $n = (int)kv($pdo, 'fila_n_' . $hoje) + 1; kvPut($pdo, 'fila_n_' . $hoje, (string)$n);
+      $antes = 0; foreach (docs($pdo, 'fila') as $f) if (($f['dia'] ?? '') === $hoje && ($f['tipo'] ?? '') === 'checkin' && ($f['st'] ?? '') === 'aguardando') $antes++;
+      $senha = str_pad((string)$n, 2, '0', STR_PAD_LEFT);
+      $salva('fila', 'fl' . bin2hex(random_bytes(8)), ['tipo' => 'checkin', 'senha' => $senha, 'nome' => $nome, 'tel' => $tel, 'aparelho' => $ap, 'problema' => $pb, 'st' => 'aguardando', 'dia' => $hoje, 'em' => $agora]);
+      $salva('notif', 'n' . time() . bin2hex(random_bytes(3)), ['tipo' => 'fila', 'titulo' => '🙋 Senha ' . $senha . ': ' . $nome . ' chegou na loja', 'txt' => trim($ap . ' · ' . $pb, ' ·'), 'em' => $agora, 'lido' => false]);
+    } finally { $pdo->query("SELECT RELEASE_LOCK('gf_fila')"); }
+    echo json_encode(['ok' => true, 'senha' => $senha, 'antes' => $antes]); exit;
+  }
   falha(400, 'Ação inválida.');
 }
 header('Content-Type: text/html; charset=utf-8');
@@ -104,6 +146,15 @@ main{position:absolute;top:74px;left:0;right:0;bottom:0;overflow:auto;padding:22
 .big{display:grid;grid-template-columns:1fr 1fr;gap:22px;max-width:1000px;margin:4vh auto 0}.tile{border:0;border-radius:24px;padding:42px 26px;background:#fff;box-shadow:0 6px 24px #0f1d2b1f;text-align:center;font:inherit;color:inherit;cursor:pointer}
 .tile .ic{font-size:72px;line-height:1}.tile h2{margin:14px 0 6px;font-size:30px}.tile p{margin:0;color:#5b6b7a}.tile.a{background:linear-gradient(135deg,#d6127e,#a50d61);color:#fff}.tile.a p{color:#ffe1f1}.tile.b{background:linear-gradient(135deg,#0f8fb3,#0b6c8a);color:#fff}.tile.b p{color:#dff6ff}
 .hello{text-align:center;color:#0f1d2b;margin:3vh 0 0}.hello h1{font-size:34px;margin:0}.hello p{margin:6px 0 0;color:#5b6b7a}
+.big4{grid-template-columns:1fr 1fr;max-width:1000px}.tile.c{background:linear-gradient(135deg,#1aa34a,#12803a);color:#fff}.tile.c p{color:#dcf7e6}.tile.d{background:#fff}.tile.big1{grid-column:1/-1;padding:34px 26px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 4px}.chips button{border:2px solid #c9d6df;background:#fff;border-radius:99px;padding:12px 18px;font:inherit;font-size:19px;cursor:pointer}.chips button.on{background:#0f1d2b;color:#fff;border-color:#0f1d2b}
+.txt{width:100%;font:inherit;font-size:22px;padding:14px 16px;border-radius:14px;border:2px solid #c9d6df;background:#fff}.txt:focus{outline:none;border-color:#d6127e}
+.senha{font-size:110px;font-weight:900;color:#d6127e;line-height:1;margin:8px 0}
+.dias{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.dias button{flex:none;border:2px solid #c9d6df;background:#fff;border-radius:14px;padding:10px 14px;font:inherit;cursor:pointer;text-align:center;min-width:76px}.dias button small{display:block;font-size:13px;color:#6b7b89}.dias button.on{border-color:#d6127e;background:#fdeaf4}
+.horas{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px}.horas button{border:2px solid #c9d6df;background:#fff;border-radius:12px;padding:12px 0;font:inherit;font-size:19px;cursor:pointer}.horas button.on{background:#d6127e;border-color:#d6127e;color:#fff}
+.int{margin-top:6px;border:0;border-radius:12px;padding:12px;font:inherit;font-size:17px;font-weight:700;background:#fdeaf4;color:#a50d61;cursor:pointer}
+.mdl{position:fixed;inset:0;background:#0f1d2bcc;display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}.mdl .card{width:min(640px,100%);text-align:center}
+#dsc{position:fixed;inset:0;z-index:100;background:#0f1d2b;display:none;cursor:pointer}#dsc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s}#dsc img.on{opacity:1}#dsc .cap{position:absolute;left:0;right:0;bottom:0;padding:60px 30px 40px;background:linear-gradient(transparent,#0f1d2bee);color:#fff;text-align:center}#dsc .cap b{display:block;font-size:34px}#dsc .cap span{display:inline-block;margin-top:14px;background:#d6127e;border-radius:99px;padding:12px 26px;font-size:20px;font-weight:800}#dsc .lg{position:absolute;top:24px;left:50%;transform:translateX(-50%);background:#fff;border-radius:14px;padding:8px 16px}#dsc .lg img{position:static;opacity:1;height:44px;width:auto}
 .fab{position:fixed;left:0;right:0;bottom:18px;display:none;justify-content:center;gap:14px;z-index:60;pointer-events:none}.fab button{pointer-events:auto;border:0;border-radius:99px;padding:16px 26px;font:inherit;font-size:19px;font-weight:800;box-shadow:0 6px 18px #0004;cursor:pointer;background:#fff;color:#1c2433}.fab button.pri{background:#d6127e;color:#fff}.back{border:0;background:#fff;border-radius:14px;padding:12px 20px;font:inherit;font-weight:700;box-shadow:0 2px 8px #0002;cursor:pointer}
 .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:1100px;margin:0 auto 14px}.bar h2{margin:0;font-size:26px;flex:1}
 .srch{width:100%;max-width:1100px;margin:0 auto 12px;display:block;font:inherit;font-size:22px;padding:16px 20px;border-radius:16px;border:2px solid #c9d6df;background:#fff}
@@ -132,7 +183,7 @@ const money=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:
 const fd=s=>s?s.split('-').reverse().join('/'):'';
 const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 async function api(b){const r=await fetch(location.pathname+'?k='+encodeURIComponent(K),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({erro:'Sem conexão'}));if(!r.ok||j.erro)throw new Error(j.erro||'Falha');return j}
-function home(){q='';cat='';M.innerHTML='<div class="hello"><h1>Olá! Como podemos ajudar?</h1><p>Toque em uma opção</p></div><div class="big"><button class="tile a" data-go="precos"><div class="ic">🏷️</div><h2>Consultar preços</h2><p>Capas, películas, carregadores, fones e mais</p></button><button class="tile b" data-go="os"><div class="ic">🔧</div><h2>Meu aparelho no conserto</h2><p>Veja a situação da sua ordem de serviço</p></button></div>'}
+function home(){q='';cat='';M.innerHTML='<div class="hello"><h1>Olá! Como podemos ajudar?</h1><p>Toque em uma opção</p></div><div class="big big4"><button class="tile c big1" data-go="chk"><div class="ic">🙋</div><h2>Quero atendimento</h2><p>Pegue sua senha e aguarde: chamamos você pelo nome</p></button><button class="tile a" data-go="precos"><div class="ic">🏷️</div><h2>Consultar preços</h2><p>Capas, películas, carregadores, fones e mais</p></button><button class="tile b" data-go="os"><div class="ic">🔧</div><h2>Meu aparelho no conserto</h2><p>Veja a situação da sua ordem de serviço</p></button><button class="tile d big1" data-go="agendar"><div class="ic">📅</div><h2>Agendar avaliação</h2><p>Escolha o dia e o horário para trazer o seu aparelho</p></button></div>'}
 const CORES={'Preto':'#1d1d1f','Branco':'#ffffff','Cinza':'#8e8e93','Prata':'#c7c9cc','Grafite':'#4a4a4f','Azul':'#1e6fd9','Azul-marinho':'#1b2a4a','Azul-claro':'#8ec5ff','Verde':'#2e9e5b','Verde-escuro':'#1f4d36','Verde-água':'#7fd1c2','Vermelho':'#d62828','Vinho':'#7a1c2e','Rosa':'#f6a5c0','Pink':'#e91e8c','Roxo':'#7b3fb0','Lilás':'#c3a6e8','Amarelo':'#f5c518','Laranja':'#f08a24','Marrom':'#7a4a2a','Bege':'#e8d5b5','Nude':'#d9b39a','Dourado':'#c9a227','Rose':'#e8b4a8','Transparente':'transparente','Colorida':'colorida'};
 const corBg=h=>h==='transparente'?'repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px':h==='colorida'?'conic-gradient(#e53935,#fbc02d,#43a047,#1e88e5,#8e24aa,#e53935)':h;
 const bolinhas=k=>k&&k.length?'<div class="cores">'+k.filter(c=>CORES[c]).map(c=>'<span><i style="background:'+corBg(CORES[c])+'"></i>'+esc(c)+'</span>').join('')+'</div>':'';
@@ -150,9 +201,10 @@ function grupo(g){grp=g;mar='';q='';const G=GRUPOS.find(x=>x[0]===g),L=P.itens.f
   M.innerHTML='<div class="bar"><button class="back" data-go="precos">← Voltar</button><h2>'+G[2]+' '+esc(G[1])+'</h2></div><input class="srch" id="q" placeholder="🔎 Digite o modelo do aparelho (ex.: a54, iphone 13, g84)" autocomplete="off">'+(ms.length>1?'<div class="cats" id="cats">'+['',...ms].map(m=>'<button data-mar="'+esc(m)+'"'+(m===''?' class="on"':'')+'>'+esc(m||'Todas')+'</button>').join('')+'</div>':'')+'<div class="grid" id="g2"></div>';
   $('#q').addEventListener('input',e=>{q=e.target.value;lista()});lista()}
 function lista(){if(!P)return;const ws=nrm(q).split(/\s+/).filter(Boolean),L=P.itens.filter(i=>(!grp||i.g===grp)&&(!mar||i.b===mar)&&ws.every(w=>nrm(i.n+' '+i.c+' '+i.m+' '+i.b+' '+(i.k||[]).join(' ')).includes(w)));
+  clearTimeout(bT);if(!L.length&&q.trim().length>=2){const t=q.trim(),g=grp;bT=setTimeout(()=>api({acao:'busca',t,g}).catch(()=>{}),2500)}
   document.querySelectorAll('#cats button').forEach(b=>b.classList.toggle('on',b.dataset.mar===mar));
   const box=$('#g2')||$('#g');box.className='grid';
-  box.innerHTML=L.length?L.slice(0,200).map(i=>'<div class="it">'+(i.f?'<img class="ph" src="'+esc(i.f)+'" alt="" loading="lazy">':'')+'<div class="nm">'+esc(i.n)+'</div><div class="ct">'+esc(i.c)+(i.m?' · '+esc(i.m):'')+'</div>'+(i.d?'':'<div class="sx">Consulte disponibilidade</div>')+'<div class="pr">'+money(i.p)+'</div>'+bolinhas(i.k)+'</div>').join('')+(L.length>200?'<div class="empty">Mostrando 200 de '+L.length+'. Digite o modelo para encontrar mais rápido.</div>':''):'<div class="empty">Nada encontrado. Pergunte ao atendente 😊</div>'}
+  box.innerHTML=L.length?L.slice(0,200).map(i=>'<div class="it">'+(i.f?'<img class="ph" src="'+esc(i.f)+'" alt="" loading="lazy">':'')+'<div class="nm">'+esc(i.n)+'</div><div class="ct">'+esc(i.c)+(i.m?' · '+esc(i.m):'')+'</div>'+(i.d?'':'<div class="sx">Consulte disponibilidade</div>')+'<div class="pr">'+money(i.p)+'</div>'+bolinhas(i.k)+'<button class="int" data-int="'+P.itens.indexOf(i)+'">🙋 Tenho interesse</button></div>').join('')+(L.length>200?'<div class="empty">Mostrando 200 de '+L.length+'. Digite o modelo para encontrar mais rápido.</div>':''):'<div class="empty">Nada encontrado. Pergunte ao atendente 😊</div>'}
 function osTela(){M.innerHTML='<div class="bar"><button class="back" data-go="home">← Início</button><h2>Meu aparelho no conserto</h2></div><div class="card"><label>Número da ordem de serviço</label><input class="inp" id="n" inputmode="numeric" readonly placeholder="ex.: 105300"><label>4 últimos números do seu telefone</label><input class="inp" id="t" inputmode="numeric" readonly placeholder="____"><div class="pad">'+[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k=>'<button data-k="'+k+'">'+k+'</button>').join('')+'</div><div class="err" id="e"></div><p style="text-align:center;color:#6b7b89;font-size:15px">O número da O.S. está no comprovante que você recebeu na entrega do aparelho.</p></div>';fld='n';foco()}
 let fld='n';function foco(){['n','t'].forEach(i=>$('#'+i).style.borderColor=i===fld?'#d6127e':'#c9d6df')}
 async function consultar(){const n=$('#n').value,t=$('#t').value;if(!n){fld='n';foco();return}if(t.length!==4){fld='t';foco();$('#e').textContent='Digite os 4 últimos números do telefone';return}$('#e').textContent='Consultando…';
@@ -165,12 +217,63 @@ function resultado(j){const et=['Recebido','Orçamento','Reparo','Pronto','Entre
   if(j.link&&window.qrcode){const g=qrcode(0,'M');g.addData(j.link);g.make();$('#qr').innerHTML=g.createSvgTag({cellSize:4,margin:2,scalable:true})}
   clearTimeout(window._r);window._r=setTimeout(home,60000)}
 document.addEventListener('click',e=>{idle=0;const b=e.target.closest('button,[data-go],input');if(!b)return;
-  if(b.dataset.go){({home,precos,os:osTela})[b.dataset.go]();M.scrollTop=0;return}
+  if(b.dataset.go){({home,precos,os:osTela,chk:chkTela,agendar:agTela})[b.dataset.go]();M.scrollTop=0;return}
   if(b.dataset.grp){grupo(b.dataset.grp);M.scrollTop=0;return}
   if(b.dataset.mar!=null){mar=b.dataset.mar;lista();return}
   if(b.id==='n'||b.id==='t'){fld=b.id;foco();return}
   if(b.dataset.k!=null){const k=b.dataset.k,el=$('#'+fld);$('#e').textContent='';if(k==='OK'){if(fld==='n'&&el.value){fld='t';foco()}else consultar();return}if(k==='⌫'){el.value=el.value.slice(0,-1);return}const max=fld==='t'?4:9;if(el.value.length<max)el.value+=k;if(fld==='t'&&el.value.length===4)consultar()}});
 document.addEventListener('input',()=>idle=0);
+
+/* ---------- novas funções do totem ---------- */
+let bT=0;const PROBS=['Tela quebrada','Bateria','Não carrega','Não liga','Molhou','Câmera','Som ou microfone','Comprar acessório','Outro'];
+function mdl(h,ms){const d=document.createElement('div');d.className='mdl';d.innerHTML='<div class="card">'+h+'</div>';document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-fecha]'))d.remove()});if(ms)setTimeout(()=>d.remove(),ms);return d}
+async function interesse(i,cor){try{await api({acao:'interesse',produto:i.n,preco:i.p,cor:cor||''});document.querySelectorAll('.mdl').forEach(x=>x.remove());mdl('<div style="font-size:64px">🙋</div><h2 style="margin:8px 0">Pronto!</h2><p style="font-size:20px;margin:0 0 6px">Um atendente já vem te ajudar com:</p><p style="font-size:20px;margin:0"><b>'+esc(i.n)+(cor?' · '+esc(cor):'')+'</b></p><button class="go" data-fecha="1">OK</button>',7000)}catch(e){mdl('<p class="err">'+esc(e.message)+'</p><button class="go" data-fecha="1">OK</button>')}}
+function intTap(i){const k=(i.k||[]).filter(c=>CORES[c]);if(k.length<2){interesse(i,k[0]||'');return}
+  mdl('<h2 style="margin-top:0">Qual cor você prefere?</h2><p style="margin:0 0 8px;color:#5b6b7a">'+esc(i.n)+'</p><div class="chips" style="justify-content:center">'+k.map(c=>'<button data-cor="'+esc(c)+'"><i style="display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-3px;margin-right:6px;box-shadow:inset 0 0 0 1px #0003;background:'+corBg(CORES[c])+'"></i>'+esc(c)+'</button>').join('')+'<button data-cor="">Ainda não sei</button></div><button class="back" data-fecha="1" style="margin-top:14px">Cancelar</button>').addEventListener('click',e=>{const b=e.target.closest('[data-cor]');if(b)interesse(i,b.dataset.cor)})}
+/* check-in com senha */
+let CK={};
+function telFmt(v){v=String(v||'').replace(/\D/g,'').slice(0,11);return v.length>2?'('+v.slice(0,2)+') '+v.slice(2,v.length>10?7:6)+(v.length>6?'-'+v.slice(v.length>10?7:6):''):v}
+function chkTela(){CK={pb:''};M.innerHTML='<div class="bar"><button class="back" data-go="home">← Início</button><h2>🙋 Quero atendimento</h2></div><div class="card" style="text-align:left"><label style="margin-top:0">O que você precisa?</label><div class="chips" id="ckp">'+PROBS.map(p=>'<button data-ckp="'+esc(p)+'">'+esc(p)+'</button>').join('')+'</div>'+
+  '<label>Seu nome</label><input class="txt" id="cknome" autocomplete="off" maxlength="60" placeholder="Como podemos te chamar?"><label>Modelo do aparelho <span style="font-weight:400;color:#6b7b89">(se souber)</span></label><input class="txt" id="ckap" autocomplete="off" maxlength="60" placeholder="ex.: iPhone 12, Galaxy A54"><label>WhatsApp <span style="font-weight:400;color:#6b7b89">(opcional, para avisarmos do conserto)</span></label><input class="txt" id="cktel" inputmode="numeric" autocomplete="off" placeholder="(17) 99999-9999">'+
+  '<div class="err" id="cke"></div><button class="go" id="ckgo">Pegar minha senha</button></div>'}
+async function chkEnviar(){const b=$('#ckgo'),e=$('#cke');e.textContent='';const nome=$('#cknome').value.trim(),tel=$('#cktel').value.replace(/\D/g,'');
+  if(!CK.pb){e.textContent='Toque no que você precisa.';return}if(nome.length<2){e.textContent='Digite o seu nome.';$('#cknome').focus();return}if(tel&&(tel.length<10||tel.length>11)){e.textContent='Confira o WhatsApp com DDD, ou deixe em branco.';return}
+  b.disabled=true;try{const j=await api({acao:'checkin',nome,tel,aparelho:$('#ckap').value.trim(),problema:CK.pb});document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
+    M.innerHTML='<div class="card" style="text-align:center;margin-top:4vh"><p style="font-size:22px;margin:0">Sua senha é</p><div class="senha">'+esc(j.senha)+'</div><h2 style="margin:6px 0">Obrigado, '+esc(nome.split(' ')[0])+'!</h2><p style="font-size:20px;color:#5b6b7a;margin:0">'+(j.antes?(j.antes===1?'Tem 1 pessoa':'Tem '+j.antes+' pessoas')+' na sua frente. ':'Você é o próximo! ')+'Fique à vontade: vamos te chamar pelo nome.</p><button class="go" data-go="home">OK</button></div>';CK.fim=setTimeout(()=>{if(!document.querySelector('.hello'))home()},30000)}
+  catch(x){e.textContent=x.message;b.disabled=false}}
+/* agendamento (mesma agenda do site) */
+let AGT={};
+function agTela(){AGT={pb:'',dia:'',hora:'',dias:null};M.innerHTML='<div class="bar"><button class="back" data-go="home">← Início</button><h2>📅 Agendar avaliação</h2></div><div class="card" style="text-align:left" id="agc"></div>';agPasso1()}
+function agPasso1(){$('#agc').innerHTML='<label style="margin-top:0">Qual o problema do aparelho?</label><div class="chips">'+PROBS.filter(p=>p!=='Comprar acessório').map(p=>'<button data-agp="'+esc(p)+'"'+(AGT.pb===p?' class="on"':'')+'>'+esc(p)+'</button>').join('')+'</div><label>Modelo do aparelho</label><input class="txt" id="agap" autocomplete="off" maxlength="60" placeholder="ex.: iPhone 12, Galaxy A54" value="'+esc(AGT.ap||'')+'"><div class="err" id="age"></div><button class="go" data-agn="2">Escolher dia e horário →</button>'}
+async function agPasso2(){$('#agc').innerHTML='<p class="empty">Carregando horários…</p>';try{if(!AGT.dias){const r=await fetch('/agenda.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'horarios'})});const j=await r.json();if(!r.ok||j.erro)throw new Error(j.erro||'Falha');AGT.dias=(j.dias||[]).filter(d=>(d.horas||[]).length)}}catch(e){$('#agc').innerHTML='<p class="err">Não foi possível carregar os horários. Fale com o atendente.</p>';return}
+  if(!AGT.dias.length){$('#agc').innerHTML='<p class="empty">Não há horários livres nos próximos dias. Fale com o atendente 😊</p>';return}if(!AGT.dia)AGT.dia=AGT.dias[0].data;const D=AGT.dias.find(d=>d.data===AGT.dia)||AGT.dias[0];
+  const sem=['dom','seg','ter','qua','qui','sex','sáb'];$('#agc').innerHTML='<label style="margin-top:0">Escolha o dia</label><div class="dias">'+AGT.dias.map(d=>{const dt=new Date(d.data+'T12:00:00');return '<button data-agd="'+d.data+'"'+(d.data===D.data?' class="on"':'')+'><small>'+sem[dt.getDay()]+'</small><b>'+d.data.slice(8,10)+'/'+d.data.slice(5,7)+'</b></button>'}).join('')+'</div><label>Horário</label><div class="horas">'+D.horas.map(h=>'<button data-agh="'+h+'"'+(AGT.hora===h&&AGT.dia===D.data?' class="on"':'')+'>'+h+'</button>').join('')+'</div><div class="err" id="age"></div><div style="display:flex;gap:10px"><button class="back" data-agn="1" style="margin-top:16px">← Voltar</button><button class="go" data-agn="3">Continuar →</button></div>'}
+function agPasso3(){$('#agc').innerHTML='<p style="margin-top:0;font-size:19px">📅 <b>'+esc(AGT.dia.split('-').reverse().slice(0,2).join('/'))+' às '+esc(AGT.hora)+'</b> · '+esc(AGT.pb)+(AGT.ap?' · '+esc(AGT.ap):'')+'</p><label>Seu nome</label><input class="txt" id="agnome" autocomplete="off" maxlength="60"><label>WhatsApp com DDD</label><input class="txt" id="agtel" inputmode="numeric" autocomplete="off" placeholder="(17) 99999-9999"><div class="err" id="age"></div><div style="display:flex;gap:10px"><button class="back" data-agn="2" style="margin-top:16px">← Voltar</button><button class="go" id="agok">Confirmar agendamento</button></div>'}
+async function agEnviar(){const e=$('#age'),b=$('#agok'),nome=$('#agnome').value.trim(),tel=$('#agtel').value.replace(/\D/g,'');e.textContent='';if(nome.length<2){e.textContent='Digite o seu nome.';return}if(tel.length<10||tel.length>11){e.textContent='Digite o WhatsApp com DDD.';return}
+  b.disabled=true;try{const r=await fetch('/agenda.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'agendar',nome,tel,aparelho:AGT.ap||'',problema:AGT.pb,data:AGT.dia,hora:AGT.hora,totem:K})});const j=await r.json().catch(()=>({erro:'Sem conexão'}));if(!r.ok||j.erro){if(r.status===409){AGT.dias=null;AGT.hora=''}throw new Error(j.erro||'Falha')}
+    $('#agc').innerHTML='<div style="text-align:center"><div style="font-size:60px">✅</div><h2 style="margin:6px 0">Agendado!</h2><p style="font-size:22px;margin:0"><b>'+esc(j.quando||'')+'</b></p><p style="color:#5b6b7a">Rua José Bonifácio, 469 · Vila Ercília</p>'+(j.link?'<div class="qr" style="text-align:left"><div id="agqr"></div><div>Aponte a câmera do celular para o código e guarde o link: por ele você vê ou cancela o horário.</div></div>':'')+'<button class="go" data-go="home">Concluir</button></div>';
+    if(j.link){const g=qrcode(0,'M');g.addData(j.link);g.make();$('#agqr').innerHTML=g.createSvgTag({cellSize:4,margin:2,scalable:true});const sv=$('#agqr svg');if(sv)sv.style.cssText='width:130px;height:130px;background:#fff;border-radius:8px'}}
+  catch(x){e.textContent=x.message;b.disabled=false}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ckp],[data-int],[data-agp],[data-agd],[data-agh],[data-agn],#ckgo,#agok');if(!b)return;idle=0;
+  if(b.dataset.ckp!=null){CK.pb=b.dataset.ckp;document.querySelectorAll('[data-ckp]').forEach(x=>x.classList.toggle('on',x===b));return}
+  if(b.id==='ckgo'){chkEnviar();return}if(b.id==='agok'){agEnviar();return}
+  if(b.dataset.int!=null){const i=P&&P.itens[+b.dataset.int];if(i)intTap(i);return}
+  if(b.dataset.agp!=null){AGT.pb=b.dataset.agp;document.querySelectorAll('[data-agp]').forEach(x=>x.classList.toggle('on',x===b));return}
+  if(b.dataset.agd){AGT.dia=b.dataset.agd;AGT.hora='';agPasso2();return}
+  if(b.dataset.agh){AGT.hora=b.dataset.agh;document.querySelectorAll('[data-agh]').forEach(x=>x.classList.toggle('on',x===b));return}
+  if(b.dataset.agn){const n=b.dataset.agn,ap=$('#agap');if(ap)AGT.ap=ap.value.trim();const er=$('#age');
+    if(n==='2'&&!AGT.pb&&er){er.textContent='Toque no problema do aparelho.';return}if(n==='3'&&!AGT.hora){er.textContent='Escolha um horário.';return}
+    ({1:agPasso1,2:agPasso2,3:agPasso3})[n]();M.scrollTop=0}});
+document.addEventListener('input',e=>{if(e.target&&(e.target.id==='cktel'||e.target.id==='agtel')){const v=e.target.value;e.target.value=telFmt(v)}});
+/* tela de descanso */
+const DSC_TXT=['Bem-vindo à PS Celular!','🙋 Pegue sua senha de atendimento','🏷️ Consulte preços de capas, películas e acessórios','🔧 Veja como está o conserto do seu aparelho','📅 Agende uma avaliação'];
+let DS={f:null,t:0,i:0,on:false,timer:0};const DSE=document.createElement('div');DSE.id='dsc';document.body.appendChild(DSE);
+async function dscAbrir(){if(DS.on)return;if(!DS.f||Date.now()-DS.t>600000){try{const j=await api({acao:'descanso'});DS.f=j.on===false?false:(j.fotos||[]);DS.t=Date.now()}catch(e){DS.f=DS.f||[]}}if(DS.f===false)return;
+  DS.on=true;DS.i=0;const lg=document.querySelector('.top img');DSE.innerHTML=(DS.f.length?DS.f.slice(0,12).map((u,k)=>'<img src="'+esc(u)+'" alt=""'+(k?'':' class="on"')+'>').join(''):'')+'<div class="lg">'+(lg?'<img src="'+lg.src+'" alt="">':'')+'</div><div class="cap"><b id="dsct">'+DSC_TXT[0]+'</b><span>Toque para começar</span></div>';if(!DS.f.length)DSE.style.background='linear-gradient(135deg,#0f1d2b,#a50d61)';DSE.style.display='block';
+  DS.timer=setInterval(()=>{DS.i++;const im=DSE.querySelectorAll(':scope>img');if(im.length){im.forEach((x,k)=>x.classList.toggle('on',k===DS.i%im.length))}const t=$('#dsct');if(t)t.textContent=DSC_TXT[DS.i%DSC_TXT.length]},6000)}
+function dscFechar(){if(!DS.on)return;DS.on=false;clearInterval(DS.timer);DSE.style.display='none';DSE.innerHTML='';idle=0}
+DSE.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();dscFechar()});DSE.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
+setInterval(()=>{if(idle>=60&&document.querySelector('.hello')&&!document.querySelector('.mdl'))dscAbrir()},2000);
 const FAB=document.createElement('div');FAB.className='fab';FAB.innerHTML='<button type="button" id="fabTop">⬆ Voltar ao topo</button><button type="button" class="pri" id="fabHome">🏠 Tela inicial</button>';document.body.appendChild(FAB);
 function fabUpd(){const casa=!!document.querySelector('.hello');FAB.style.display=casa?'none':'flex';$('#fabTop').style.display=M.scrollTop>250?'':'none';M.style.paddingBottom=casa?'':'96px'}
 FAB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();idle=0;if(b.id==='fabTop')M.scrollTo({top:0,behavior:'smooth'});else{home();M.scrollTop=0}fabUpd()});

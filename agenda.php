@@ -90,7 +90,8 @@ if ($acao !== 'agendar') jfalha(400, 'Ação inválida.');
 
 $ip = substr(preg_replace('/[^0-9a-f:.]/i', '', (string)($_SERVER['REMOTE_ADDR'] ?? '')), 0, 45); $rk = 'ag_rl_' . substr(sha1($ip), 0, 20);
 $rl = json_decode(kv($pdo, $rk), true); if (!is_array($rl) || ($rl['d'] ?? '') !== date('Y-m-d')) $rl = ['d' => date('Y-m-d'), 'n' => 0];
-if ($rl['n'] >= 4) jfalha(429, 'Muitos agendamentos hoje deste aparelho. Fale com a loja pelo WhatsApp (17) 3353-0880.');
+$tk0 = (string)($in['totem'] ?? ''); $doTotem = $tk0 !== '' && preg_match('/^[A-Za-z0-9]{16,64}$/', $tk0) && ($tkOk = kv($pdo, 'totem_key')) !== '' && hash_equals($tkOk, $tk0);
+if (!$doTotem && $rl['n'] >= 4) jfalha(429, 'Muitos agendamentos hoje deste aparelho. Fale com a loja pelo WhatsApp (17) 3353-0880.');
 $cl = fn($v, $n) => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags((string)$v))), 0, $n);
 $nome = $cl($in['nome'] ?? '', 60); $tel = preg_replace('/\D/', '', (string)($in['tel'] ?? '')); $ap = $cl($in['aparelho'] ?? '', 60); $pb = $cl($in['problema'] ?? '', 40); $obs = $cl($in['obs'] ?? '', 300);
 $data = (string)($in['data'] ?? ''); $hora = (string)($in['hora'] ?? '');
@@ -106,7 +107,7 @@ try {
   $s = $pdo->prepare("SELECT data FROM gf_docs WHERE col = 'agenda' AND deleted = 0 AND data LIKE ?"); $s->execute(['%"tel":"' . $tel . '"%']);
   foreach ($s as $r) { $d = json_decode($r['data'], true); if (is_array($d) && ($d['data'] ?? '') === $data && ($d['st'] ?? '') !== 'cancelado') jfalha(409, 'Você já tem um horário nesse dia (' . ($d['hora'] ?? '') . '). Para mudar, use o link da confirmação.'); }
   $id = 'ag' . bin2hex(random_bytes(8)); $tk = bin2hex(random_bytes(12)); $agora = gmdate('Y-m-d\TH:i:s\Z');
-  salvar($pdo, 'agenda', $id, ['data' => $data, 'hora' => $hora, 'nome' => $nome, 'tel' => $tel, 'aparelho' => $ap, 'problema' => $pb, 'obs' => $obs, 'st' => 'novo', 'origem' => 'site', 'criadoEm' => $agora, 'tk' => $tk]);
+  salvar($pdo, 'agenda', $id, ['data' => $data, 'hora' => $hora, 'nome' => $nome, 'tel' => $tel, 'aparelho' => $ap, 'problema' => $pb, 'obs' => $obs, 'st' => 'novo', 'origem' => $doTotem ? 'totem' : 'site', 'criadoEm' => $agora, 'tk' => $tk]);
   salvar($pdo, 'notif', 'n' . time() . bin2hex(random_bytes(3)), ['tipo' => 'agenda', 'titulo' => '📅 Novo agendamento: ' . $nome . ' — ' . fdata($data, $hora), 'txt' => trim($ap . ' · ' . $pb, ' ·'), 'em' => $agora, 'lido' => false]);
   $rl['n']++; kvPut($pdo, $rk, json_encode($rl));
 } finally { $pdo->query("SELECT RELEASE_LOCK('gf_agenda')"); }

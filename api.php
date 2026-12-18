@@ -26,7 +26,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $a !== 'me') out(['erro' => 'Método inválido'], 405);
 
-const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios', 'sucatas', 'usados', 'igposts', 'igbanco', 'soccom', 'agenda'];
+const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios', 'sucatas', 'usados', 'igposts', 'igbanco', 'soccom', 'agenda', 'fila'];
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
@@ -696,6 +696,13 @@ switch ($a) {
       $info[] = ['dir' => $c, 'link' => is_link($c) ? readlink($c) : '', 'gravavel' => is_writable($c), 'index' => $idx, 'n' => count($l), 'itens' => array_slice(array_values(array_diff($l, ['.', '..'])), 0, 40)]; }
     $info[] = ['liveTam' => strlen($live), 'liveTitulo' => preg_match('#<title>(.*?)</title>#si', $live, $m) ? trim($m[1]) : ''];
     out(['ok' => true, 'aqui' => $d, 'host' => $_SERVER['HTTP_HOST'] ?? '', 'candidatos' => $info, 'htaccess' => array_map(fn($c) => is_file($c . '/.htaccess') ? substr((string)file_get_contents($c . '/.htaccess'), 0, 1500) : null, $cand)]);
+  }
+  case 'totem_buscas': {
+    if (!can('estoque')) out(['erro' => 'Sem permissão'], 403);
+    if (($in['op'] ?? '') === 'limpar') { if (!empty($in['t'])) { $B = json_decode(kvGet($pdo, 'totem_buscas'), true) ?: []; unset($B[(string)$in['t']]); kvSet($pdo, 'totem_buscas', json_encode($B, JSON_UNESCAPED_UNICODE)); } else kvSet($pdo, 'totem_buscas', '{}'); }
+    $B = json_decode(kvGet($pdo, 'totem_buscas'), true); if (!is_array($B)) $B = []; $L = [];
+    foreach ($B as $t => $x) $L[] = ['t' => (string)$t, 'n' => (int)($x['n'] ?? 0), 'u' => (string)($x['u'] ?? '')];
+    usort($L, fn($a, $b) => ($b['n'] <=> $a['n']) ?: strcmp($b['u'], $a['u'])); out(['ok' => true, 'buscas' => $L]);
   }
   case 'totem_cfg': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
