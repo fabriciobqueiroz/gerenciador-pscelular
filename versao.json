@@ -1,10 +1,10 @@
 {
- "versao": "1.46.0",
+ "versao": "1.46.1",
  "data": "2026-12-18",
  "novidades": [
+  "Notificações do sininho legíveis no tema escuro",
   "Compras do Mercado Livre (inclusive Full) aparecem sozinhas em Peças a caminho, com status, previsão e aviso de entrega",
-  "Agenda de avaliações: agendamento pelo site, confirmação por WhatsApp e O.S. preenchida",
-  "Compra de usados com segurança: documento, IMEI validado, consulta na Anatel, fotos, termo assinado e impresso"
+  "Agenda de avaliações: agendamento pelo site, confirmação por WhatsApp e O.S. preenchida"
  ],
  "arquivos": [
   "index.html",
