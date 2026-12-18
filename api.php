@@ -638,6 +638,21 @@ switch ($a) {
     $d = igGetDoc($pdo, 'igposts', $id); if (!$d) out(['erro' => 'Post não encontrado'], 404);
     [$ok, $m] = ttEnviar($pdo, $id, $d); if (!$ok) out(['erro' => $m], 502); out(['ok' => true]);
   }
+  case 'diag_ua': {
+    if (!$isMaster) out(['erro' => 'Somente o master'], 403);
+    $u = (string)($in['url'] ?? ''); if (!preg_match('#^https://[a-z0-9.-]*pscelular\.com\.br/#', $u)) out(['erro' => 'URL inválida'], 400);
+    $h = curl_init($u); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_USERAGENT => (string)($in['ua'] ?? 'Go-http-client/1.1'), CURLOPT_NOBODY => false]);
+    $b = curl_exec($h); $c = (int)curl_getinfo($h, CURLINFO_HTTP_CODE); curl_close($h); out(['ok' => true, 'http' => $c, 'len' => strlen((string)$b)]);
+  }
+  case 'diag_modsec': {
+    if (!$isMaster) out(['erro' => 'Somente o master'], 403);
+    $f = __DIR__ . '/fotos/.htaccess'; $cur = is_file($f) ? (string)file_get_contents($f) : '';
+    $cur = preg_replace('/\n?# GF-MODSEC-INI.*# GF-MODSEC-FIM\n?/s', "\n", $cur);
+    $v = (string)($in['v'] ?? '');
+    $blocos = ['1' => "<IfModule mod_security.c>\nSecFilterEngine Off\nSecFilterScanPOST Off\n</IfModule>", '2' => "<IfModule mod_security2.c>\nSecRuleEngine Off\n</IfModule>"];
+    if (isset($blocos[$v])) $cur = rtrim($cur) . "\n# GF-MODSEC-INI\n" . $blocos[$v] . "\n# GF-MODSEC-FIM\n";
+    file_put_contents($f, ltrim($cur)); out(['ok' => true, 'htaccess' => ltrim($cur)]);
+  }
   case 'diag_log': {
     if (!$isMaster) out(['erro' => 'Somente o master'], 403);
     $q = preg_replace('/[^A-Za-z0-9._\/-]/', '', (string)($in['q'] ?? 'fotos/')); $L = []; $arqs = [];
