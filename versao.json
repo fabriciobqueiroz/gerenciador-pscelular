@@ -1,10 +1,10 @@
 {
- "versao": "1.43.0",
+ "versao": "1.44.0",
  "data": "2026-12-16",
  "novidades": [
+  "Compra de usados com segurança: documento, IMEI validado, consulta na Anatel, fotos, termo assinado e impresso",
   "Painel do dono: faturamento, lucro, taxas, ticket médio, orçamentos aprovados, tempo de conserto, técnicos",
-  "Backup automático diário (servidor + e-mail)",
-  "O.S. paradas: alertas por tempo em cada situação, aviso diário e WhatsApp ao cliente"
+  "Backup automático diário (servidor + e-mail)"
  ],
  "arquivos": [
   "index.html",
