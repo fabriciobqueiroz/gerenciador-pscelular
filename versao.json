@@ -1,10 +1,10 @@
 {
- "versao": "1.48.1",
+ "versao": "1.48.2",
  "data": "2026-12-18",
  "novidades": [
+  "Seções abertas não fecham mais sozinhas e o navegador não preenche mais o seu login nos campos de chaves",
   "Campos de formulário não apagam mais durante a sincronização automática",
-  "Totem: senha de atendimento (Fila do balcão), \"Tenho interesse\", agendamento, tela de descanso",
-  "Totem: buscas sem resultado e produtos sem foto (Estoque → Totem: buscas e fotos)"
+  "Totem: senha de atendimento (Fila do balcão), \"Tenho interesse\", agendamento, tela de descanso"
  ],
  "arquivos": [
   "index.html",
