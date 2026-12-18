@@ -637,6 +637,13 @@ switch ($a) {
     $d = igGetDoc($pdo, 'igposts', $id); if (!$d) out(['erro' => 'Post não encontrado'], 404);
     [$ok, $m] = ttEnviar($pdo, $id, $d); if (!$ok) out(['erro' => $m], 502); out(['ok' => true]);
   }
+  case 'tt_status': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $id = (string)($in['id'] ?? ''); $d = preg_match(ID_RE, $id) ? igGetDoc($pdo, 'igposts', $id) : null; if (!$d || empty($d['ttPub'])) out(['erro' => 'Post sem envio ao TikTok'], 404);
+    $tok = ttToken($pdo); if ($tok === '') out(['erro' => 'TikTok não conectado'], 400);
+    [$c, $j, $e] = ttHttp('https://open.tiktokapis.com/v2/post/publish/status/fetch/', ['publish_id' => (string)$d['ttPub']], $tok);
+    out(['ok' => true, 'http' => $c, 'status' => $j['data']['status'] ?? '', 'motivo' => $j['data']['fail_reason'] ?? '', 'erro_tt' => $j['error'] ?? null]);
+  }
   case 'ig_legenda': {
     $key = kvGet($pdo, 'ia_key'); if ($key === '') out(['erro' => 'IA não configurada'], 400);
     $tema = (string)($in['tema'] ?? ''); if (!in_array($tema, ['dica', 'produto', 'reparo', 'loja'], true)) out(['erro' => 'Tema inválido'], 400);
