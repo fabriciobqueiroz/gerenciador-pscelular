@@ -99,7 +99,24 @@ if (is_file(__DIR__ . '/ig_lib.php')) require_once __DIR__ . '/ig_lib.php';
 if (is_file(__DIR__ . '/bkp_lib.php')) require_once __DIR__ . '/bkp_lib.php';
 if (is_file(__DIR__ . '/ml_lib.php')) require_once __DIR__ . '/ml_lib.php';
 function gErr(array $j): string { return (string)($j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação com a Meta (' . ($j['_code'] ?? 0) . ')')); }
-function userRow(array $r): array { return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo']]; }
+const PERMS = ['os', 'agenda', 'wafila', 'vendas', 'usados', 'caixa', 'financeiro', 'notas', 'dono', 'estoque', 'compras', 'clientes', 'servicos', 'marketing', 'excluir'];
+function userRow(array $r): array {
+  $p = json_decode((string)($r['perms'] ?? ''), true);
+  return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo'], 'master' => (int)($r['master'] ?? 0), 'perms' => is_array($p) ? array_values(array_intersect(PERMS, $p)) : []];
+}
+// Usuários v2: permissões por função + usuário master (o único que cria usuários e muda permissões)
+function usersV2(PDO $pdo): void {
+  if (kvGet($pdo, 'users_v2') === '1') return;
+  $cols = array_column($pdo->query('SHOW COLUMNS FROM gf_users')->fetchAll(PDO::FETCH_ASSOC), 'Field');
+  if (!in_array('perms', $cols, true)) $pdo->exec('ALTER TABLE gf_users ADD COLUMN perms TEXT NULL');
+  if (!in_array('master', $cols, true)) $pdo->exec('ALTER TABLE gf_users ADD COLUMN master TINYINT NOT NULL DEFAULT 0');
+  if (!(int)$pdo->query('SELECT COUNT(*) FROM gf_users WHERE master = 1')->fetchColumn()) {
+    $id = (int)$pdo->query('SELECT MIN(id) FROM gf_users WHERE admin = 1 AND ativo = 1')->fetchColumn();
+    if ($id) $pdo->prepare('UPDATE gf_users SET master = 1 WHERE id = ?')->execute([$id]);
+  }
+  kvSet($pdo, 'users_v2', '1');
+}
+try { usersV2($pdo); } catch (Throwable $e) {}
 
 /* ---------- sem login ---------- */
 if ($a === 'login') {
@@ -116,7 +133,9 @@ $me = null;
 if (!empty($_SESSION['uid'])) { $s = $pdo->prepare('SELECT * FROM gf_users WHERE id = ? AND ativo = 1'); $s->execute([$_SESSION['uid']]); $me = $s->fetch() ?: null; }
 if (!$me) out(['erro' => 'login'], 401);
 $me = userRow($me);
-$isAdmin = $me['admin'] === 1;
+$isAdmin = $me['admin'] === 1 || $me['master'] === 1;
+$isMaster = $me['master'] === 1;
+function can(string $p): bool { global $me; return $me['admin'] === 1 || $me['master'] === 1 || in_array($p, $me['perms'], true); }
 
 switch ($a) {
   case 'me': out(['ok' => true, 'me' => $me]);
@@ -158,6 +177,7 @@ switch ($a) {
   case 'del': {
     $c = (string)($in['col'] ?? ''); $id = (string)($in['id'] ?? '');
     if (!in_array($c, COLS, true) || $c === 'config' || !preg_match(ID_RE, $id)) out(['erro' => 'Registro inválido'], 400);
+    if (!can('excluir') && !in_array($c, ['estmov', 'notif', 'rastreios', 'igbanco'], true)) out(['erro' => 'Você não tem permissão para excluir registros. Peça ao usuário master.'], 403);
     $pdo->prepare("INSERT INTO gf_docs (col, id, data, rev, deleted) VALUES (?, ?, '{}', ?, 1)
       ON DUPLICATE KEY UPDATE data = '{}', rev = VALUES(rev), deleted = 1")->execute([$c, $id, nextRev($pdo)]);
     out(['ok' => true]);
@@ -270,7 +290,7 @@ switch ($a) {
   }
   case 'nfse_emitir': {
     if (!function_exists('nfseDps')) out(['erro' => 'Atualize o sistema mais uma vez (falta o arquivo nfse_lib.php).'], 500);
-    if (!$isAdmin) out(['erro' => 'Somente o administrador emite notas'], 403);
+    if (!can('notas')) out(['erro' => 'Você não tem permissão para emitir notas'], 403);
     $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste';
     if ($amb === 'producao' && kvGet($pdo, 'nfse_prod') !== '1') out(['erro' => 'A emissão de verdade ainda não foi liberada. Use o ambiente de teste.'], 400);
     $info = json_decode(kvGet($pdo, 'cert_info'), true); $cnpj = preg_replace('/\D/', '', (string)($info['cnpj'] ?? ''));
@@ -327,7 +347,7 @@ switch ($a) {
   case 'nfe_emitir':
   case 'nfce_emitir': {
     if (!function_exists('nfceMonta') || !function_exists('nfseCertPem')) out(['erro' => 'Atualize o sistema mais uma vez (faltam arquivos de nota).'], 500);
-    if (!$isAdmin) out(['erro' => 'Somente o administrador emite notas'], 403);
+    if (!can('notas')) out(['erro' => 'Você não tem permissão para emitir notas'], 403);
     $n55 = $a === 'nfe_emitir'; if ($n55 && !function_exists('nfeUrls')) out(['erro' => 'Atualize o sistema mais uma vez (falta o arquivo da NF-e).'], 500);
     $pre = $n55 ? 'nfe' : 'nfce'; $NM = $n55 ? 'NF-e' : 'NFC-e';
     $amb = ($in['amb'] ?? 'teste') === 'producao' ? 'producao' : 'teste';
@@ -498,7 +518,7 @@ switch ($a) {
     if (!empty($r['erro'])) out($r, 400); out($r);
   }
   case 'ig_publicar': {
-    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!can('marketing')) out(['erro' => 'Você não tem permissão para publicar'], 403);
     $id = (string)($in['id'] ?? ''); if (!preg_match(ID_RE, $id)) out(['erro' => 'Post inválido'], 400);
     $d = igGetDoc($pdo, 'igposts', $id); if (!$d) out(['erro' => 'Post não encontrado'], 404);
     if (($d['st'] ?? '') === 'publicado') out(['erro' => 'Este post já foi publicado'], 400);
@@ -579,6 +599,7 @@ switch ($a) {
     @set_time_limit(120); session_write_close(); $r = socSync($pdo, false); out(['ok' => true] + $r);
   }
   case 'soc_responder': {
+    if (!can('marketing')) out(['erro' => 'Você não tem permissão para responder comentários'], 403);
     $id = (string)($in['id'] ?? ''); $t = trim(mb_substr((string)($in['texto'] ?? ''), 0, 2000));
     if (!preg_match(ID_RE, $id) || $t === '') out(['erro' => 'Escreva a resposta'], 400);
     [$ok, $m] = socResponder($pdo, $id, $t, $me['nome']); if (!$ok) out(['erro' => $m], 502); out(['ok' => true]);
@@ -836,23 +857,24 @@ switch ($a) {
 
   case 'users': {
     $rows = $pdo->query('SELECT * FROM gf_users ORDER BY nome')->fetchAll();
-    out(['ok' => true, 'users' => array_map(function ($r) use ($isAdmin) { $u = userRow($r); return $isAdmin ? $u : ['id' => $u['id'], 'nome' => $u['nome']]; }, $rows)]);
+    out(['ok' => true, 'users' => array_map(function ($r) use ($isMaster) { $u = userRow($r); return $isMaster ? $u : ['id' => $u['id'], 'nome' => $u['nome'], 'usuario' => $u['usuario'], 'admin' => $u['admin'], 'master' => $u['master'], 'ativo' => $u['ativo']]; }, $rows)]);
   }
 
   case 'user_save': {
-    if (!$isAdmin) out(['erro' => 'Só o administrador gerencia usuários'], 403);
+    if (!$isMaster) out(['erro' => 'Só o usuário master cria usuários e muda permissões'], 403);
     $id = (int)($in['id'] ?? 0); $nome = trim((string)($in['nome'] ?? '')); $usuario = trim((string)($in['usuario'] ?? ''));
     $senha = (string)($in['senha'] ?? ''); $admin = !empty($in['admin']) ? 1 : 0; $ativo = array_key_exists('ativo', $in) ? (!empty($in['ativo']) ? 1 : 0) : 1;
     if ($nome === '' || !preg_match('/^[\w.@-]{3,40}$/', $usuario)) out(['erro' => 'Informe nome e um usuário de 3 a 40 letras/números (sem espaços)'], 400);
     if ($senha !== '' && strlen($senha) < 6) out(['erro' => 'A senha precisa ter pelo menos 6 caracteres'], 400);
-    if ($id === $me['id'] && (!$admin || !$ativo)) out(['erro' => 'Você não pode tirar o seu próprio acesso de administrador'], 400);
+    if ($id === $me['id'] && (!$admin || !$ativo)) out(['erro' => 'Você não pode tirar o seu próprio acesso total nem se bloquear'], 400);
+    $perms = json_encode(array_values(array_intersect(PERMS, array_map('strval', (array)($in['perms'] ?? [])))));
     try {
       if ($id) {
-        $pdo->prepare('UPDATE gf_users SET nome = ?, usuario = ?, admin = ?, ativo = ? WHERE id = ?')->execute([$nome, $usuario, $admin, $ativo, $id]);
+        $pdo->prepare('UPDATE gf_users SET nome = ?, usuario = ?, admin = ?, ativo = ?, perms = ? WHERE id = ?')->execute([$nome, $usuario, $admin, $ativo, $perms, $id]);
         if ($senha !== '') $pdo->prepare('UPDATE gf_users SET senha = ? WHERE id = ?')->execute([password_hash($senha, PASSWORD_DEFAULT), $id]);
       } else {
         if ($senha === '') out(['erro' => 'Defina uma senha para o novo usuário'], 400);
-        $pdo->prepare('INSERT INTO gf_users (nome, usuario, senha, admin, ativo) VALUES (?, ?, ?, ?, 1)')->execute([$nome, $usuario, password_hash($senha, PASSWORD_DEFAULT), $admin]);
+        $pdo->prepare('INSERT INTO gf_users (nome, usuario, senha, admin, ativo, perms) VALUES (?, ?, ?, ?, 1, ?)')->execute([$nome, $usuario, password_hash($senha, PASSWORD_DEFAULT), $admin, $perms]);
       }
     } catch (PDOException $e) { out(['erro' => 'Esse nome de usuário já existe'], 400); }
     out(['ok' => true]);
