@@ -637,6 +637,14 @@ switch ($a) {
     $d = igGetDoc($pdo, 'igposts', $id); if (!$d) out(['erro' => 'Post não encontrado'], 404);
     [$ok, $m] = ttEnviar($pdo, $id, $d); if (!$ok) out(['erro' => $m], 502); out(['ok' => true]);
   }
+  case 'diag_log': {
+    if (!$isMaster) out(['erro' => 'Somente o master'], 403);
+    $q = preg_replace('/[^A-Za-z0-9._\/-]/', '', (string)($in['q'] ?? 'fotos/')); $L = []; $arqs = [];
+    foreach ([dirname(__DIR__) . '/access-logs', dirname(__DIR__) . '/logs'] as $dd) foreach ((glob($dd . '/*') ?: []) as $f) { $arqs[] = $f; if (!is_file($f) || !is_readable($f)) continue;
+      if (substr($f, -3) === '.gz') { $c = @gzdecode((string)@file_get_contents($f)); } else { $sz = filesize($f); $h = fopen($f, 'rb'); fseek($h, max(0, $sz - 3000000)); $c = (string)fread($h, 3000000); fclose($h); }
+      foreach (explode("\n", (string)$c) as $ln) if ($q === '' || strpos($ln, $q) !== false) $L[] = basename($f) . ' | ' . $ln; }
+    out(['ok' => true, 'arquivos' => $arqs, 'linhas' => array_slice($L, -40)]);
+  }
   case 'tt_status': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $id = (string)($in['id'] ?? ''); $d = preg_match(ID_RE, $id) ? igGetDoc($pdo, 'igposts', $id) : null; if (!$d || empty($d['ttPub'])) out(['erro' => 'Post sem envio ao TikTok'], 404);
