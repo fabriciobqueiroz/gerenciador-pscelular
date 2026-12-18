@@ -1,10 +1,10 @@
 {
- "versao": "1.48.2",
+ "versao": "1.48.3",
  "data": "2026-12-18",
  "novidades": [
+  "TikTok: verificação do domínio escolhendo o arquivo baixado, sem digitar",
   "Seções abertas não fecham mais sozinhas e o navegador não preenche mais o seu login nos campos de chaves",
-  "Campos de formulário não apagam mais durante a sincronização automática",
-  "Totem: senha de atendimento (Fila do balcão), \"Tenho interesse\", agendamento, tela de descanso"
+  "Campos de formulário não apagam mais durante a sincronização automática"
  ],
  "arquivos": [
   "index.html",
