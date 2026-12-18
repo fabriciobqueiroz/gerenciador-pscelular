@@ -1,10 +1,10 @@
 {
- "versao": "1.47.0",
+ "versao": "1.47.1",
  "data": "2026-12-18",
  "novidades": [
+  "Totem: botões flutuantes \"Voltar ao topo\" e \"Tela inicial\"",
   "Usuários e permissões: libere ou bloqueie cada função por funcionário; só o usuário master cria usuários e muda permissões",
-  "Notificações do sininho legíveis no tema escuro",
-  "Compras do Mercado Livre (inclusive Full) aparecem sozinhas em Peças a caminho, com status, previsão e aviso de entrega"
+  "Notificações do sininho legíveis no tema escuro"
  ],
  "arquivos": [
   "index.html",
