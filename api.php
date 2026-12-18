@@ -97,6 +97,7 @@ if (is_file(__DIR__ . '/nfse_lib.php')) require_once __DIR__ . '/nfse_lib.php';
 if (is_file(__DIR__ . '/nfce_lib.php')) require_once __DIR__ . '/nfce_lib.php';
 if (is_file(__DIR__ . '/ig_lib.php')) require_once __DIR__ . '/ig_lib.php';
 if (is_file(__DIR__ . '/bkp_lib.php')) require_once __DIR__ . '/bkp_lib.php';
+if (is_file(__DIR__ . '/ml_lib.php')) require_once __DIR__ . '/ml_lib.php';
 function gErr(array $j): string { return (string)($j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação com a Meta (' . ($j['_code'] ?? 0) . ')')); }
 function userRow(array $r): array { return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo']]; }
 
@@ -129,9 +130,10 @@ switch ($a) {
       $max = max($max, (int)$r['rev']);
       $docs[] = ['col' => $r['col'], 'id' => $r['id'], 'deleted' => (int)$r['deleted'], 'data' => $r['deleted'] ? null : json_decode($r['data'], true)];
     }
-    if (function_exists('igTick') && function_exists('fastcgi_finish_request')) { http_response_code(200); echo json_encode(['ok' => true, 'docs' => $docs, 'ts' => $max], JSON_UNESCAPED_UNICODE); session_write_close(); fastcgi_finish_request(); igTick($pdo); if (function_exists('bkpTick')) bkpTick($pdo); exit; }
+    if (function_exists('igTick') && function_exists('fastcgi_finish_request')) { http_response_code(200); echo json_encode(['ok' => true, 'docs' => $docs, 'ts' => $max], JSON_UNESCAPED_UNICODE); session_write_close(); fastcgi_finish_request(); igTick($pdo); if (function_exists('bkpTick')) bkpTick($pdo); if (function_exists('mlTick')) mlTick($pdo); exit; }
     if (function_exists('igTick')) { session_write_close(); igTick($pdo); }
     if (function_exists('bkpTick')) { session_write_close(); bkpTick($pdo); }
+    if (function_exists('mlTick')) { session_write_close(); mlTick($pdo); }
     out(['ok' => true, 'docs' => $docs, 'ts' => $max]);
   }
 
@@ -504,6 +506,35 @@ switch ($a) {
     [$ok, $m] = igPublicarDoc($pdo, $id, $d);
     if (!$ok) out(['erro' => $m], 502);
     out(['ok' => true]);
+  }
+  case 'ml_info': {
+    if (!function_exists('mlKv')) out(['erro' => 'Atualize o sistema'], 500);
+    $host = (string)($_SERVER['HTTP_HOST'] ?? '');
+    out(['ok' => true, 'on' => mlKv($pdo, 'ml_tok') !== '', 'user' => mlKv($pdo, 'ml_user'), 'chaves' => mlKv($pdo, 'ml_app') !== '' && mlKv($pdo, 'ml_seg') !== '', 'app' => mlKv($pdo, 'ml_app'), 'erro' => mlKv($pdo, 'ml_erro'), 'sync' => (int)mlKv($pdo, 'ml_sync'),
+      'redir' => 'https://' . (preg_match('/^[a-z0-9.\-]+$/i', $host) ? $host : '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/ml.php']);
+  }
+  case 'ml_chaves': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!function_exists('mlKv')) out(['erro' => 'Atualize o sistema'], 500);
+    if (!empty($in['remover'])) { foreach (['ml_tok', 'ml_rtok', 'ml_exp', 'ml_uid', 'ml_user', 'ml_erro'] as $k) mlKvSet($pdo, $k, ''); if (!empty($in['tudo'])) { mlKvSet($pdo, 'ml_app', ''); mlKvSet($pdo, 'ml_seg', ''); } out(['ok' => true]); }
+    $a = trim((string)($in['app'] ?? '')); $sg = trim((string)($in['segredo'] ?? ''));
+    if (!preg_match('/^\d{6,25}$/', $a)) out(['erro' => 'ID do aplicativo inválido: é só números (aparece como "ID do aplicativo" / "App ID").'], 400);
+    if (!preg_match('/^[A-Za-z0-9_\-]{16,128}$/', $sg)) out(['erro' => 'Chave secreta inválida: copie a "Chave secreta" (Secret Key) completa.'], 400);
+    mlKvSet($pdo, 'ml_app', $a); mlKvSet($pdo, 'ml_seg', $sg); out(['ok' => true]);
+  }
+  case 'ml_auth': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    if (!function_exists('mlKv') || mlKv($pdo, 'ml_app') === '' || mlKv($pdo, 'ml_seg') === '') out(['erro' => 'Salve primeiro o ID e a chave secreta do aplicativo'], 400);
+    $host = (string)($_SERVER['HTTP_HOST'] ?? ''); if (!preg_match('/^[a-z0-9.\-]+$/i', $host)) out(['erro' => 'Endereço inválido'], 400);
+    $red = 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/ml.php'; $st = bin2hex(random_bytes(16)); $ver = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+    mlKvSet($pdo, 'ml_state', $st . '|' . (time() + 900) . '|' . $ver); mlKvSet($pdo, 'ml_redir', $red);
+    out(['ok' => true, 'url' => ML_AUTH . '?' . http_build_query(['response_type' => 'code', 'client_id' => mlKv($pdo, 'ml_app'), 'redirect_uri' => $red, 'state' => $st, 'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $ver, true)), '+/', '-_'), '='), 'code_challenge_method' => 'S256'])]);
+  }
+  case 'ml_sync': {
+    if (!function_exists('mlSync')) out(['erro' => 'Atualize o sistema'], 500);
+    if (mlKv($pdo, 'ml_tok') === '') out(['erro' => 'Conecte o Mercado Livre primeiro'], 400);
+    @set_time_limit(120); session_write_close(); $r = mlSync($pdo); mlKvSet($pdo, 'ml_tick', (string)time());
+    if (!empty($r['erro'])) out($r, 502); out(['ok' => true] + $r);
   }
   case 'fb_segredo': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);

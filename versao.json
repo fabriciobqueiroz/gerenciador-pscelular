@@ -1,10 +1,10 @@
 {
- "versao": "1.45.0",
- "data": "2026-12-16",
+ "versao": "1.46.0",
+ "data": "2026-12-18",
  "novidades": [
+  "Compras do Mercado Livre (inclusive Full) aparecem sozinhas em Peças a caminho, com status, previsão e aviso de entrega",
   "Agenda de avaliações: agendamento pelo site, confirmação por WhatsApp e O.S. preenchida",
-  "Compra de usados com segurança: documento, IMEI validado, consulta na Anatel, fotos, termo assinado e impresso",
-  "Painel do dono: faturamento, lucro, taxas, ticket médio, orçamentos aprovados, tempo de conserto, técnicos"
+  "Compra de usados com segurança: documento, IMEI validado, consulta na Anatel, fotos, termo assinado e impresso"
  ],
  "arquivos": [
   "index.html",
@@ -37,6 +37,8 @@
   "tiktok.php",
   "fb.php",
   "bkp_lib.php",
-  "agenda.php"
+  "agenda.php",
+  "ml_lib.php",
+  "ml.php"
  ]
 }
