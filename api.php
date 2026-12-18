@@ -644,15 +644,6 @@ switch ($a) {
     $h = curl_init($u); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_USERAGENT => (string)($in['ua'] ?? 'Go-http-client/1.1'), CURLOPT_NOBODY => false]);
     $b = curl_exec($h); $c = (int)curl_getinfo($h, CURLINFO_HTTP_CODE); curl_close($h); out(['ok' => true, 'http' => $c, 'len' => strlen((string)$b)]);
   }
-  case 'diag_modsec': {
-    if (!$isMaster) out(['erro' => 'Somente o master'], 403);
-    $f = __DIR__ . '/fotos/.htaccess'; $cur = is_file($f) ? (string)file_get_contents($f) : '';
-    $cur = preg_replace('/\n?# GF-MODSEC-INI.*# GF-MODSEC-FIM\n?/s', "\n", $cur);
-    $v = (string)($in['v'] ?? '');
-    $blocos = ['1' => "<IfModule mod_security.c>\nSecFilterEngine Off\nSecFilterScanPOST Off\n</IfModule>", '2' => "<IfModule mod_security2.c>\nSecRuleEngine Off\n</IfModule>"];
-    if (isset($blocos[$v])) $cur = rtrim($cur) . "\n# GF-MODSEC-INI\n" . $blocos[$v] . "\n# GF-MODSEC-FIM\n";
-    file_put_contents($f, ltrim($cur)); out(['ok' => true, 'htaccess' => ltrim($cur)]);
-  }
   case 'diag_log': {
     if (!$isMaster) out(['erro' => 'Somente o master'], 403);
     $q = preg_replace('/[^A-Za-z0-9._\/-]/', '', (string)($in['q'] ?? 'fotos/')); $L = []; $arqs = [];
@@ -733,7 +724,7 @@ switch ($a) {
     if (($in['op'] ?? '') === 'limpar') { if (!empty($in['t'])) { $B = json_decode(kvGet($pdo, 'totem_buscas'), true) ?: []; unset($B[(string)$in['t']]); kvSet($pdo, 'totem_buscas', json_encode($B, JSON_UNESCAPED_UNICODE)); } else kvSet($pdo, 'totem_buscas', '{}'); }
     $B = json_decode(kvGet($pdo, 'totem_buscas'), true); if (!is_array($B)) $B = []; $L = [];
     foreach ($B as $t => $x) $L[] = ['t' => (string)$t, 'n' => (int)($x['n'] ?? 0), 'u' => (string)($x['u'] ?? '')];
-    usort($L, fn($a, $b) => ($b['n'] <=> $a['n']) ?: strcmp($b['u'], $a['u'])); out(['ok' => true, 'buscas' => $L]);
+    usort($L, fn($a, $b) => ($b['n'] <=> $a['n']) ?: strcmp($b['u'], $a['u'])); $tc = json_decode(kvGet($pdo, 'totem_cfg'), true); if (!is_array($tc)) $tc = []; out(['ok' => true, 'buscas' => $L, 'ocultar' => array_values((array)($tc['ocultar'] ?? [])), 'semEstoque' => !empty($tc['semEstoque'])]);
   }
   case 'totem_cfg': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);

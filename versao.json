@@ -1,10 +1,10 @@
 {
- "versao": "1.48.7",
+ "versao": "1.49.0",
  "data": "2026-12-18",
  "novidades": [
+  "Totem: buscas e fotos com filtro por categoria, subcategoria e marca (e só os produtos que aparecem no totem)",
   "TikTok: endereço próprio para as imagens (subdomínio de mídia)",
-  "TikTok: consulta do status do envio",
-  "TikTok: verificação do domínio escolhendo o arquivo baixado, sem digitar"
+  "TikTok: consulta do status do envio"
  ],
  "arquivos": [
   "index.html",
