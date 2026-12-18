@@ -126,7 +126,7 @@ document.getElementById('gfRb').onclick=function(){var m=document.getElementById
 </header>
 <div class="wrap">
 <nav id="nav">
-<small>Principal</small><a href="#painel"><i></i>Painel</a>
+<small>Principal</small><a href="#painel"><i></i>Painel</a><a href="#dono" data-admin="1"><i></i>Painel do dono</a>
 <small>Serviços</small><a href="#os"><i></i>Ordens de serviço</a><a href="#osparadas"><i></i>O.S. paradas <b id="ospN" style="display:none;background:#e07b2a;color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px"></b></a><a href="#wafila"><i></i>Fila do WhatsApp <b id="wafN" style="display:none;background:#25d366;color:#05371b;border-radius:99px;font-size:11px;padding:0 6px;margin-left:4px"></b></a>
 <small>Vendas</small><a href="#vendas"><i></i>Vendas</a><a href="#orcamentos"><i></i>Orçamentos</a><a href="#usados"><i></i>Compra e venda de usados</a><a href="#pdv"><i></i>PDV</a>
 <small>Financeiro</small><a href="#caixa"><i></i>Meu caixa</a><a href="#extrato"><i></i>Extrato do dia</a><a href="#financeiro"><i></i>Financeiro</a><a href="#notas"><i></i>Notas fiscais</a>
@@ -1541,6 +1541,80 @@ function assColetar(){const f=$('#f');if(!f)return;const g=n=>f.elements[n]?f.el
       OSA.ass={url,em:nowISO(),por:usuNome(),ck:ruins.map(([k,v])=>k+': '+v).join('; ')};mDirty=true;ov.remove();const bx=$('#assBox');if(bx)bx.innerHTML=assPrev();toast('Assinatura registrada. Salve a O.S.')}
     catch(e){b.disabled=false;b.textContent='Confirmar assinatura';alertMsg('Não salvou a assinatura: '+(e.message||e))}}}
 function alertMsg(m){toast(m)}
+
+/* --- Painel do dono --- */
+const TAXA_DEF={'PIX':0,'Dinheiro':0,'Cartão de Débito':1.5,'Crédito à vista':3.2,'Crédito 2x':4.5,'Crédito 3x':5.5,'Cartão de Crédito':3.2,'Boleto':0,'Transferência':0,'A prazo':0};
+const taxas=()=>({...TAXA_DEF,...((S.cfg&&S.cfg.taxas)||{})});
+const DQ={p:'mes',de:'',ate:''};
+function dqRange(){const t=today(),d=new Date();const ym0=t.slice(0,7);
+  if(DQ.p==='hoje')return [t,t];if(DQ.p==='7d')return [addDays(t,-6),t];if(DQ.p==='30d')return [addDays(t,-29),t];
+  if(DQ.p==='mesant'){const x=new Date(d.getFullYear(),d.getMonth()-1,1),y=new Date(d.getFullYear(),d.getMonth(),0),f=z=>z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0');return [f(x),f(y)]}
+  if(DQ.p==='ano')return [t.slice(0,4)+'-01-01',t];if(DQ.p==='per'&&DQ.de&&DQ.ate)return [DQ.de,DQ.ate];return [ym0+'-01',t]}
+const dIn=(x,a,b)=>!!x&&x>=a&&x<=b;
+const dDiff=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+function osEntrouEm(o,st){for(const h of (o.historico||[])){const t=String(h.txt||''),m=t.match(/^Status: .* → (.+)$/)||t.match(/^O\.S\. criada como (.+)$/);if(m&&(m[1].trim()===st||ST_MIGRA[m[1].trim()]===st))return h.em}return ''}
+function dono(a,b){const T=taxas(),R={fatV:0,fatO:0,nV:0,nO:0,custo:0,taxa:0,porForma:{},dia:{},serv:{},prod:{},tec:{},orc:{tot:0,ok:0,nao:0,pend:0},tempo:[],abertoV:0,desp:0,rec:0,semCusto:0};
+  const addLin=(L,mult)=>{for(const l of L||[]){const q=num(l.qtd),v=q*num(l.preco)*mult;if(l.tipo==='produto'){const it=l.itemId?byId('itens',l.itemId):null,c=it?num(it.custo)*q:0;if(!it||!num(it.custo))R.semCusto+=v;R.custo+=c;const k=(it&&it.nome)||l.desc||'Produto';const g=R.prod[k]||(R.prod[k]={q:0,v:0,c:0});g.q+=q;g.v+=v;g.c+=c}
+    else{const k=String(l.desc||'Serviço').trim().replace(/\s+/g,' ');const g=R.serv[k]||(R.serv[k]={q:0,v:0});g.q+=q;g.v+=v}}};
+  for(const v of VS()){if(!dIn(v.data,a,b))continue;const tt=total(v);R.fatV+=tt;R.nV++;R.dia[v.data]=(R.dia[v.data]||0)+tt;addLin(v.linhas,tt&&sub(v.linhas)?tt/sub(v.linhas):1)}
+  for(const o of S.os){const dt=o.conclusao||'';
+    if(osFat(o)&&OS_ENTREGUE.includes(o.status)&&dIn(dt,a,b)){const tt=total(o);R.fatO+=tt;R.nO++;R.dia[dt]=(R.dia[dt]||0)+tt;addLin(o.linhas,tt&&sub(o.linhas)?tt/sub(o.linhas):1);
+      const tc=(o.tecnicos||[])[0]||'Sem técnico',g=R.tec[tc]||(R.tec[tc]={n:0,v:0,t:[]});g.n++;g.v+=tt;
+      const fim=osEntrouEm(o,'Pronto')||osEntrouEm(o,'Reparado Entregue')||(dt+'T12:00:00'),ini=o.criadoEm||(o.abertura+'T12:00:00');const dd=Math.max(0,dDiff(ini,fim));R.tempo.push(dd);g.t.push(dd)}
+    else if(!OS_CLOSED.includes(o.status)&&osFat(o))R.abertoV+=osAberto(o);
+    const passouOrc=o.status==='Orçamento'||osEntrouEm(o,'Orçamento');
+    if(passouOrc&&dIn(o.abertura,a,b)){R.orc.tot++;if(o.status==='Não Aprovado'||osEntrouEm(o,'Não Aprovado'))R.orc.nao++;else if(['Orçamento','Aguardando Cliente'].includes(o.status))R.orc.pend++;else if(!['Cancelado','Arquivo Morto'].includes(o.status))R.orc.ok++}}
+  const pag=(f,vl,dt)=>{if(!dIn(dt,a,b))return;const g=R.porForma[f||'Outro']||(R.porForma[f||'Outro']={v:0,n:0});g.v+=vl;g.n++;R.taxa+=vl*num(T[f])/100};
+  for(const v of VS()){if((v.pagamentos||[]).length)v.pagamentos.forEach(x=>pag(x.forma,num(x.valor),String(x.em||x.dataPag||v.dataPag||v.data).slice(0,10)));else if(v.pago)pag(v.forma,total(v),String(v.dataPag||v.data).slice(0,10))}
+  for(const o of S.os)if(osFat(o))parc(o).forEach(x=>{if(x.pago)pag(x.forma,num(x.valor),String(x.em||x.dataPag||'').slice(0,10))});
+  for(const m of movs()){if(!m.pago||!dIn(String(m.dataPag||'').slice(0,10),a,b))continue;if(m.tipo==='despesa')R.desp+=m.valor;else R.rec+=m.valor}
+  R.fat=R.fatV+R.fatO;R.lucro=R.fat-R.custo-R.taxa;return R}
+const pctTxt=(x,y)=>!y?'':(x>=y?'▲ ':'▼ ')+Math.abs(Math.round((x-y)/y*100))+'% vs. período anterior';
+const med=L=>{if(!L.length)return 0;const s2=[...L].sort((x,y)=>x-y),m=s2.length>>1;return s2.length%2?s2[m]:(s2[m-1]+s2[m])/2};
+V.dono={page(){if(mode==='api'&&!(me&&me.admin))return '<div class="card">'+empty('Somente o administrador vê o painel do dono.')+'</div>';
+  const [a,b]=dqRange(),n=dDiff(a,b)+1,R=dono(a,b),P=dono(addDays(a,-n),addDays(a,-1));
+  const per=[['hoje','Hoje'],['7d','7 dias'],['30d','30 dias'],['mes','Este mês'],['mesant','Mês passado'],['ano','Este ano'],['per','Escolher']];
+  const kpi=(t,v,sb,cor)=>'<div class="card" style="padding:14px 16px;margin:0"><div class="small muted">'+t+'</div><div style="font-size:26px;font-weight:800;line-height:1.15;margin-top:2px'+(cor?';color:'+cor:'')+'">'+v+'</div>'+(sb?'<div class="small muted" style="margin-top:2px">'+sb+'</div>':'')+'</div>';
+  const mg=R.fat?Math.round(R.lucro/R.fat*100):0,tm=R.tempo.length?(R.tempo.reduce((x,y)=>x+y,0)/R.tempo.length):0,conv=R.orc.ok+R.orc.nao?Math.round(R.orc.ok/(R.orc.ok+R.orc.nao)*100):0;
+  const days=[];for(let d=a;d<=b&&days.length<370;d=addDays(d,1))days.push(d);const mx=Math.max(1,...days.map(d=>R.dia[d]||0));
+  const bars=n<=62?'<div style="display:flex;align-items:flex-end;gap:2px;height:140px;margin-top:8px">'+days.map(d=>'<div title="'+esc(fdate(d)+': '+money(R.dia[d]||0))+'" style="flex:1;min-width:2px;background:'+(R.dia[d]?'#E3001B':'var(--line)')+';height:'+Math.max(2,(R.dia[d]||0)/mx*100)+'%;border-radius:3px 3px 0 0"></div>').join('')+'</div><div class="small muted" style="display:flex;justify-content:space-between;margin-top:4px"><span>'+fdate(a)+'</span><span>'+fdate(b)+'</span></div>':'';
+  const top=(o,k,lim)=>Object.entries(o).sort((x,y)=>y[1][k]-x[1][k]).slice(0,lim);
+  const barL=(L,vk,fmt,extra)=>{const m2=Math.max(1,...L.map(x=>x[1][vk]));return L.length?L.map(([nm,g])=>'<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(nm)+'</span><b style="white-space:nowrap">'+fmt(g)+'</b></div><div style="height:6px;background:var(--line);border-radius:4px;margin-top:3px"><div style="height:100%;width:'+(g[vk]/m2*100)+'%;background:#E3001B;border-radius:4px"></div></div>'+(extra?'<div class="small muted">'+extra(g)+'</div>':'')+'</div>').join(''):'<p class="small muted">Sem dados no período.</p>'};
+  return '<div class="bar"><div><h2>Painel do dono</h2><p class="sub">'+fdate(a)+(a!==b?' a '+fdate(b):'')+' · O.S. contam na data da entrega; vendas na data da venda.</p></div><div class="tools"><button class="ghost" data-act="taxasCfg">⚙️ Taxas do cartão</button></div></div>'+
+   '<div class="tools" style="margin:0 0 12px;flex-wrap:wrap;align-items:flex-end">'+per.map(([k,t])=>'<button class="'+(DQ.p===k?'pri':'ghost')+'" data-act="dqP" data-v="'+k+'">'+t+'</button>').join('')+(DQ.p==='per'?'<label>De<input type="date" id="dqDe" value="'+esc(DQ.de||a)+'"></label><label>Até<input type="date" id="dqAte" value="'+esc(DQ.ate||b)+'"></label>':'')+'</div>'+
+   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px">'+
+    kpi('Faturamento',money(R.fat),pctTxt(R.fat,P.fat)||'O.S. '+money(R.fatO)+' · vendas '+money(R.fatV))+
+    kpi('Lucro bruto',money(R.lucro),['margem de '+mg+'%',pctTxt(R.lucro,P.lucro)].filter(Boolean).join(' · '),R.lucro<0?'#c62828':'#1a7f3c')+
+    kpi('Custo das peças e produtos',money(R.custo),R.semCusto?'sem custo cadastrado em '+money(R.semCusto)+' de itens':'pelo custo do cadastro')+
+    kpi('Taxas de cartão',money(R.taxa),'estimadas pelas taxas configuradas')+
+    kpi('Ticket médio',R.nO?money(R.fatO/R.nO):'—','O.S. ('+R.nO+')'+(R.nV?' · vendas '+money(R.fatV/R.nV)+' ('+R.nV+')':''))+
+    kpi('Orçamentos aprovados',R.orc.tot?conv+'%':'—',R.orc.ok+' aprovados · '+R.orc.nao+' recusados · '+R.orc.pend+' sem resposta')+
+    kpi('Tempo médio de conserto',R.tempo.length?(Math.round(tm*10)/10).toString().replace('.',',')+' dias':'—',R.tempo.length?'mediana '+String(med(R.tempo)).replace('.',',')+' dias · da entrada até ficar pronto':'')+
+    kpi('A receber de O.S. em andamento',money(R.abertoV),'serviços ainda não entregues')+
+   '</div>'+
+   '<div class="card"><h3 style="margin:0">Faturamento por dia</h3>'+(bars||'<p class="small muted">Escolha um período de até 2 meses para ver o gráfico por dia.</p>')+'</div>'+
+   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">'+
+    '<div class="card" style="margin:0"><h3 style="margin:0">Serviços mais feitos</h3>'+barL(top(R.serv,'v',8),'v',g=>money(g.v),g=>g.q+'x')+'</div>'+
+    '<div class="card" style="margin:0"><h3 style="margin:0">Produtos e peças</h3>'+barL(top(R.prod,'v',8),'v',g=>money(g.v),g=>g.q+' un.'+(g.c?' · lucro '+money(g.v-g.c):''))+'</div>'+
+    '<div class="card" style="margin:0"><h3 style="margin:0">Por técnico</h3>'+barL(top(R.tec,'v',10),'v',g=>money(g.v),g=>g.n+' O.S. entregues · ticket '+money(g.v/g.n)+' · '+(Math.round(g.t.reduce((x,y)=>x+y,0)/Math.max(1,g.t.length)*10)/10).toString().replace('.',',')+' dias em média')+'</div>'+
+    '<div class="card" style="margin:0"><h3 style="margin:0">Recebido por forma de pagamento</h3>'+barL(top(R.porForma,'v',10),'v',g=>money(g.v),g=>g.n+' recebimento'+(g.n>1?'s':''))+'</div>'+
+   '</div>'+
+   '<div class="card"><h3 style="margin:0 0 6px">Caixa do período</h3><div style="display:flex;gap:24px;flex-wrap:wrap"><div>Entradas recebidas<br><b style="font-size:20px">'+money(R.rec)+'</b></div><div>Despesas pagas<br><b style="font-size:20px">'+money(R.desp)+'</b></div><div>Saldo<br><b style="font-size:20px;color:'+(R.rec-R.desp<0?'#c62828':'#1a7f3c')+'">'+money(R.rec-R.desp)+'</b></div></div><p class="small muted" style="margin-bottom:0">O lucro bruto considera o custo das peças vendidas; o caixa considera o que entrou e saiu de fato, inclusive compras de peças, aluguel e salários.</p></div>'}};
+function taxasCfg(){const T=taxas();openModal('<form id="f"><h3>Taxas do cartão e outras formas</h3><p class="small muted">Percentual cobrado pela maquininha em cada forma. Usado só para calcular o lucro no Painel do dono.</p><div class="grid">'+FORMAS.map(f=>'<label>'+esc(f)+' (%)<input name="'+esc(f)+'" inputmode="decimal" value="'+esc(String(T[f]??0).replace('.',','))+'"></label>').join('')+'</div><div class="foot"><button type="button" data-act="close">Cancelar</button><button class="pri">Salvar</button></div></form>',
+  async f=>{const t={};FORMAS.forEach(k=>t[k]=num(f.elements[k].value));await saveCfg({...S.cfg,taxas:t});closeModal();render();toast('Taxas salvas')})}
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='dqDe'||t.id==='dqAte'){DQ.de=$('#dqDe').value;DQ.ate=$('#dqAte').value;if(DQ.de&&DQ.ate)render()}});
+
+/* --- Backup automático --- */
+let bkpInf=null;
+async function bkpLoad(){try{bkpInf=await apiCall('bkp_info',{})}catch(e){bkpInf={erro:e.message,lista:[]}}if(view==='empresa'){const b=$('#bkpCard');if(b)b.outerHTML=bkpCard()}}
+function bkpCard(){if(mode!=='api'||!(me&&me.admin))return '';if(!bkpInf){bkpLoad();return '<div class="card" id="bkpCard"><h3>Backup automático diário</h3><p class="small muted">Carregando…</p></div>'}
+  const i=bkpInf,kb=x=>x>1048576?(x/1048576).toFixed(1).replace('.',',')+' MB':Math.round(x/1024)+' KB';
+  return '<div class="card" id="bkpCard"><h3>Backup automático diário</h3><p class="small muted" style="margin-top:0">Todo dia, na primeira vez que o sistema é usado depois das 7h, ele faz uma cópia completa dos dados. As cópias dos últimos 14 dias e uma por mês (6 meses) ficam guardadas no servidor, '+esc(i.pasta||'')+'. Se você informar um e-mail, a cópia também é enviada para ele, fora do servidor.</p>'+
+   (i.last?'<p>✅ Último backup: <b>'+esc(fdt(i.last))+'</b> · '+esc(String(i.n||0))+' registros · '+kb(i.tam||0)+(i.mail?'<br><span class="small">E-mail: '+esc(i.mail)+'</span>':'')+'</p>':'<p>Ainda não foi feito nenhum backup automático.</p>')+(i.erro?'<p class="small" style="color:var(--bad,#c62828)">Erro: '+esc(i.erro)+'</p>':'')+
+   '<form id="bkpF" class="tools" style="flex-wrap:wrap;align-items:flex-end"><label style="flex:1;min-width:240px">Enviar a cópia diária para o e-mail<input name="email" type="email" value="'+esc(i.email||'')+'" placeholder="seuemail@gmail.com"></label><button class="ghost">Salvar e-mail</button><button type="button" class="pri" data-act="bkpAgora">Fazer backup agora</button></form>'+
+   ((i.lista||[]).length?'<details style="margin-top:10px"><summary class="small" style="cursor:pointer">Cópias guardadas no servidor ('+i.lista.length+')</summary>'+i.lista.map(x=>'<div class="tools" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>'+esc(x.nome.replace(/^backup-(\d{4})-(\d\d)-(\d\d).*$/,'$3/$2/$1'))+' · '+kb(x.tam)+'</span><button type="button" class="ghost" data-act="bkpBaixar" data-v="'+esc(x.nome)+'">Baixar</button></div>').join('')+'</details>':'')+
+   '<p class="small muted" style="margin-bottom:0">O arquivo baixado aqui é o mesmo do botão “Baixar backup” e pode ser restaurado abaixo, em Importar arquivo.</p></div>'}
+document.addEventListener('submit',async ev=>{const f=ev.target;if(f.id!=='bkpF')return;ev.preventDefault();ev.stopImmediatePropagation();try{await apiCall('bkp_cfg',{email:String(fd(f).email||'').trim()});toast('E-mail do backup salvo');bkpLoad()}catch(e){toast(e.message||'Falha')}},true);
 /* --- Compra e venda de usados --- */
 const US_EST=['Novo / lacrado','Ótimo (sem marcas)','Bom (marcas leves)','Regular (marcas visíveis)','Com defeito'];
 const US_STV={disp:'Disponível',neg:'Negociando',vend:'Vendido',desist:'Desistiu'},US_STC={proc:'Procurando',aten:'Atendido',desist:'Desistiu'};
@@ -2295,7 +2369,7 @@ let waRetry=0;V.empresa={page(){if(api&&!waInfo.appId&&Date.now()-waRetry>5000){
   ((S.walog||[]).length?'<details><summary class="small">Últimos envios</summary><table class="stack small"><thead><tr><th>Quando</th><th>Para</th><th>Modelo</th><th>Resultado</th></tr></thead><tbody>'+S.walog.filter(x=>!x.fila).sort((a,b)=>String(b.em).localeCompare(String(a.em))).slice(0,20).map(l=>'<tr><td>'+esc(fdt(l.em))+'</td><td>'+esc(l.to)+'</td><td>'+esc(l.tpl)+'</td><td>'+(l.ok?'<span class="chip ok">Enviado</span>':'<span class="chip late">Erro</span> '+esc(l.erro))+'</td></tr>').join('')+'</tbody></table></details>':''):'')+
   '<h4>Fiscal</h4><div class="grid">'+fld('aliq','Alíquota efetiva do Simples / tributos (%) — peça ao contador','','ex.: 6')+fld('iss','Alíquota de ISS (%) para a NFS-e','','ex.: 2')+fld('codServ','Código de serviço padrão (NFS-e)','','ex.: 14.01')+fld('limiteME','Limite anual da ME (R$)','','360000')+fld('limite','Limite anual do MEI (R$)','','81000')+'</div>'+
   '<div class="foot" style="position:static"><button class="pri">Salvar dados</button></div></form>'+
-  '<div class="card"><h3>Backup</h3><p class="small muted">Baixe todos os dados para guardar no computador ou no e-mail. Para restaurar, cole o conteúdo do backup no campo e clique em Restaurar (acrescenta e atualiza, sem apagar nada).</p>'+
+  bkpCard()+'<div class="card"><h3>Backup</h3><p class="small muted">Baixe todos os dados para guardar no computador ou no e-mail. Para restaurar, cole o conteúdo do backup no campo e clique em Restaurar (acrescenta e atualiza, sem apagar nada).</p>'+
   '<div class="tools" style="margin-bottom:10px"><button type="button" data-act="backup">Baixar backup</button><button type="button" data-act="backupCopy">Copiar backup</button></div>'+
   '<div class="note" style="margin:6px 0 12px"><b>Importar arquivo</b> (backup ou histórico trazido da Sinfone): <label class="btn pri" style="margin-top:8px;color:#fff">Escolher arquivo .json<input type="file" id="bkFile" accept=".json,application/json" hidden></label> <span id="bkProg" class="small">'+esc(bkMsg)+'</span></div>'+
   '<textarea id="bk" class="mirror" style="min-height:100px" placeholder="Ou cole aqui o conteúdo de um backup"></textarea><div class="foot" style="position:static"><button type="button" data-act="restore">Restaurar backup colado</button></div></div>'+
@@ -2500,6 +2574,9 @@ document.addEventListener('click',async ev=>{
   case 'assColetar':assColetar();break;case 'assApagar':if(confirm('Apagar a assinatura desta O.S.?')){OSA.ass=null;mDirty=true;const bx=$('#assBox');if(bx)bx.innerHTML=assPrev()}break;
   case 'osaF':OSQ.st=b.dataset.v;render();break;case 'osaRegras':osaRegras();break;
   case 'osaWa':{const x=osParadas().find(y=>y.o.id===id)||{o:byId('os',id),dias:0,desde:nowISO(),mot:'st'};const c=byId('clientes',x.o.clienteId)||{},u=usWa(c.telefone||c.telefone2,osaMsg(x));if(!u){toast('Cliente sem telefone');break}window.open(u,'_blank','noopener');const n={...x.o,alertaVisto:nowISO(),alertaAte:addDays(today(),3)};hist(n,'Cliente avisado pelo WhatsApp (O.S. parada)');await save('os',n);render();break}
+  case 'dqP':DQ.p=b.dataset.v;render();break;case 'taxasCfg':taxasCfg();break;
+  case 'bkpAgora':{b.disabled=true;b.textContent='Fazendo backup…';try{const j=await apiCall('bkp_agora',{});toast(j.msg||'Backup feito')}catch(e){toast(e.message||'Falha no backup')}bkpLoad();break}
+  case 'bkpBaixar':{try{const j=await apiCall('bkp_baixar',{nome:b.dataset.v});await download(b.dataset.v.replace(/\.(zip|json\.gz)$/,'')+'.json',JSON.stringify(j),'application/json')}catch(e){toast(e.message||'Falha')}break}
   case 'usTab':USQ.tab=b.dataset.v;render();break;case 'usNovo':usForm(null,b.dataset.v);break;case 'usEd':usForm(byId('usados',id));break;
   case 'usDel':{const u=byId('usados',id);if(u&&confirm('Excluir este registro?')){await removeDoc('usados',id);closeModal();render()}break}
   case 'scNovo':scForm();break;case 'scEd':scForm(byId('sucatas',id));break;case 'scEtq':{const a=byId('sucatas',id);if(a)scEtq(a);break}

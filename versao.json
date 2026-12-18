@@ -1,10 +1,10 @@
 {
- "versao": "1.42.0",
+ "versao": "1.43.0",
  "data": "2026-12-16",
  "novidades": [
-  "O.S. paradas: alertas por tempo em cada situação, aviso diário e WhatsApp ao cliente",
-  "Assinatura do cliente na entrada (conferência do checklist) impressa na O.S.",
-  "Posts também na página do Facebook, tela de Comentários (Instagram + Facebook) e envio aos rascunhos do TikTok"
+  "Painel do dono: faturamento, lucro, taxas, ticket médio, orçamentos aprovados, tempo de conserto, técnicos",
+  "Backup automático diário (servidor + e-mail)",
+  "O.S. paradas: alertas por tempo em cada situação, aviso diário e WhatsApp ao cliente"
  ],
  "arquivos": [
   "index.html",
@@ -35,6 +35,7 @@
   "ig-cron.php",
   "ig-figtree.woff2",
   "tiktok.php",
-  "fb.php"
+  "fb.php",
+  "bkp_lib.php"
  ]
 }

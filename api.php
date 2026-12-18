@@ -96,6 +96,7 @@ function certLer(string $pfx, string $senha): ?array {
 if (is_file(__DIR__ . '/nfse_lib.php')) require_once __DIR__ . '/nfse_lib.php';
 if (is_file(__DIR__ . '/nfce_lib.php')) require_once __DIR__ . '/nfce_lib.php';
 if (is_file(__DIR__ . '/ig_lib.php')) require_once __DIR__ . '/ig_lib.php';
+if (is_file(__DIR__ . '/bkp_lib.php')) require_once __DIR__ . '/bkp_lib.php';
 function gErr(array $j): string { return (string)($j['error']['error_user_msg'] ?? $j['error']['message'] ?? ('Falha de comunicação com a Meta (' . ($j['_code'] ?? 0) . ')')); }
 function userRow(array $r): array { return ['id' => (int)$r['id'], 'nome' => $r['nome'], 'usuario' => $r['usuario'], 'admin' => (int)$r['admin'], 'ativo' => (int)$r['ativo']]; }
 
@@ -128,8 +129,9 @@ switch ($a) {
       $max = max($max, (int)$r['rev']);
       $docs[] = ['col' => $r['col'], 'id' => $r['id'], 'deleted' => (int)$r['deleted'], 'data' => $r['deleted'] ? null : json_decode($r['data'], true)];
     }
-    if (function_exists('igTick') && function_exists('fastcgi_finish_request')) { http_response_code(200); echo json_encode(['ok' => true, 'docs' => $docs, 'ts' => $max], JSON_UNESCAPED_UNICODE); session_write_close(); fastcgi_finish_request(); igTick($pdo); exit; }
+    if (function_exists('igTick') && function_exists('fastcgi_finish_request')) { http_response_code(200); echo json_encode(['ok' => true, 'docs' => $docs, 'ts' => $max], JSON_UNESCAPED_UNICODE); session_write_close(); fastcgi_finish_request(); igTick($pdo); if (function_exists('bkpTick')) bkpTick($pdo); exit; }
     if (function_exists('igTick')) { session_write_close(); igTick($pdo); }
+    if (function_exists('bkpTick')) { session_write_close(); bkpTick($pdo); }
     out(['ok' => true, 'docs' => $docs, 'ts' => $max]);
   }
 
@@ -516,6 +518,30 @@ switch ($a) {
     $red = 'https://' . $host . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/fb.php'; $st = bin2hex(random_bytes(16));
     igKvSet($pdo, 'fb_state', $st . '|' . (time() + 900)); igKvSet($pdo, 'fb_redir', $red);
     out(['ok' => true, 'url' => 'https://www.facebook.com/v26.0/dialog/oauth?' . http_build_query(['client_id' => FB_APP_ID, 'config_id' => FB_CONFIG_ID, 'redirect_uri' => $red, 'response_type' => 'code', 'override_default_response_type' => 'true', 'state' => $st])]);
+  }
+  case 'bkp_info': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $d = bkDir(); $L = [];
+    foreach (($d !== '' ? (glob($d . '/backup-*.{zip,json.gz}', GLOB_BRACE) ?: []) : []) as $f) $L[] = ['nome' => basename($f), 'tam' => filesize($f)];
+    usort($L, fn($a, $b) => strcmp($b['nome'], $a['nome']));
+    out(['ok' => true, 'last' => bkKv($pdo, 'bkp_last'), 'tam' => (int)bkKv($pdo, 'bkp_tam'), 'n' => (int)bkKv($pdo, 'bkp_n'), 'email' => bkKv($pdo, 'bkp_email'), 'mail' => bkKv($pdo, 'bkp_mail'), 'erro' => bkKv($pdo, 'bkp_erro'), 'pasta' => $d !== '' ? (strpos($d, __DIR__) === 0 ? 'dentro do sistema (protegida)' : 'fora da pasta pública') : '', 'lista' => $L]);
+  }
+  case 'bkp_cfg': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $e = trim((string)($in['email'] ?? '')); if ($e !== '' && !filter_var($e, FILTER_VALIDATE_EMAIL)) out(['erro' => 'E-mail inválido'], 400);
+    bkKvSet($pdo, 'bkp_email', $e); out(['ok' => true]);
+  }
+  case 'bkp_agora': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    session_write_close(); [$ok, $m] = bkFazer($pdo, true); if (!$ok) out(['erro' => $m], 500); out(['ok' => true, 'msg' => $m]);
+  }
+  case 'bkp_baixar': {
+    if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
+    $nm = basename((string)($in['nome'] ?? '')); if (!preg_match('/^backup-\d{4}-\d{2}-\d{2}\.(zip|json\.gz)$/', $nm)) out(['erro' => 'Arquivo inválido'], 400);
+    $f = bkDir() . '/' . $nm; if (!is_file($f)) out(['erro' => 'Arquivo não encontrado'], 404);
+    if (substr($nm, -4) === '.zip') { $z = new ZipArchive(); if ($z->open($f) !== true) out(['erro' => 'Arquivo corrompido'], 500); $j = $z->getFromIndex(0); $z->close(); }
+    else $j = gzdecode((string)file_get_contents($f));
+    header('Content-Type: application/json; charset=utf-8'); header('Content-Disposition: attachment; filename="' . substr($nm, 0, 17) . '.json"'); echo $j; exit;
   }
   case 'soc_sync': {
     if (igKv($pdo, 'ig_tok') === '') out(['erro' => 'Conecte o Instagram/Facebook primeiro'], 400);
