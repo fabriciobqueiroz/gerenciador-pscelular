@@ -178,7 +178,7 @@ footer img{height:32px;width:auto}
 <header class="top">
  <div class="wrap">
   <a class="logo" href="#inicio" aria-label="PS Celular, início"><img src="site-logo.webp" alt="PS Celular · O pronto-socorro do seu celular" width="760" height="184"></a>
-  <nav aria-label="Principal"><a href="#servicos">Serviços</a><a href="#laboratorio">Laboratório</a><a href="#acompanhar">Acompanhar conserto</a><a href="#loja">A loja</a><a href="#onde">Onde estamos</a></nav>
+  <nav aria-label="Principal"><a href="#servicos">Serviços</a><a href="#laboratorio">Laboratório</a><a href="#agendar">Agendar</a><a href="#acompanhar">Acompanhar conserto</a><a href="#loja">A loja</a><a href="#onde">Onde estamos</a></nav>
   <a class="igh" href="https://www.instagram.com/pscelular/" target="_blank" rel="noopener" aria-label="Instagram da PS Celular"><svg><use href="#ig"/></svg></a><a class="btn red" href="https://wa.me/551733530880" target="_blank" rel="noopener"><svg><use href="#wa"/></svg><span>WhatsApp</span></a>
  </div>
 </header>
@@ -269,6 +269,27 @@ footer img{height:32px;width:auto}
  </div>
 </section>
 
+<section class="ag" id="agendar" aria-labelledby="h-ag">
+<style>
+.ag{padding:96px 0;background:var(--soft)}.ag .box{max-width:620px;margin:36px auto 0;background:#fff;border-radius:28px;padding:28px;box-shadow:0 1px 0 var(--line)}
+.ag .st{display:flex;gap:6px;margin-bottom:18px}.ag .st i{flex:1;height:5px;border-radius:3px;background:var(--line)}.ag .st i.on{background:var(--red)}
+.ag h3{font-size:24px;margin:0 0 4px}.ag .ds{color:var(--mut);font-size:15px;margin:0 0 16px}
+.ag .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ag .o{border:1.5px solid var(--line);border-radius:16px;padding:14px;font:500 16px 'Figtree',sans-serif;color:var(--ink);background:#fff;cursor:pointer;text-align:left;min-height:56px}.ag .o.on{border-color:var(--red);background:#fff1f2}
+.ag label{display:block;font-size:15px;font-weight:600;color:var(--ink);margin:14px 0 6px}.ag input{width:100%;font:16px 'Figtree',sans-serif;padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;color:var(--ink)}.ag input:focus{border-color:var(--ink);outline:0}
+.ag .days{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}.ag .d{flex:none;width:68px;scroll-snap-align:start;border:1.5px solid var(--line);border-radius:16px;padding:9px 0;text-align:center;background:#fff;cursor:pointer;font-family:'Figtree',sans-serif;color:var(--ink)}.ag .d small{display:block;color:var(--mut);font-size:13px}.ag .d b{font-size:21px}.ag .d.on{border-color:var(--red);background:#fff1f2}
+.ag .hrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-top:16px}.ag .h{border:1.5px solid var(--line);border-radius:12px;padding:11px 0;background:#fff;font:600 16px 'Figtree',sans-serif;color:var(--ink);cursor:pointer}.ag .h.on{background:var(--red);border-color:var(--red);color:#fff}
+.ag .go{width:100%;margin-top:20px}.ag .go:disabled{opacity:.4;cursor:default}.ag .bk{display:block;margin:10px auto 0;background:none;border:0;color:var(--mut);font:15px 'Figtree',sans-serif;cursor:pointer}
+.ag .res{border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin:14px 0}.ag .res div{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.ag .res span{color:var(--mut)}
+.ag .ok{text-align:center}.ag .ok .ck{width:72px;height:72px;border-radius:50%;background:#e8f7ee;color:var(--ok);font-size:38px;display:grid;place-items:center;margin:0 auto 12px}
+.ag .er{color:#c62828;font-size:15px;margin-top:10px}
+</style>
+ <div class="wrap center">
+  <h2 id="h-ag">Agende sua avaliação</h2>
+  <p class="sub">Escolha o melhor dia e horário e venha até a loja para a avaliação do seu aparelho.</p>
+ </div>
+ <div class="wrap"><div class="box" id="agBox" aria-live="polite"><p class="ds">Carregando horários…</p></div></div>
+</section>
+
 <section class="tour" id="loja" aria-labelledby="h-loja">
  <div class="wrap">
   <div>
@@ -344,6 +365,28 @@ footer img{height:32px;width:auto}
   m.textContent='Consultando…';let j;try{const r=await fetch('https://sistema.pscelular.com.br/os-status.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({num:n,tel:t})});j=await r.json();if(!r.ok||j.erro){m.textContent=j.erro||'Não foi possível consultar agora.';return}}catch(err){m.textContent='Não foi possível consultar agora. Tente de novo ou fale conosco no WhatsApp.';return}
   const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),mo=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),fd=d=>d?d.split('-').reverse().join('/'):'';
   m.innerHTML='<div class="res">'+(j.nome?'<div class="rn">Olá, '+E(j.nome)+'!</div>':'')+'<div class="rt">O.S. '+E(j.num)+(j.aparelho?' · '+E(j.aparelho):'')+'</div><div class="rs">'+E(j.titulo)+'</div><p>'+E(j.texto).replace('Fale com o atendente.','')+'</p><div class="rk">'+(j.entrada?'<span>Entrada <b>'+fd(j.entrada)+'</b></span>':'')+(j.previsao?'<span>Previsão <b>'+fd(j.previsao)+'</b></span>':'')+(j.total!=null?'<span>Valor <b>'+mo(j.total)+'</b></span>'+(j.falta>0.004?'<span>Falta pagar <b>'+mo(j.falta)+'</b></span>':'<span><b>Pago ✓</b></span>'):'')+'</div>'+(j.link?'<a class="btn red" href="'+E(j.link)+'" target="_blank" rel="noopener">Ver acompanhamento completo</a>':'')+'</div>'});
+})();
+(function(){const B=document.getElementById('agBox');if(!B)return;const API='https://sistema.pscelular.com.br/agenda.php';
+ const SV=['Tela quebrada','Bateria','Não carrega','Não liga','Caiu na água','Câmera','Som / microfone','Outro'];
+ const S={p:'',m:'',dias:[],di:0,h:'',nome:'',tel:'',step:0,er:'',res:null};
+ const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const st=()=>'<div class="st">'+[0,1,2].map(i=>'<i class="'+(i<=S.step?'on':'')+'"></i>').join('')+'</div>';
+ function draw(){let h='';const D=S.dias[S.di];
+  if(S.step===0)h=st()+'<h3>O que está acontecendo?</h3><p class="ds">Escolha o problema e informe o aparelho.</p><div class="opts">'+SV.map(x=>'<button type="button" class="o'+(S.p===x?' on':'')+'" data-p="'+E(x)+'">'+E(x)+'</button>').join('')+'</div><label for="agM">Modelo do aparelho</label><input id="agM" placeholder="Ex.: Galaxy A54, iPhone 12" maxlength="60" value="'+E(S.m)+'"><button type="button" class="btn red go" data-go="1"'+(S.p?'':' disabled')+'>Escolher horário</button>';
+  else if(S.step===1)h=st()+'<h3>Quando você pode vir?</h3><p class="ds">Rua José Bonifácio, 469 · Vila Ercília · Rio Preto</p>'+(S.dias.length?'<div class="days">'+S.dias.map((d,i)=>'<button type="button" class="d'+(S.di===i?' on':'')+'" data-d="'+i+'"><small>'+E(d.dow)+'</small><b>'+E(d.dia)+'</b></button>').join('')+'</div><div class="hrs">'+(D?D.horas.map(x=>'<button type="button" class="h'+(S.h===x?' on':'')+'" data-h="'+x+'">'+x+'</button>').join(''):'')+'</div>':'<p class="ds">Não há horários livres nos próximos dias. Chame no WhatsApp (17) 3353-0880.</p>')+'<button type="button" class="btn red go" data-go="2"'+(S.h?'':' disabled')+'>Continuar</button><button type="button" class="bk" data-go="0">Voltar</button>';
+  else if(S.step===2)h=st()+'<h3>Seus dados</h3><p class="ds">A confirmação vai para o seu WhatsApp.</p><label for="agN">Nome</label><input id="agN" autocomplete="name" maxlength="60" value="'+E(S.nome)+'"><label for="agT">WhatsApp com DDD</label><input id="agT" inputmode="tel" autocomplete="tel" placeholder="(17) 9 9999-9999" value="'+E(S.tel)+'"><div class="res"><div><span>Problema</span><b>'+E(S.p)+'</b></div><div><span>Aparelho</span><b>'+E(S.m||'—')+'</b></div><div><span>Quando</span><b>'+E(D?D.dow+', '+D.dia+'/'+D.mes+' às '+S.h:'')+'</b></div></div><button type="button" class="btn red go" data-go="enviar">Confirmar agendamento</button>'+(S.er?'<p class="er">'+E(S.er)+'</p>':'')+'<button type="button" class="bk" data-go="1">Voltar</button>';
+  else h='<div class="ok"><div class="ck">✓</div><h3>Agendado!</h3><p class="ds">Te esperamos '+E(S.res.quando)+'.<br>Rua José Bonifácio, 469 · Vila Ercília</p><a class="btn lite" href="'+E(S.res.link)+'">Ver ou cancelar meu horário</a></div>';
+  B.innerHTML=h}
+ async function carregar(){try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"acao":"horarios"}'});const j=await r.json();S.dias=j.dias||[];S.di=0;S.h=''}catch(e){S.dias=[]}}
+ B.addEventListener('click',async ev=>{const t=ev.target.closest('button');if(!t)return;const m=document.getElementById('agM');if(m)S.m=m.value.trim();const n=document.getElementById('agN'),tl=document.getElementById('agT');if(n)S.nome=n.value;if(tl)S.tel=tl.value;
+  if(t.dataset.p){S.p=t.dataset.p;draw()}else if(t.dataset.d){S.di=+t.dataset.d;S.h='';draw()}else if(t.dataset.h){S.h=t.dataset.h;draw()}
+  else if(t.dataset.go==='enviar'){S.er='';if(S.nome.trim().length<2){S.er='Digite o seu nome.';draw();return}if(S.tel.replace(/\D/g,'').length<10){S.er='Digite o WhatsApp com DDD.';draw();return}
+   t.disabled=true;t.textContent='Agendando…';const D=S.dias[S.di];
+   try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'agendar',nome:S.nome,tel:S.tel,aparelho:S.m,problema:S.p,data:D.data,hora:S.h})});const j=await r.json();
+    if(!r.ok||!j.ok){S.er=j.erro||'Não foi possível agendar. Tente outro horário.';if(r.status===409){await carregar();S.step=1}draw();return}S.res=j;S.step=3;draw()}
+   catch(e){S.er='Sem conexão. Tente de novo ou chame no WhatsApp (17) 3353-0880.';draw()}}
+  else if(t.dataset.go){const g=+t.dataset.go;if(g===1&&!S.dias.length)await carregar();S.step=g;draw()}});
+ carregar().then(draw);draw();
 })();
 </script>
 </body>
