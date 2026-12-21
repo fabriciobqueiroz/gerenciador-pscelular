@@ -1,7 +1,8 @@
 {
- "versao": "1.53.1",
+ "versao": "1.53.2",
  "data": "2026-12-21",
  "novidades": [
+  "Celular: menu rola normalmente no iPhone",
   "Celular: botão ☰ Menu com os grupos e a busca",
   "Menu compacto: grupos que abrem e fecham, busca de função (Ctrl+K) e atalhos dos mais usados",
   "Painel da bancada na TV: O.S. por técnico, atrasadas em vermelho, atualiza sozinho",
