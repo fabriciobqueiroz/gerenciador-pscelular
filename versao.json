@@ -1,7 +1,8 @@
 {
- "versao": "1.56.0",
+ "versao": "1.57.0",
  "data": "2026-12-21",
  "novidades": [
+  "Painel da bancada só com O.S. agendadas (dia e hora), por técnico, em ordem de horário; atrasa quando passa a hora combinada",
   "Entregas agendadas: tela nova com as O.S. por data e hora de entrega (atrasadas, hoje, amanhã, próximos dias) e painel no tablet",
   "Previsão de entrega com data e hora na O.S. (aparece também no totem, no acompanhamento e no WhatsApp)",
   "Painel da bancada e de chamada no Android: instala como app próprio (PS Bancada / PS Painel) que abre em tela cheia, e botão ⛶ Tela cheia no navegador",
