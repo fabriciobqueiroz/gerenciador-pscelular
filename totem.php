@@ -91,6 +91,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       'previsao' => $E[0] < 3 ? substr((string)($achou['previsao'] ?? ''), 0, 10) : '', 'total' => $mostraValor ? round($tot, 2) : null, 'falta' => $mostraValor ? round(max(0, $tot - $pago), 2) : null,
       'garantia' => substr((string)($achou['garantiaAte'] ?? ''), 0, 10), 'link' => !empty($achou['trk']) && preg_match('/^[A-Za-z0-9]{20,64}$/', (string)$achou['trk']) ? $base . '/acompanhar.php?t=' . $achou['trk'] : ''], JSON_UNESCAPED_UNICODE); exit;
   }
+  if ($acao === 'bancada') {
+    $tz = new DateTimeZone('America/Sao_Paulo'); $hoje = (new DateTime('now', $tz))->format('Y-m-d');
+    $FECH = ['Reparado Entregue', 'Entregue sem Reparo', 'Finalizado', 'Arquivo Morto', 'Não Aprovado', 'Cancelado', 'Em Garantia', 'Condenado'];
+    $C = []; $K = ['aberto' => 0, 'atrasadas' => 0, 'hoje' => 0, 'peca' => 0, 'prontasHoje' => 0];
+    foreach (docs($pdo, 'os') as $o) {
+      $st = (string)($o['status'] ?? 'Aberto'); if (in_array($st, $FECH, true)) continue;
+      $pv = substr((string)($o['previsao'] ?? ''), 0, 10); $pronto = in_array($st, ['Pronto', 'Aguardando Retirada', 'Sem Resultado'], true);
+      $prHoje = false; if ($pronto) foreach (array_reverse((array)($o['historico'] ?? [])) as $h) { $tx = (string)($h['txt'] ?? ''); if (preg_match('/→ (Pronto|Sem Resultado)\s*$/u', $tx)) { $em = (string)($h['em'] ?? ''); try { $prHoje = $em !== '' && (new DateTime($em))->setTimezone($tz)->format('Y-m-d') === $hoje; } catch (Throwable $e) {} break; } }
+      if ($pronto) { if ($prHoje) $K['prontasHoje']++; if (!$prHoje) continue; } else $K['aberto']++;
+      $atras = !$pronto && $pv !== '' && $pv < $hoje; $ehHoje = !$pronto && $pv === $hoje;
+      if ($atras) $K['atrasadas']++; if ($ehHoje) $K['hoje']++; if ($st === 'Aguardando Peças') $K['peca']++;
+      $tec = trim((string)(((array)($o['tecnicos'] ?? []))[0] ?? '')); $tec = $tec !== '' ? $tec : 'Sem técnico';
+      $ap = trim(implode(' ', array_filter([(string)($o['marca'] ?? ''), (string)($o['modelo'] ?? ($o['equipamento'] ?? ''))])));
+      $dias = 0; if ($atras) { try { $dias = (new DateTime($pv, $tz))->diff(new DateTime($hoje, $tz))->days; } catch (Throwable $e) {} }
+      $C[$tec][] = ['num' => (string)($o['num'] ?? ''), 'ap' => mb_strtoupper($ap ?: 'Aparelho'), 'df' => mb_substr(trim(preg_replace('/\s+/', ' ', (string)($o['defeito'] ?? ''))), 0, 60), 'st' => $st, 'pv' => $pv,
+        'tipo' => $pronto ? 'ok' : ($atras ? 'at' : ($ehHoje ? 'hj' : '')), 'dias' => $dias, 'ord' => $pronto ? 3 : ($atras ? 0 : ($ehHoje ? 1 : 2))];
+    }
+    $out = [];
+    foreach ($C as $t => $L) { usort($L, fn($a, $b) => ($a['ord'] <=> $b['ord']) ?: (($a['ord'] === 0 ? $b['dias'] <=> $a['dias'] : strcmp($a['pv'] ?: '9', $b['pv'] ?: '9')))); $out[] = ['tec' => $t, 'os' => $L]; }
+    usort($out, fn($a, $b) => ($a['tec'] === 'Sem técnico' ? -1 : ($b['tec'] === 'Sem técnico' ? 1 : strcmp($a['tec'], $b['tec']))));
+    echo json_encode(['ok' => true, 'k' => $K, 'cols' => $out], JSON_UNESCAPED_UNICODE); exit;
+  }
   if ($acao === 'painel') {
     $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'); $L = [];
     foreach (docs($pdo, 'fila') as $f) if (($f['dia'] ?? '') === $hoje && ($f['tipo'] ?? '') === 'checkin' && !empty($f['chamadoEm'])) {
@@ -307,7 +329,7 @@ setInterval(()=>{if(idle>=60&&document.querySelector('.hello')&&!document.queryS
 /* chamada de senhas: aviso no totem e painel para TV (totem.php?k=…&painel=1) */
 let ACX=null;document.addEventListener('pointerdown',()=>{try{if(!ACX)ACX=new (window.AudioContext||window.webkitAudioContext)();if(ACX.state==='suspended')ACX.resume()}catch(e){}},{capture:true});
 function dingDong(){try{if(!ACX)ACX=new (window.AudioContext||window.webkitAudioContext)();const t=ACX.currentTime;[[880,0],[660,.45]].forEach(([f,d])=>{const o=ACX.createOscillator(),g=ACX.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.5,t+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t+d+.9);o.connect(g);g.connect(ACX.destination);o.start(t+d);o.stop(t+d+1)})}catch(e){}}
-const PAINEL=new URLSearchParams(location.search).get('painel')==='1';let CH={ult:null,el:null};
+const PAINEL=new URLSearchParams(location.search).get('painel')==='1';const BANC=new URLSearchParams(location.search).get('bancada')==='1';let CH={ult:null,el:null};
 async function chPoll(){try{const j=await api({acao:'painel'});const L=j.chamadas||[],top=L[0],key=top?top.em+'|'+top.n:'';
   if(PAINEL)chPainel(L,j.esperando||0,CH.ult!==null&&key&&key!==CH.ult);
   else if(CH.ult!==null&&key&&key!==CH.ult&&Date.now()-new Date(top.em)<90000)chAviso(top);
@@ -320,7 +342,20 @@ function chPainel(L,esp,novo){if(!CH.el){CH.el=document.createElement('div');CH.
   const k=$('#cpclk');if(k)k.textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});if(novo){dingDong();setTimeout(dingDong,2500)}}
 if(PAINEL){const st=document.createElement('style');st.textContent='#chp{position:fixed;inset:0;z-index:300;background:radial-gradient(120% 90% at 50% 0%,#2a1140,#0b0a16);color:#fff;display:grid;grid-template-rows:auto 1fr auto auto;font-family:inherit}#chp .cpt{display:flex;justify-content:space-between;align-items:center;padding:2.5vh 3vw}#chp .cpt img{height:7vh;background:#fff;border-radius:12px;padding:6px 14px}#chp .cpt span{font-size:4vh;opacity:.85}#chp .cpm{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}#chp .cpm small{font-size:4vh;opacity:.8}#chp .cpm b{font-size:24vh;line-height:1;color:#ff4fa3;font-weight:900}#chp .cpm h1{font-size:9vh;margin:1vh 0}#chp .cpm p{font-size:3.6vh;opacity:.85;margin:0}#chp .cpm.novo{animation:cpn 1s ease-in-out 3}@keyframes cpn{50%{transform:scale(1.06)}}#chp .cpl{display:flex;gap:3vw;justify-content:center;align-items:center;flex-wrap:wrap;padding:2vh 3vw;background:#ffffff10;font-size:3.4vh}#chp .cpl span{opacity:.7}#chp .cpl b{color:#ff4fa3}#chp .cpe{text-align:center;padding:1.4vh;font-size:2.8vh;opacity:.75}';document.head.appendChild(st);
   chPainel([],0,false);const a=document.createElement('div');a.className='mdl';a.style.zIndex=400;a.innerHTML='<div class="card" style="text-align:center"><h2>Painel de chamada</h2><p>Toque para ativar o som das chamadas.</p><button class="go">Ativar</button></div>';document.body.appendChild(a);a.addEventListener('click',()=>{dingDong();a.remove()})}
-chPoll();setInterval(chPoll,PAINEL?3000:6000);
+if(!BANC){chPoll();setInterval(chPoll,PAINEL?3000:6000)}
+if(BANC){const st=document.createElement('style');st.textContent='#bnc{position:fixed;inset:0;z-index:300;background:#0d1520;color:#e9eef5;display:grid;grid-template-rows:auto auto 1fr;font-family:inherit;overflow:hidden}#bnc .bt{display:flex;align-items:center;justify-content:space-between;padding:2vh 2vw .8vh}#bnc .bt img{height:5.2vh;background:#fff;border-radius:12px;padding:6px 14px}#bnc .bt h1{font-size:3.2vh;margin:0 0 0 1.2vw}#bnc .bl{display:flex;align-items:center}#bnc .clk{font-size:3.8vh;font-weight:800;text-align:right}#bnc .clk small{display:block;font-size:1.7vh;font-weight:500;opacity:.7}'+
+  '#bnc .kp{display:flex;gap:.9vw;padding:.6vh 2vw 1.5vh}#bnc .k{flex:1;background:#16212e;border-radius:14px;padding:1.2vh 1.1vw;display:flex;align-items:baseline;gap:.7vw}#bnc .k b{font-size:4.2vh}#bnc .k span{font-size:1.8vh;opacity:.8}#bnc .k.r b{color:#ff5d5d}#bnc .k.a b{color:#ffb547}#bnc .k.g b{color:#4ade80}#bnc .k.b b{color:#60a5fa}'+
+  '#bnc .cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.9vw;padding:0 2vw 2.4vh;min-height:0}#bnc .col{background:#121c28;border-radius:16px;padding:1.4vh .8vw;display:flex;flex-direction:column;gap:1vh;min-height:0;overflow:hidden}#bnc .ch{display:flex;justify-content:space-between;align-items:center;padding:0 .2vw .8vh;border-bottom:2px solid #223144}#bnc .ch h2{margin:0;font-size:2.4vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bnc .ch span{font-size:1.6vh;opacity:.75;white-space:nowrap}'+
+  '#bnc .c{background:#1a2635;border-radius:12px;padding:1.1vh .8vw;border-left:6px solid #3b4d63}#bnc .c.at{border-left-color:#ff5d5d;background:#2a1a20}#bnc .c.hj{border-left-color:#ffb547}#bnc .c.ok{border-left-color:#4ade80}#bnc .r1{display:flex;justify-content:space-between;align-items:baseline;gap:6px}#bnc .n{font-size:2.1vh;font-weight:900}#bnc .p{font-size:1.6vh;font-weight:700;white-space:nowrap}#bnc .at .p{color:#ff7b7b}#bnc .hj .p{color:#ffc56b}#bnc .ok .p{color:#6ee7a0}'+
+  '#bnc .ap{font-size:1.8vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bnc .df{font-size:1.5vh;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bnc .st{display:inline-block;margin-top:.5vh;font-size:1.3vh;font-weight:700;padding:2px 9px;border-radius:99px;background:#24364b}#bnc .st.pc{background:#3a2a4f;color:#d8b4fe}#bnc .st.ag{background:#3b2f17;color:#fcd34d}#bnc .st.pr{background:#173a28;color:#86efac}#bnc .mais{text-align:center;opacity:.7;font-size:1.6vh;margin-top:auto}';document.head.appendChild(st);
+  const B=document.createElement('div');B.id='bnc';document.body.appendChild(B);const lg=document.querySelector('.top img');
+  const fdc=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'';const stc=s=>s==='Aguardando Peças'?'pc':(s==='Aguardando Cliente'||s==='Aguardando Pagamento'||s==='Orçamento')?'ag':(s==='Pronto'||s==='Sem Resultado')?'pr':'';
+  const card=o=>'<div class="c '+o.tipo+'"><div class="r1"><span class="n">#'+esc(o.num)+'</span><span class="p">'+(o.tipo==='at'?'atrasada '+o.dias+(o.dias===1?' dia':' dias'):o.tipo==='hj'?'hoje':o.tipo==='ok'?'pronta':esc(fdc(o.pv)))+'</span></div><div class="ap">'+esc(o.ap)+'</div>'+(o.df?'<div class="df">'+esc(o.df)+'</div>':'')+'<span class="st '+stc(o.st)+'">'+esc(o.st)+'</span></div>';
+  async function bnc(){try{const j=await api({acao:'bancada'}),k=j.k||{},C=j.cols||[],d=new Date(),ds=d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}),cab=Math.max(1,Math.floor((window.innerHeight*0.70)/(window.innerHeight*0.118)));
+    B.innerHTML='<div class="bt"><div class="bl">'+(lg?'<img src="'+lg.src+'" alt="">':'')+'<h1>Bancada</h1></div><div class="clk">'+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'<small>'+ds+'</small></div></div>'+
+     '<div class="kp"><div class="k b"><b>'+(k.aberto||0)+'</b><span>em aberto</span></div><div class="k r"><b>'+(k.atrasadas||0)+'</b><span>atrasadas</span></div><div class="k a"><b>'+(k.hoje||0)+'</b><span>para hoje</span></div><div class="k"><b>'+(k.peca||0)+'</b><span>aguardando peça</span></div><div class="k g"><b>'+(k.prontasHoje||0)+'</b><span>prontas hoje</span></div></div>'+
+     '<div class="cols">'+(C.length?C.map(c=>'<div class="col"><div class="ch"><h2>'+esc(c.tec)+'</h2><span>'+c.os.length+' O.S.</span></div>'+c.os.slice(0,cab).map(card).join('')+(c.os.length>cab?'<div class="mais">+ '+(c.os.length-cab)+' O.S.</div>':'')+'</div>').join(''):'<div class="col" style="align-items:center;justify-content:center"><h2 style="font-size:4vh">Nenhuma O.S. em aberto 🎉</h2></div>')+'</div>'}catch(e){}}
+  bnc();setInterval(bnc,20000)}
 const FAB=document.createElement('div');FAB.className='fab';FAB.innerHTML='<button type="button" id="fabTop">⬆ Voltar ao topo</button><button type="button" class="pri" id="fabHome">🏠 Tela inicial</button>';document.body.appendChild(FAB);
 function fabUpd(){const casa=!!document.querySelector('.hello');FAB.style.display=casa?'none':'flex';$('#fabTop').style.display=M.scrollTop>250?'':'none';M.style.paddingBottom=casa?'':'96px'}
 FAB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();idle=0;if(b.id==='fabTop')M.scrollTo({top:0,behavior:'smooth'});else{home();M.scrollTop=0}fabUpd()});
