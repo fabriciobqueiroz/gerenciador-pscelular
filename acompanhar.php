@@ -205,7 +205,7 @@ footer{text-align:center;color:#8a95a8;font-size:13px;margin-top:18px}
   <?php endif; ?>
   <div class="info">
     <?php if (!empty($o['abertura'])): ?><div>📅 Entrada <b><?= h(dt($o['abertura'])) ?></b></div><?php endif; ?>
-    <?php if ($prev && $etapa < 3): ?><div>⏱ Previsão <b><?= h(dt($prev, false)) ?></b> <?= h($dias) ?></div><?php endif; ?>
+    <?php if ($prev && $etapa < 3): ?><div>⏱ Previsão <b><?= h(dt($prev, false)) ?><?= preg_match('/^\d\d:\d\d$/', (string)($o['previsaoHora'] ?? '')) ? ' às ' . h($o['previsaoHora']) : '' ?></b> <?= h($dias) ?></div><?php endif; ?>
     <?php if (!empty($o['garantiaAte'])): ?><div>🛡 Garantia até <b><?= h(dt($o['garantiaAte'], false)) ?></b></div><?php endif; ?>
   </div>
 </div></section>

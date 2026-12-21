@@ -44,8 +44,10 @@ function docs(PDO $pdo, string $col): iterable { $s = $pdo->prepare('SELECT id, 
 $key = (string)($_GET['k'] ?? ''); $ok = kv($pdo, 'totem_key');
 if ($ok === '' || !preg_match('/^[A-Za-z0-9]{16,64}$/', $key) || !hash_equals($ok, $key)) falha(404, 'Totem desligado ou link inválido. Peça ao administrador um link novo em Empresa e backup → Totem.');
 $cfgT = json_decode(kv($pdo, 'totem_cfg'), true); if (!is_array($cfgT)) $cfgT = [];
+$modo = ''; foreach (['bancada', 'painel', 'entregas'] as $m) if (($_GET[$m] ?? '') === '1') { $modo = $m; break; }
+$appNome = ['bancada' => ['PS Celular · Bancada', 'PS Bancada'], 'painel' => ['PS Celular · Painel de chamada', 'PS Painel'], 'entregas' => ['PS Celular · Entregas agendadas', 'PS Entregas'], '' => ['PS Celular · Autoatendimento', 'PS Totem']][$modo];
 if (isset($_GET['manifest'])) { header('Content-Type: application/manifest+json; charset=utf-8');
-  echo json_encode(['id' => '/totem.php', 'name' => 'PS Celular · Autoatendimento', 'short_name' => 'PS Totem', 'start_url' => '/totem.php?k=' . $key, 'scope' => '/totem.php', 'display' => 'fullscreen', 'display_override' => ['fullscreen', 'standalone'],
+  echo json_encode(['id' => '/totem.php' . ($modo ? '?' . $modo . '=1' : ''), 'name' => $appNome[0], 'short_name' => $appNome[1], 'start_url' => '/totem.php?k=' . $key . ($modo ? '&' . $modo . '=1' : ''), 'scope' => '/totem.php', 'display' => 'fullscreen', 'display_override' => ['fullscreen', 'standalone'],
     'orientation' => 'any', 'background_color' => '#0f1d2b', 'theme_color' => '#0f1d2b', 'lang' => 'pt-BR',
     'icons' => [['src' => '/totem.php?icone=192', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'], ['src' => '/totem.php?icone=512', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'], ['src' => '/totem.php?icone=512', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable']]], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); exit; }
 
@@ -88,7 +90,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $mostraValor = $E[0] >= 1 && $tot > 0 && !$semCob;
     $base = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . preg_replace('/[^a-z0-9.:-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
     echo json_encode(['ok' => true, 'num' => $num, 'nome' => $pn, 'aparelho' => $ap, 'etapa' => $E[0], 'titulo' => $E[1], 'texto' => $E[2], 'entrada' => substr((string)($achou['abertura'] ?? ''), 0, 10),
-      'previsao' => $E[0] < 3 ? substr((string)($achou['previsao'] ?? ''), 0, 10) : '', 'total' => $mostraValor ? round($tot, 2) : null, 'falta' => $mostraValor ? round(max(0, $tot - $pago), 2) : null,
+      'previsao' => $E[0] < 3 ? substr((string)($achou['previsao'] ?? ''), 0, 10) : '', 'previsaoHora' => $E[0] < 3 && preg_match('/^\d\d:\d\d$/', (string)($achou['previsaoHora'] ?? '')) ? (string)$achou['previsaoHora'] : '', 'total' => $mostraValor ? round($tot, 2) : null, 'falta' => $mostraValor ? round(max(0, $tot - $pago), 2) : null,
       'garantia' => substr((string)($achou['garantiaAte'] ?? ''), 0, 10), 'link' => !empty($achou['trk']) && preg_match('/^[A-Za-z0-9]{20,64}$/', (string)$achou['trk']) ? $base . '/acompanhar.php?t=' . $achou['trk'] : ''], JSON_UNESCAPED_UNICODE); exit;
   }
   if ($acao === 'bancada') {
@@ -105,13 +107,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       $tec = trim((string)(((array)($o['tecnicos'] ?? []))[0] ?? '')); $tec = $tec !== '' ? $tec : 'Sem técnico';
       $ap = trim(implode(' ', array_filter([(string)($o['marca'] ?? ''), (string)($o['modelo'] ?? ($o['equipamento'] ?? ''))])));
       $dias = 0; if ($atras) { try { $dias = (new DateTime($pv, $tz))->diff(new DateTime($hoje, $tz))->days; } catch (Throwable $e) {} }
-      $C[$tec][] = ['num' => (string)($o['num'] ?? ''), 'ap' => mb_strtoupper($ap ?: 'Aparelho'), 'df' => mb_substr(trim(preg_replace('/\s+/', ' ', (string)($o['defeito'] ?? ''))), 0, 60), 'st' => $st, 'pv' => $pv,
+      $C[$tec][] = ['num' => (string)($o['num'] ?? ''), 'ap' => mb_strtoupper($ap ?: 'Aparelho'), 'df' => mb_substr(trim(preg_replace('/\s+/', ' ', (string)($o['defeito'] ?? ''))), 0, 60), 'st' => $st, 'pv' => $pv, 'hr' => preg_match('/^\d\d:\d\d$/', (string)($o['previsaoHora'] ?? '')) ? (string)$o['previsaoHora'] : '',
         'tipo' => $pronto ? 'ok' : ($atras ? 'at' : ($ehHoje ? 'hj' : '')), 'dias' => $dias, 'ord' => $pronto ? 3 : ($atras ? 0 : ($ehHoje ? 1 : 2))];
     }
     $out = [];
     foreach ($C as $t => $L) { usort($L, fn($a, $b) => ($a['ord'] <=> $b['ord']) ?: (($a['ord'] === 0 ? $b['dias'] <=> $a['dias'] : strcmp($a['pv'] ?: '9', $b['pv'] ?: '9')))); $out[] = ['tec' => $t, 'os' => $L]; }
     usort($out, fn($a, $b) => ($a['tec'] === 'Sem técnico' ? -1 : ($b['tec'] === 'Sem técnico' ? 1 : strcmp($a['tec'], $b['tec']))));
     echo json_encode(['ok' => true, 'k' => $K, 'cols' => $out], JSON_UNESCAPED_UNICODE); exit;
+  }
+  if ($acao === 'entregas') {
+    $tz = new DateTimeZone('America/Sao_Paulo'); $ag = new DateTime('now', $tz); $hoje = $ag->format('Y-m-d'); $hm = $ag->format('H:i'); $amanha = (clone $ag)->modify('+1 day')->format('Y-m-d');
+    $FECH = ['Reparado Entregue', 'Entregue sem Reparo', 'Finalizado', 'Arquivo Morto', 'Não Aprovado', 'Cancelado', 'Em Garantia', 'Condenado'];
+    $G = ['at' => [], 'hj' => [], 'am' => [], 'fut' => [], 'ok' => []];
+    foreach (docs($pdo, 'os') as $o) {
+      $st = (string)($o['status'] ?? 'Aberto'); if (in_array($st, $FECH, true)) continue;
+      $pv = substr((string)($o['previsao'] ?? ''), 0, 10); if (!preg_match('/^\d{4}-\d\d-\d\d$/', $pv)) continue;
+      $hr = preg_match('/^\d\d:\d\d$/', (string)($o['previsaoHora'] ?? '')) ? (string)$o['previsaoHora'] : '';
+      $pronto = in_array($st, ['Pronto', 'Aguardando Retirada', 'Sem Resultado'], true);
+      $g = $pronto ? 'ok' : (($pv < $hoje || ($pv === $hoje && $hr !== '' && $hr < $hm)) ? 'at' : ($pv === $hoje ? 'hj' : ($pv === $amanha ? 'am' : 'fut')));
+      if ($g === 'ok' && $pv > $amanha) continue;
+      $ap = trim(implode(' ', array_filter([(string)($o['marca'] ?? ''), (string)($o['modelo'] ?? ($o['equipamento'] ?? ''))])));
+      $tec = trim((string)(((array)($o['tecnicos'] ?? []))[0] ?? ''));
+      $G[$g][] = ['num' => (string)($o['num'] ?? ''), 'ap' => mb_strtoupper($ap ?: 'Aparelho'), 'df' => mb_substr(trim(preg_replace('/\s+/', ' ', (string)($o['defeito'] ?? ''))), 0, 60), 'st' => $st, 'pv' => $pv, 'hr' => $hr, 'tec' => $tec, 'k' => $pv . 'T' . ($hr ?: '23:59')];
+    }
+    foreach ($G as &$L) usort($L, fn($a, $b) => strcmp($a['k'], $b['k'])); unset($L);
+    echo json_encode(['ok' => true, 'g' => $G], JSON_UNESCAPED_UNICODE); exit;
   }
   if ($acao === 'painel') {
     $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d'); $L = [];
@@ -167,7 +187,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 header('Content-Type: text/html; charset=utf-8');
 ?><!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0f1d2b">
-<title>PS Celular · Autoatendimento</title><link rel="manifest" href="/totem.php?manifest=1&amp;k=<?= htmlspecialchars($key) ?>"><link rel="icon" href="/totem.php?icone=192"><link rel="apple-touch-icon" href="/totem.php?icone=192"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="PS Totem">
+<title><?= htmlspecialchars($appNome[0]) ?></title><link rel="manifest" href="/totem.php?manifest=1&amp;k=<?= htmlspecialchars($key) ?><?= $modo ? '&amp;' . $modo . '=1' : '' ?>"><link rel="icon" href="/totem.php?icone=192"><link rel="apple-touch-icon" href="/totem.php?icone=192"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="<?= htmlspecialchars($appNome[1]) ?>">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%}body{font:18px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#0f1d2b;color:#14212e;user-select:none;-webkit-user-select:none;overflow:hidden}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;background:#fff;box-shadow:0 2px 10px #0003}.top img{height:46px}.top b{font-size:20px;color:#0f1d2b}
@@ -253,7 +273,7 @@ async function consultar(){const n=$('#n').value,t=$('#t').value;if(!n){fld='n';
 function resultado(j){const et=['Recebido','Orçamento','Reparo','Pronto','Entregue'];
   M.innerHTML='<div class="bar"><button class="back" data-go="home">← Início</button><h2>O.S. nº '+esc(j.num)+'</h2></div><div class="card">'+(j.nome?'<div style="color:#6b7b89">Olá, '+esc(j.nome)+'!</div>':'')+'<div style="font-size:20px;font-weight:700">'+esc(j.aparelho)+'</div>'+
    '<div class="steps">'+et.map((x,i)=>'<div class="'+(i===j.etapa?'on':i<j.etapa?'dn':'')+'">'+(i<j.etapa?'✓ ':'')+x+'</div>').join('')+'</div><div class="st">'+esc(j.titulo)+'</div><div style="color:#455563;font-size:19px">'+esc(j.texto)+'</div><div style="margin-top:14px">'+
-   (j.entrada?'<div class="kv"><span>Entrada</span><b>'+fd(j.entrada)+'</b></div>':'')+(j.previsao?'<div class="kv"><span>Previsão</span><b>'+fd(j.previsao)+'</b></div>':'')+(j.garantia?(j.garantia>=new Date().toISOString().slice(0,10)?'<div class="kv"><span>Garantia</span><b style="color:#0b7a3b">🛡️ Em garantia até '+fd(j.garantia)+'</b></div>':'<div class="kv"><span>Garantia</span><b style="color:#6b7b89">Encerrada em '+fd(j.garantia)+'</b></div>'):'')+(j.total!=null?'<div class="kv"><span>Valor do serviço</span><b>'+money(j.total)+'</b></div>'+(j.falta>0.004?'<div class="kv"><span>Falta pagar</span><b style="color:#d6127e">'+money(j.falta)+'</b></div>':'<div class="kv"><span>Pagamento</span><b style="color:#0b7a3b">Pago ✓</b></div>'):'')+'</div>'+
+   (j.entrada?'<div class="kv"><span>Entrada</span><b>'+fd(j.entrada)+'</b></div>':'')+(j.previsao?'<div class="kv"><span>Previsão</span><b>'+fd(j.previsao)+(j.previsaoHora?' às '+esc(j.previsaoHora):'')+'</b></div>':'')+(j.garantia?(j.garantia>=new Date().toISOString().slice(0,10)?'<div class="kv"><span>Garantia</span><b style="color:#0b7a3b">🛡️ Em garantia até '+fd(j.garantia)+'</b></div>':'<div class="kv"><span>Garantia</span><b style="color:#6b7b89">Encerrada em '+fd(j.garantia)+'</b></div>'):'')+(j.total!=null?'<div class="kv"><span>Valor do serviço</span><b>'+money(j.total)+'</b></div>'+(j.falta>0.004?'<div class="kv"><span>Falta pagar</span><b style="color:#d6127e">'+money(j.falta)+'</b></div>':'<div class="kv"><span>Pagamento</span><b style="color:#0b7a3b">Pago ✓</b></div>'):'')+'</div>'+
    (j.link?'<div class="qr"><div id="qr"></div><div><b>Acompanhe pelo seu celular</b><br><span style="color:#6b7b89">Aponte a câmera para o código para abrir a página da sua O.S.</span></div></div>':'')+'<button class="go" data-go="home">Concluir</button></div>';
   if(j.link&&window.qrcode){const g=qrcode(0,'M');g.addData(j.link);g.make();$('#qr').innerHTML=g.createSvgTag({cellSize:4,margin:2,scalable:true})}
   clearTimeout(window._r);window._r=setTimeout(home,60000)}
@@ -329,7 +349,7 @@ setInterval(()=>{if(idle>=60&&document.querySelector('.hello')&&!document.queryS
 /* chamada de senhas: aviso no totem e painel para TV (totem.php?k=…&painel=1) */
 let ACX=null;document.addEventListener('pointerdown',()=>{try{if(!ACX)ACX=new (window.AudioContext||window.webkitAudioContext)();if(ACX.state==='suspended')ACX.resume()}catch(e){}},{capture:true});
 function dingDong(){try{if(!ACX)ACX=new (window.AudioContext||window.webkitAudioContext)();const t=ACX.currentTime;[[880,0],[660,.45]].forEach(([f,d])=>{const o=ACX.createOscillator(),g=ACX.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.5,t+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t+d+.9);o.connect(g);g.connect(ACX.destination);o.start(t+d);o.stop(t+d+1)})}catch(e){}}
-const PAINEL=new URLSearchParams(location.search).get('painel')==='1';const BANC=new URLSearchParams(location.search).get('bancada')==='1';let CH={ult:null,el:null};
+const PAINEL=new URLSearchParams(location.search).get('painel')==='1';const ENTR=new URLSearchParams(location.search).get('entregas')==='1';const BANC=ENTR||new URLSearchParams(location.search).get('bancada')==='1';let CH={ult:null,el:null};
 async function chPoll(){try{const j=await api({acao:'painel'});const L=j.chamadas||[],top=L[0],key=top?top.em+'|'+top.n:'';
   if(PAINEL)chPainel(L,j.esperando||0,CH.ult!==null&&key&&key!==CH.ult);
   else if(CH.ult!==null&&key&&key!==CH.ult&&Date.now()-new Date(top.em)<90000)chAviso(top);
@@ -350,12 +370,18 @@ if(BANC){const st=document.createElement('style');st.textContent='#bnc{position:
   '#bnc .ap{font-size:1.8vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bnc .df{font-size:1.5vh;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bnc .st{display:inline-block;margin-top:.5vh;font-size:1.3vh;font-weight:700;padding:2px 9px;border-radius:99px;background:#24364b}#bnc .st.pc{background:#3a2a4f;color:#d8b4fe}#bnc .st.ag{background:#3b2f17;color:#fcd34d}#bnc .st.pr{background:#173a28;color:#86efac}#bnc .mais{text-align:center;opacity:.7;font-size:1.6vh;margin-top:auto}';document.head.appendChild(st);
   const B=document.createElement('div');B.id='bnc';document.body.appendChild(B);const lg=document.querySelector('.top img');
   const fdc=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'';const stc=s=>s==='Aguardando Peças'?'pc':(s==='Aguardando Cliente'||s==='Aguardando Pagamento'||s==='Orçamento')?'ag':(s==='Pronto'||s==='Sem Resultado')?'pr':'';
-  const card=o=>'<div class="c '+o.tipo+'"><div class="r1"><span class="n">#'+esc(o.num)+'</span><span class="p">'+(o.tipo==='at'?'atrasada '+o.dias+(o.dias===1?' dia':' dias'):o.tipo==='hj'?'hoje':o.tipo==='ok'?'pronta':esc(fdc(o.pv)))+'</span></div><div class="ap">'+esc(o.ap)+'</div>'+(o.df?'<div class="df">'+esc(o.df)+'</div>':'')+'<span class="st '+stc(o.st)+'">'+esc(o.st)+'</span></div>';
+  const card=o=>'<div class="c '+o.tipo+'"><div class="r1"><span class="n">#'+esc(o.num)+'</span><span class="p">'+(o.tipo==='at'?'atrasada '+o.dias+(o.dias===1?' dia':' dias'):o.tipo==='hj'?'hoje'+(o.hr?' '+o.hr:''):o.tipo==='ok'?'pronta':esc(fdc(o.pv)))+'</span></div><div class="ap">'+esc(o.ap)+'</div>'+(o.df?'<div class="df">'+esc(o.df)+'</div>':'')+'<span class="st '+stc(o.st)+'">'+esc(o.st)+'</span></div>';
   async function bnc(){try{const j=await api({acao:'bancada'}),k=j.k||{},C=j.cols||[],d=new Date(),ds=d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}),cab=Math.max(1,Math.floor((window.innerHeight*0.70)/(window.innerHeight*0.118)));
     B.innerHTML='<div class="bt"><div class="bl">'+(lg?'<img src="'+lg.src+'" alt="">':'')+'<h1>Bancada</h1></div><div class="clk">'+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'<small>'+ds+'</small></div></div>'+
      '<div class="kp"><div class="k b"><b>'+(k.aberto||0)+'</b><span>em aberto</span></div><div class="k r"><b>'+(k.atrasadas||0)+'</b><span>atrasadas</span></div><div class="k a"><b>'+(k.hoje||0)+'</b><span>para hoje</span></div><div class="k"><b>'+(k.peca||0)+'</b><span>aguardando peça</span></div><div class="k g"><b>'+(k.prontasHoje||0)+'</b><span>prontas hoje</span></div></div>'+
      '<div class="cols">'+(C.length?C.map(c=>'<div class="col"><div class="ch"><h2>'+esc(c.tec)+'</h2><span>'+c.os.length+' O.S.</span></div>'+c.os.slice(0,cab).map(card).join('')+(c.os.length>cab?'<div class="mais">+ '+(c.os.length-cab)+' O.S.</div>':'')+'</div>').join(''):'<div class="col" style="align-items:center;justify-content:center"><h2 style="font-size:4vh">Nenhuma O.S. em aberto 🎉</h2></div>')+'</div>'}catch(e){}}
-  bnc();setInterval(bnc,20000)}
+  const ecard=(o,t)=>'<div class="c '+(t==='fut'||t==='am'?'':t)+'"><div class="r1"><span class="n">'+(o.hr?esc(o.hr):'—:—')+(t==='fut'?' <small style="font-size:1.6vh;opacity:.8">'+esc(fdc(o.pv))+'</small>':'')+'</span><span class="p">#'+esc(o.num)+'</span></div><div class="ap">'+esc(o.ap)+'</div>'+(o.df?'<div class="df">'+esc(o.df)+'</div>':'')+'<span class="st '+stc(o.st)+'">'+esc(o.st)+'</span>'+(o.tec?' <span class="df" style="display:inline">· '+esc(o.tec)+'</span>':'')+'</div>';
+  async function ent(){try{const j=await api({acao:'entregas'}),G=j.g||{},d=new Date(),ds=d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}),cab=Math.max(1,Math.floor((window.innerHeight*0.70)/(window.innerHeight*0.118)));
+    const CO=[['at','Atrasadas'],['hj','Hoje'],['am','Amanhã'],['fut','Próximos dias'],['ok','Prontas p/ retirar']];const n=k=>(G[k]||[]).length;
+    B.innerHTML='<div class="bt"><div class="bl">'+(lg?'<img src="'+lg.src+'" alt="">':'')+'<h1>Entregas agendadas</h1></div><div class="clk">'+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'<small>'+ds+'</small></div></div>'+
+     '<div class="kp"><div class="k r"><b>'+n('at')+'</b><span>atrasadas</span></div><div class="k a"><b>'+n('hj')+'</b><span>para hoje</span></div><div class="k b"><b>'+n('am')+'</b><span>amanhã</span></div><div class="k"><b>'+n('fut')+'</b><span>próximos dias</span></div><div class="k g"><b>'+n('ok')+'</b><span>prontas p/ retirar</span></div></div>'+
+     '<div class="cols">'+CO.filter(([k])=>n(k)||k==='hj'||k==='at').map(([k,t])=>{const L=G[k]||[];return '<div class="col"><div class="ch"><h2>'+t+'</h2><span>'+L.length+' O.S.</span></div>'+(L.length?L.slice(0,cab).map(o=>ecard(o,k)).join(''):'<div class="mais" style="margin:auto">'+(k==='at'?'Nenhuma atrasada 👏':'Nada agendado')+'</div>')+(L.length>cab?'<div class="mais">+ '+(L.length-cab)+' O.S.</div>':'')+'</div>'}).join('')+'</div>'}catch(e){}}
+  if(ENTR){ent();setInterval(ent,20000)}else{bnc();setInterval(bnc,20000)}}
 const FAB=document.createElement('div');FAB.className='fab';FAB.innerHTML='<button type="button" id="fabTop">⬆ Voltar ao topo</button><button type="button" class="pri" id="fabHome">🏠 Tela inicial</button>';document.body.appendChild(FAB);
 function fabUpd(){const casa=!!document.querySelector('.hello');FAB.style.display=casa?'none':'flex';$('#fabTop').style.display=M.scrollTop>250?'':'none';M.style.paddingBottom=casa?'':'96px'}
 FAB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();idle=0;if(b.id==='fabTop')M.scrollTo({top:0,behavior:'smooth'});else{home();M.scrollTop=0}fabUpd()});
@@ -377,6 +403,7 @@ acordar();document.addEventListener('visibilitychange',acordar);['pointerdown','
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/totem.php?sw=1',{scope:'/totem.php'}).catch(()=>{});
 /* aberto no navegador: entra em tela cheia no primeiro toque */
 if(!app)document.addEventListener('pointerdown',function fs(){const el=document.documentElement;if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},{passive:true});
-let dp=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;const b=document.createElement('button');b.textContent='📲 Instalar como aplicativo';b.style.cssText='position:fixed;left:16px;bottom:14px;z-index:9;border:0;border-radius:12px;padding:12px 16px;font:600 16px system-ui;background:#0f1d2b;color:#fff;box-shadow:0 3px 12px #0005';b.onclick=async()=>{b.remove();dp.prompt();await dp.userChoice;dp=null};document.body.appendChild(b)});
+if(!app&&(BANC||PAINEL)&&document.documentElement.requestFullscreen){const fb=document.createElement('button');fb.type='button';fb.textContent='⛶ Tela cheia';fb.style.cssText='position:fixed;right:16px;bottom:14px;z-index:500;border:0;border-radius:12px;padding:12px 16px;font:600 16px system-ui;background:#ff4fa3;color:#fff;box-shadow:0 3px 12px #0005';fb.onclick=()=>document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{});document.body.appendChild(fb);const fsu=()=>{fb.style.display=document.fullscreenElement?'none':''};document.addEventListener('fullscreenchange',fsu);fsu()}
+let dp=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;const b=document.createElement('button');b.textContent='📲 Instalar como aplicativo';b.style.cssText='position:fixed;left:16px;bottom:14px;z-index:'+(BANC||PAINEL?500:9)+';border:0;border-radius:12px;padding:12px 16px;font:600 16px system-ui;background:#0f1d2b;color:#fff;box-shadow:0 3px 12px #0005';b.onclick=async()=>{b.remove();dp.prompt();await dp.userChoice;dp=null};document.body.appendChild(b)});
 window.addEventListener('appinstalled',()=>{document.querySelectorAll('body>button').forEach(x=>x.remove())});
 </script></body></html>
