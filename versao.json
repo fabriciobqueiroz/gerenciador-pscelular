@@ -1,7 +1,8 @@
 {
- "versao": "1.54.1",
+ "versao": "1.54.2",
  "data": "2026-12-21",
  "novidades": [
+  "Totem: tocar na tela de propaganda só volta ao início, sem abrir opção por engano",
   "Menu: dá para fechar o grupo da tela atual",
   "Inventário com leitor USB/Bluetooth: é só bipar, com som de confirmação e vínculo de código novo ao produto",
   "Celular: menu rola normalmente no iPhone",

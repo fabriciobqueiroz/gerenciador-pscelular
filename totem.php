@@ -324,7 +324,7 @@ function dscSlide(){const box=$('#dst'),c=$('#dclk');if(c){const d=new Date();co
     :'<div class="dpf"><img src="'+esc(x.u)+'" alt=""></div>';
   [...box.children].forEach(o=>{o.classList.remove('on');setTimeout(()=>o.remove(),900)});box.appendChild(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')))}
 function dscFechar(){if(!DS.on)return;DS.on=false;clearInterval(DS.timer);DSE.style.display='none';DSE.innerHTML='';idle=0}
-DSE.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();dscFechar()});DSE.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
+let DSBLK=0;DSE.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();DSBLK=Date.now()+800;dscFechar()});['click','pointerup','touchend','mouseup'].forEach(t=>document.addEventListener(t,e=>{if(Date.now()<DSBLK){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},{capture:true,passive:false}));DSE.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
 setInterval(()=>{if(idle>=60&&document.querySelector('.hello')&&!document.querySelector('.mdl'))dscAbrir()},2000);
 /* chamada de senhas: aviso no totem e painel para TV (totem.php?k=…&painel=1) */
 let ACX=null;document.addEventListener('pointerdown',()=>{try{if(!ACX)ACX=new (window.AudioContext||window.webkitAudioContext)();if(ACX.state==='suspended')ACX.resume()}catch(e){}},{capture:true});
