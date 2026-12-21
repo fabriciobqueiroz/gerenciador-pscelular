@@ -26,7 +26,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $a !== 'me') out(['erro' => 'Método inválido'], 405);
 
-const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios', 'sucatas', 'usados', 'igposts', 'igbanco', 'soccom', 'agenda', 'fila'];
+const COLS = ['clientes', 'fornecedores', 'itens', 'vendas', 'os', 'lancs', 'config', 'walog', 'caixas', 'estmov', 'notif', 'acertos', 'compras', 'rastreios', 'sucatas', 'usados', 'igposts', 'igbanco', 'soccom', 'agenda', 'fila', 'orcped'];
 const ID_RE = '/^[\w.~:@+-]{1,128}$/';
 
 function nextRev(PDO $pdo): int { $pdo->exec('INSERT INTO gf_rev () VALUES ()'); return (int)$pdo->lastInsertId(); }
@@ -658,6 +658,18 @@ switch ($a) {
     $tok = ttToken($pdo); if ($tok === '') out(['erro' => 'TikTok não conectado'], 400);
     [$c, $j, $e] = ttHttp('https://open.tiktokapis.com/v2/post/publish/status/fetch/', ['publish_id' => (string)$d['ttPub']], $tok);
     out(['ok' => true, 'http' => $c, 'status' => $j['data']['status'] ?? '', 'motivo' => $j['data']['fail_reason'] ?? '', 'erro_tt' => $j['error'] ?? null]);
+  }
+  case 'ia_orcped': {
+    $key = kvGet($pdo, 'ia_key'); if ($key === '') out(['erro' => 'A IA ainda não está configurada (chave em Empresa e backup). Os campos foram preenchidos pelo próprio sistema.'], 400);
+    $t = mb_substr(trim((string)($in['texto'] ?? '')), 0, 3000); if ($t === '') out(['erro' => 'Mensagem vazia'], 400);
+    $body = ['model' => 'claude-haiku-5-5', 'max_tokens' => 300, 'system' => 'Você extrai dados de mensagens de clientes de uma assistência técnica de celulares no Brasil. Responda SOMENTE com JSON com as chaves "nome" (nome do cliente, ou ""), "tel" (só dígitos com DDD, sem 55, ou ""), "aparelho" (marca e modelo em maiúsculas, ex. "IPHONE 12", "SAMSUNG A54", ou ""), "problema" (resumo curto do defeito ou pedido, até 40 caracteres, ou ""). Não invente: se não estiver na mensagem, deixe "".', 'messages' => [['role' => 'user', 'content' => $t]]];
+    $h = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($h, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-api-key: ' . $key, 'anthropic-version: 2023-06-01'], CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE)]);
+    $r = curl_exec($h); $c = (int)curl_getinfo($h, CURLINFO_HTTP_CODE); curl_close($h); $j = json_decode((string)$r, true);
+    if ($c !== 200) out(['erro' => 'IA: ' . (string)($j['error']['message'] ?? ('HTTP ' . $c))], 502);
+    $x = ''; foreach (($j['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $x .= $b['text'];
+    if (preg_match('/\{.*\}/s', $x, $mm)) $x = $mm[0]; $o = json_decode($x, true); if (!is_array($o)) out(['erro' => 'A IA não entendeu a mensagem'], 502);
+    out(['ok' => true, 'nome' => mb_substr(trim((string)($o['nome'] ?? '')), 0, 60), 'tel' => substr(preg_replace('/\D/', '', (string)($o['tel'] ?? '')), 0, 11), 'aparelho' => mb_substr(trim((string)($o['aparelho'] ?? '')), 0, 60), 'problema' => mb_substr(trim((string)($o['problema'] ?? '')), 0, 60)]);
   }
   case 'ig_legenda': {
     $key = kvGet($pdo, 'ia_key'); if ($key === '') out(['erro' => 'IA não configurada'], 400);

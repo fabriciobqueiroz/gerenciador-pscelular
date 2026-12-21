@@ -6,7 +6,7 @@ header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
-header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 
 function falha(int $code, string $msg): void {
   http_response_code($code);
@@ -261,7 +261,18 @@ if ($temReg): ?>
 <?php foreach ($linhas as $l): ?><tr><td><small><?= ($l['tipo'] ?? '') === 'servico' ? 'Serviço' : 'Peça / produto' ?></small><?= h($l['desc'] ?? '') ?></td><td class="n"><?= h(rtrim(rtrim(number_format(n($l['qtd'] ?? 1), 2, ',', ''), '0'), ',')) ?></td><td class="n"><?= h(m(n($l['qtd'] ?? 0) * n($l['preco'] ?? 0))) ?></td></tr><?php endforeach; ?>
 <?php if (n($o['desconto'] ?? 0) > 0): ?><tr class="tot"><td colspan="2">Desconto</td><td class="n">- <?= h(m(n($o['desconto']))) ?></td></tr><?php endif; ?>
 <tr class="tot big"><td colspan="2">Total</td><td class="n"><?= h(m($tot)) ?></td></tr>
-</tbody></table></section>
+</tbody></table>
+<?php if ($tot > 0):
+  $pdfD = ['emp' => ['nome' => $fant, 'razao' => (string)($e['razao'] ?? ''), 'cnpj' => (string)($e['cnpj'] ?? ''), 'endereco' => (string)($e['endereco'] ?? ''), 'cidade' => (string)($e['cidade'] ?? ''), 'telefone' => (string)($e['telefone'] ?? ''), 'email' => (string)($e['email'] ?? '')],
+    'logo' => 'site-logo.webp', 'num' => (string)($o['num'] ?? ''), 'data' => substr((string)($o['orcData'] ?? ($o['abertura'] ?? '')), 0, 10), 'validade' => substr((string)($o['orcValidade'] ?? ''), 0, 10),
+    'cliente' => ['nome' => (string)($c['nome'] ?? '')], 'aparelho' => mb_strtoupper($equip), 'imei' => $imeiM, 'defeito' => (string)($o['defeito'] ?? ''), 'laudo' => (string)($o['laudo'] ?? ''),
+    'linhas' => array_map(fn($l) => ['desc' => (string)($l['desc'] ?? ''), 'qtd' => n($l['qtd'] ?? 1), 'preco' => n($l['preco'] ?? 0)], $linhas), 'desconto' => n($o['desconto'] ?? 0), 'total' => $tot,
+    'garantia' => (int)n($o['garantia'] ?? 0) ?: '', 'prazo' => (substr((string)($o['previsao'] ?? ''), 0, 10) >= date('Y-m-d') ? substr((string)($o['previsao'] ?? ''), 0, 10) : ''), 'obs' => (string)($e['orcObs'] ?? ''), 'link' => 'https://' . preg_replace('/[^a-z0-9.\-:]/i', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/acompanhar.php?t=' . rawurlencode((string)($_GET['t'] ?? ''))]; ?>
+<div style="padding:0 16px 14px"><button type="button" id="bPdf" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #d6dbe1;background:#fff;font:inherit;font-weight:700;cursor:pointer">📄 Baixar orçamento em PDF</button></div>
+<script>window.GF_ORC=<?= json_encode($pdfD, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+<script src="orc-pdf.js?v=1" defer></script>
+<script>document.getElementById('bPdf').onclick=function(){var b=this;b.disabled=true;b.textContent='Gerando PDF…';(window.gfOrcPdf?window.gfOrcPdf.baixar(window.GF_ORC):Promise.reject(new Error('x'))).then(function(){b.textContent='📄 Baixar orçamento em PDF';b.disabled=false}).catch(function(){b.textContent='Não foi possível gerar o PDF. Tente de novo.';b.disabled=false})};</script>
+<?php endif; ?></section>
 <?php endif; ?>
 
 <section class="card"><div class="hrow"><h3>Equipamento</h3></div><div class="kv">

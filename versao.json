@@ -1,10 +1,10 @@
 {
- "versao": "1.49.0",
- "data": "2026-12-18",
+ "versao": "1.50.0",
+ "data": "2026-12-21",
  "novidades": [
-  "Totem: buscas e fotos com filtro por categoria, subcategoria e marca (e só os produtos que aparecem no totem)",
-  "TikTok: endereço próprio para as imagens (subdomínio de mídia)",
-  "TikTok: consulta do status do envio"
+  "Pedidos de orçamento: cole a mensagem do WhatsApp, monte o orçamento e envie PDF + link para aprovar",
+  "Totem: nova vitrine na tela de descanso",
+  "Totem: buscas e fotos com filtro por categoria, subcategoria e marca (e só os produtos que aparecem no totem)"
  ],
  "arquivos": [
   "index.html",
@@ -39,6 +39,8 @@
   "bkp_lib.php",
   "agenda.php",
   "ml_lib.php",
-  "ml.php"
+  "ml.php",
+  "orc-pdf.js",
+  "jspdf.min.js"
  ]
 }
