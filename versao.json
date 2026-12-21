@@ -1,7 +1,8 @@
 {
- "versao": "1.55.0",
+ "versao": "1.55.1",
  "data": "2026-12-21",
  "novidades": [
+  "Painel da bancada e painel de chamada: QR Code ao lado do link para abrir na TV ou no celular",
   "Inventário por área: categoria, subcategoria e marca, com conferidos, faltando, sobrando e não bipados",
   "Totem: tocar na tela de propaganda só volta ao início, sem abrir opção por engano",
   "Menu: dá para fechar o grupo da tela atual",
