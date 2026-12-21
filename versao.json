@@ -1,10 +1,13 @@
 {
- "versao": "1.50.0",
+ "versao": "1.51.0",
  "data": "2026-12-21",
  "novidades": [
+  "Cobrar resposta de orçamentos parados",
+  "QR Code na etiqueta abre a O.S. no celular",
+  "Painel de chamada na TV e garantia no totem",
+  "Fechamento de caixa às cegas, comissões do mês e inventário pela câmera",
   "Pedidos de orçamento: cole a mensagem do WhatsApp, monte o orçamento e envie PDF + link para aprovar",
-  "Totem: nova vitrine na tela de descanso",
-  "Totem: buscas e fotos com filtro por categoria, subcategoria e marca (e só os produtos que aparecem no totem)"
+  "Totem: nova vitrine na tela de descanso"
  ],
  "arquivos": [
   "index.html",
