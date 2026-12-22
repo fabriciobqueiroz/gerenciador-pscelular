@@ -1,7 +1,9 @@
 {
- "versao": "1.62.3",
+ "versao": "1.63.0",
  "data": "2026-12-21",
  "novidades": [
+  "Cadastro de produto: marca, categoria e subcategoria escolhidas da lista; nova só com confirmação",
+  "Botão Padronizar marcas em Produtos: corrige as escritas diferentes já cadastradas",
   "Inventário, sugestão de compra e etiquetas: filtros de categoria, subcategoria e marca ignoram espaços e maiúsculas do cadastro",
   "Listas de escolha (como a marca no inventário) não perdem a seleção quando o sistema sincroniza",
   "Fechamento geral e relatório do dia: quanto deve ter em dinheiro em cada caixa de cada funcionário",
