@@ -1,7 +1,8 @@
 {
- "versao": "1.61.0",
+ "versao": "1.61.1",
  "data": "2026-12-21",
  "novidades": [
+  "Relatório do dia em A4: todas as vendas e O.S. recebidas, por forma de pagamento e por funcionário, com o fechamento geral",
   "Fechamento geral do dia: um responsável recebe os caixas dos outros funcionários e faz o fechamento que junta tudo (Empresa → Responsável pelo fechamento geral)",
   "Orçamento do pedido: peça avulsa digitada entra direto, com o cursor no valor",
   "Peças usadas em O.S. sem entrada: aparecem no fechamento do caixa para informar fornecedor, custo e pagamento (dinheiro do caixa, pago ou a pagar)",
