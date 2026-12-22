@@ -1,7 +1,8 @@
 {
- "versao": "1.62.2",
+ "versao": "1.62.3",
  "data": "2026-12-21",
  "novidades": [
+  "Inventário, sugestão de compra e etiquetas: filtros de categoria, subcategoria e marca ignoram espaços e maiúsculas do cadastro",
   "Listas de escolha (como a marca no inventário) não perdem a seleção quando o sistema sincroniza",
   "Fechamento geral e relatório do dia: quanto deve ter em dinheiro em cada caixa de cada funcionário",
   "Fechamento geral fecha todos os caixas abertos de uma vez, com uma contagem só",
