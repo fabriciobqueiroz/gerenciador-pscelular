@@ -1,7 +1,10 @@
 {
- "versao": "1.57.1",
+ "versao": "1.58.0",
  "data": "2026-12-21",
  "novidades": [
+  "Pedidos de compra: sugestão de reposição pelas vendas, pedido por fornecedor no WhatsApp e conferência da chegada com o leitor",
+  "Etiquetas em lote para produtos sem código de barras",
+  "Inventário: área sugerida para conferir e histórico com faltas em R$",
   "Bancada só agendadas: cronômetro em cada O.S. com o tempo que falta para a entrega (amarelo na última hora, vermelho piscando nos últimos 15 minutos)",
   "Painel da bancada só com O.S. agendadas (dia e hora), por técnico, em ordem de horário; atrasa quando passa a hora combinada",
   "Entregas agendadas: tela nova com as O.S. por data e hora de entrega (atrasadas, hoje, amanhã, próximos dias) e painel no tablet",
