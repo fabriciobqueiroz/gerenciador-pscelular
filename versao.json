@@ -1,7 +1,9 @@
 {
- "versao": "1.66.0",
+ "versao": "1.67.0",
  "data": "2026-12-21",
  "novidades": [
+  "Aparelhos esquecidos: lista dos prontos não retirados, avisos com 7/30/60/90 dias registrados na O.S., taxa de guarda e relatório para advogado",
+  "Lembrete de IMEI ao finalizar ou entregar a O.S.",
   "Cadastros e O.S. em letras maiúsculas automaticamente (e-mail, senhas e links ficam como digitados)",
   "Etiquetas: etiquetar em massa por categoria, subcategoria e marca, já com a quantidade do estoque (editável)",
   "Produtos: Cadastro em lote — cole a lista de modelos e quantidades, o sistema cria os produtos e acerta o estoque",
