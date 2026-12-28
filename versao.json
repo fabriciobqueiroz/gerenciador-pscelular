@@ -1,7 +1,8 @@
 {
- "versao": "1.70.0",
+ "versao": "1.71.0",
  "data": "2026-12-28",
  "novidades": [
+  "Orçamento do pedido: “Enviar/Reenviar orçamento” abre o WhatsApp do cliente com a mensagem pronta e o LINK do PDF (o cliente toca e abre o orçamento)",
   "O.S. e vendas: botão ✏️ Editar no campo do cliente para corrigir o cadastro na hora, sem sair da O.S.",
   "WhatsApp: todos os botões abrem sempre na MESMA aba do WhatsApp Web (sem nova sessão), ou direto no WhatsApp do computador. Escolha em Empresa e backup → \"Como abrir o WhatsApp neste aparelho\"",
   "WhatsApp: corrigido o botão “Conectar WhatsApp da loja”, que não abria a janela da Meta",

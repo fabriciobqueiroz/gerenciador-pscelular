@@ -183,6 +183,25 @@ switch ($a) {
     out(['ok' => true]);
   }
 
+  case 'orc_pdf': {
+    $d = (string)($in['data'] ?? '');
+    if ($d === '' && !empty($in['apagar'])) { $ant = (string)($in['antigo'] ?? ''); $ok = preg_match('#^orcs/[a-f0-9]{24}(-[a-z0-9-]{1,40})?\.pdf$#', $ant) && is_file(__DIR__ . '/' . $ant) && @unlink(__DIR__ . '/' . $ant); out(['ok' => (bool)$ok]); }
+    if (!preg_match('#^data:application/pdf;base64,#', $d)) out(['erro' => 'PDF inválido'], 400);
+    $bin = base64_decode(substr($d, strpos($d, ',') + 1), true);
+    if ($bin === false || strlen($bin) < 200 || strlen($bin) > 4000000 || substr($bin, 0, 5) !== '%PDF-') out(['erro' => 'PDF inválido ou muito grande'], 400);
+    $dir = __DIR__ . '/orcs';
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(['erro' => 'Não foi possível criar a pasta dos orçamentos'], 500);
+    if (!is_file($dir . '/.htaccess')) @file_put_contents($dir . '/.htaccess', "Options -Indexes\n<FilesMatch \"\\.(?i:php\\d?|phtml|phar|pl|py|cgi|sh|htaccess)$\">\nRequire all denied\n</FilesMatch>\n<IfModule mod_headers.c>\nHeader set X-Robots-Tag \"noindex, nofollow\"\n</IfModule>\n");
+    if (!is_file($dir . '/index.html')) @file_put_contents($dir . '/index.html', '');
+    $ant = (string)($in['antigo'] ?? '');
+    if (preg_match('#^orcs/([a-f0-9]{24})(-[a-z0-9-]{1,40})?\.pdf$#', $ant) && is_file(__DIR__ . '/' . $ant)) @unlink(__DIR__ . '/' . $ant);
+    $slug = strtolower(preg_replace('/[^A-Za-z0-9]+/', '-', (string)($in['nome'] ?? 'orcamento')));
+    $slug = trim(substr($slug, 0, 40), '-') ?: 'orcamento';
+    $nome = bin2hex(random_bytes(12)) . '-' . $slug . '.pdf';
+    if (@file_put_contents($dir . '/' . $nome, $bin) === false) out(['erro' => 'Não foi possível salvar o PDF'], 500);
+    out(['ok' => true, 'url' => 'orcs/' . $nome]);
+  }
+
   case 'foto': {
     $d = (string)($in['data'] ?? '');
     if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $d)) out(['erro' => 'Imagem inválida'], 400);

@@ -1877,13 +1877,14 @@ const usPares=u=>(S.usados||[]).filter(x=>x.tipo!==u.tipo&&(u.tipo==='compra'?us
 const usPn=n=>{const w=String(n||'').trim().split(/\s+/)[0]||'';return w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():''};
 const usWa=(tel,txt)=>{const d=String(tel||'').replace(/\D/g,'');return d.length>=10?'https://wa.me/55'+d.replace(/^55(?=\d{10,11}$)/,'')+'?text='+encodeURIComponent(txt):''};
 const waOpen0=window.open.bind(window);function waModo(){const m=localStorage.getItem('gf_wamodo');if(m==='web'||m==='desk'||m==='app')return m;return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)?'app':'web'}
-function waAbrir(url){let u;try{u=new URL(url)}catch(e){return false}let tel='',txt='';
+function waPrep(){const m=waModo();if(m==='desk')return null;try{const w=m==='web'?waOpen0('','psWA'):waOpen0('about:blank','_blank');if(w&&m!=='web')w.__novo=1;return w}catch(e){return null}}
+function waAbrir(url,h){let u;try{u=new URL(url)}catch(e){return false}let tel='',txt='';
   if(u.hostname==='wa.me'){tel=u.pathname.replace(/\D/g,'');txt=u.searchParams.get('text')||''}
   else if(/(^|\.)whatsapp\.com$/.test(u.hostname)&&/send/.test(u.pathname)){tel=(u.searchParams.get('phone')||'').replace(/\D/g,'');txt=u.searchParams.get('text')||''}else return false;
   const m=waModo(),q='phone='+tel+'&text='+encodeURIComponent(txt);
   if(m==='desk'){location.href='whatsapp://send?'+q;return true}
-  if(m==='web'){const w=waOpen0('https://web.whatsapp.com/send?'+q,'psWA');if(w){try{w.focus()}catch(e){}}else toast('Libere os pop-ups deste site para abrir o WhatsApp.');return true}
-  waOpen0('https://wa.me/'+tel+(txt?'?text='+encodeURIComponent(txt):''),'_blank','noopener');return true}
+  if(m==='web'){const dst='https://web.whatsapp.com/send?'+q;if(h&&!h.closed){try{h.location.href=dst;h.focus();return true}catch(e){}}const w=waOpen0(dst,'psWA');if(w){try{w.focus()}catch(e){}}else toast('Libere os pop-ups deste site para abrir o WhatsApp.');return true}
+  const dst='https://wa.me/'+tel+(txt?'?text='+encodeURIComponent(txt):'');if(h&&!h.closed){try{h.location.href=dst;return true}catch(e){}}if(!waOpen0(dst,'_blank','noopener'))location.href=dst;return true}
 (function(){const wo=waOpen0;window.open=function(url,name,feat){if(url&&name!=='psWA'&&/^https:\/\/(wa\.me\/|api\.whatsapp\.com\/send|web\.whatsapp\.com\/send)/.test(String(url))&&waAbrir(String(url)))return null;return wo(url,name,feat)};
   document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('a[href]');if(!el)return;const h=el.getAttribute('href')||'';if(/^https:\/\/(wa\.me\/|api\.whatsapp\.com\/send|web\.whatsapp\.com\/send)/.test(h)){e.preventDefault();waAbrir(h)}},true)})();
 V.usados={page(){const A=S.usados||[],nv=A.filter(u=>u.tipo==='vende'&&usAtivo(u)).length,nc=A.filter(u=>u.tipo==='compra'&&usAtivo(u)).length,np=A.filter(u=>u.tipo==='compra'&&usAtivo(u)&&usPares(u).length).length;
@@ -2217,8 +2218,15 @@ function opOrcDados(x){const e=S.cfg||{},O=x.orc||{};return {emp:{nome:e.fantasi
 async function opOrcPdf(id){const x=byId('orcped',id);if(!x||!x.orc)return;try{toast('Gerando PDF…');const L=await orcPdfLib();await L.baixar(opOrcDados(x))}catch(e){toast((e&&e.message)||'Falha ao gerar o PDF')}}
 async function opOrcEnviar(id){let x=byId('orcped',id);if(!x||!x.orc)return;const e=S.cfg||{},O=x.orc,nm=String(x.nome||'').split(' ')[0],tot=Math.max(0,sub(O.linhas)-num(O.desconto));
   const msg='Olá'+(nm?' '+nm.charAt(0)+nm.slice(1).toLowerCase():'')+'! Aqui é da '+(e.fantasia||'PS Celular')+'.\nSegue o orçamento do seu '+(x.aparelho||'aparelho')+' (nº '+x.onum+'):\n\n'+(O.linhas||[]).map(l=>'• '+l.desc+(num(l.qtd)>1?' ('+num(l.qtd)+'x)':'')+' — '+money(num(l.qtd)*num(l.preco))).join('\n')+(num(O.desconto)?'\nDesconto: −'+money(O.desconto):'')+'\n*Total: '+money(tot)+'*'+(num(O.garantia)?'\nGarantia: '+num(O.garantia)+' dias':'')+(O.prazo?'\nPrazo: '+O.prazo:'')+(O.validade?'\nVálido até '+fdate(O.validade)+'.':'')+'\n\nPara fazer, é só trazer o aparelho na loja'+(e.endereco?' ('+e.endereco+')':'')+'. Qualquer dúvida, estou à disposição!';
-  try{const L=await orcPdfLib();await L.baixar(opOrcDados(x))}catch(z){}
-  usWa(x.tel,msg);x=byId('orcped',id)||x;await save('orcped',{...x,st:'enviado',enviadoEm:x.enviadoEm||nowISO(),reenviadoEm:x.enviadoEm?nowISO():''});render();toast('PDF baixado. Se quiser, arraste o PDF para a conversa do WhatsApp.')}
+  const wh=waPrep();let pdfUrl='',pdfArq=x.pdfArq||'',ok=false;
+  try{const L=await orcPdfLib(),bl=await L.blob(opOrcDados(x));
+    if(mode==='api'){const du=await new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=j;fr.readAsDataURL(bl)});
+      const r=await apiCall('orc_pdf',{data:du,antigo:pdfArq,nome:'orcamento-'+(x.onum||'')+'-'+(nm||'')});pdfArq=r.url;pdfUrl=new URL(r.url,location.href).href;ok=true}
+    else await L.baixar(opOrcDados(x))}catch(z){try{const L=await orcPdfLib();await L.baixar(opOrcDados(x))}catch(z2){}}
+  const txt=msg+(pdfUrl?'\n\n📄 Orçamento em PDF: '+pdfUrl:'');const u=usWa(x.tel,txt);
+  if(u)waAbrir(u,wh);else{if(wh&&wh.close&&wh.__novo)wh.close();toast('Telefone do cliente inválido.')}
+  x=byId('orcped',id)||x;await save('orcped',{...x,st:'enviado',pdfArq,enviadoEm:x.enviadoEm||nowISO(),reenviadoEm:x.enviadoEm?nowISO():''});render();
+  toast(ok?'WhatsApp aberto com a mensagem e o link do PDF. É só enviar.':'Não consegui gerar o link do PDF: ele foi baixado. Arraste o PDF para a conversa.')}
 function opConverter(id){const x=byId('orcped',id);if(!x)return;const O=x.orc||{};AGPRE={id:x.id,col:'orcped',nome:x.nome,tel:x.tel,aparelho:x.aparelho,problema:x.problema==='Outro'?'':x.problema,obs:'',linhas:(O.linhas||[]).map(l=>({...l})),desconto:num(O.desconto),garantia:O.garantia,orcNum:x.onum};osForm(null,false)}
 /* fila do balcão (check-in e interesse vindos do totem) */
 const FILA_ST={aguardando:['Aguardando','#1aa34a'],chamado:['Chamado','#1a8fb0'],atendido:['Atendido','#8a94a6'],desistiu:['Desistiu','#8a94a6']};
