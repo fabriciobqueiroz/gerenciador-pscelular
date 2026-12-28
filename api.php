@@ -240,6 +240,18 @@ switch ($a) {
     $sync = graph('POST', $ph . '/smb_app_data', $tok, ['messaging_product' => 'whatsapp', 'sync_type' => 'smb_app_state_sync']);
     out(['ok' => true, 'numero' => (string)($inf['display_phone_number'] ?? ''), 'nome' => (string)($inf['verified_name'] ?? ''), 'sync' => empty($sync['error'])]);
   }
+  case 'wa_manual': {
+    if (!$isMaster) out(['erro' => 'Somente o usuário master'], 403);
+    $tok = trim((string)($in['token'] ?? '')); $ph = preg_replace('/\D/', '', (string)($in['phone_number_id'] ?? '')); $waba = preg_replace('/\D/', '', (string)($in['waba_id'] ?? ''));
+    if (strlen($tok) < 50 || strlen($tok) > 1000 || !preg_match('/^[A-Za-z0-9_\-]+$/', $tok)) out(['erro' => 'Token inválido. Copie o token permanente inteiro, sem espaços.'], 400);
+    if ($ph === '' || $waba === '') out(['erro' => 'Preencha o ID do número e o ID da conta do WhatsApp'], 400);
+    $inf = graph('GET', $ph, $tok, ['fields' => 'display_phone_number,verified_name,quality_rating,code_verification_status']);
+    if (empty($inf['display_phone_number'])) out(['erro' => 'A Meta não aceitou esses dados: ' . gErr($inf)], 502);
+    $sub = graph('POST', $waba . '/subscribed_apps', $tok, []);
+    kvSet($pdo, 'wa_token', $tok); kvSet($pdo, 'wa_phone_id', $ph); kvSet($pdo, 'wa_waba_id', $waba);
+    kvSet($pdo, 'wa_numero', (string)$inf['display_phone_number']); kvSet($pdo, 'wa_nome', (string)($inf['verified_name'] ?? '')); kvSet($pdo, 'wa_desde', date('c')); kvSet($pdo, 'wa_modo', 'manual');
+    out(['ok' => true, 'numero' => (string)$inf['display_phone_number'], 'nome' => (string)($inf['verified_name'] ?? ''), 'webhook' => !empty($sub['success'])]);
+  }
   case 'wa_tpl_copy': {
     if (!$isAdmin) out(['erro' => 'Somente o administrador'], 403);
     $tok = kvGet($pdo, 'wa_token'); $dest = kvGet($pdo, 'wa_waba_id');
