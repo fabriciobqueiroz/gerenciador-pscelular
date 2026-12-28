@@ -1,7 +1,8 @@
 {
- "versao": "1.68.1",
+ "versao": "1.69.0",
  "data": "2026-12-28",
  "novidades": [
+  "WhatsApp: todos os botões abrem sempre na MESMA aba do WhatsApp Web (sem nova sessão), ou direto no WhatsApp do computador. Escolha em Empresa e backup → \"Como abrir o WhatsApp neste aparelho\"",
   "WhatsApp: corrigido o botão “Conectar WhatsApp da loja”, que não abria a janela da Meta",
   "WhatsApp: conectar um número novo só para o sistema com token permanente (Empresa → WhatsApp)",
   "Aparelhos esquecidos: lista dos prontos não retirados, avisos com 7/30/60/90 dias registrados na O.S., taxa de guarda e relatório para advogado",
