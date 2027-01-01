@@ -1,7 +1,10 @@
 {
- "versao": "1.72.0",
- "data": "2026-12-30",
+ "versao": "1.73.0",
+ "data": "2027-01-01",
  "novidades": [
+  "Financeiro → Contas a pagar: vencidas (juros mais altos primeiro), próximos 7 e 30 dias, com aviso no sininho 3 dias antes",
+  "Novo: Fluxo de caixa das próximas 4/8/12 semanas, com alerta da semana em que o caixa fica negativo",
+  "Novo: Pós-venda (Atendimento) — mensagem 3 dias após a entrega perguntando se está tudo certo, com link de avaliação do Google",
   "O.S.: botão “↩️ Reabrir O.S.” para corrigir uma O.S. encerrada com valor errado (estorna o recebimento se o caixa ainda estiver aberto; só para quem tem permissão de financeiro)",
   "Orçamento do pedido: “Enviar/Reenviar orçamento” abre o WhatsApp do cliente com a mensagem pronta e o LINK do PDF (o cliente toca e abre o orçamento)",
   "O.S. e vendas: botão ✏️ Editar no campo do cliente para corrigir o cadastro na hora, sem sair da O.S.",
